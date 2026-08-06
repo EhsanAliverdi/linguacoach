@@ -4,7 +4,8 @@
     "2026-08-04 — first curated Listening-comprehension seed file (a genuinely new domain; the legacy CEFR-J-CSV-driven 'listening' CLI path, which also does real TTS audio generation, is untouched and unrelated).",
     "Text-transcript based, not audio/video — no audio or video files are bundled with this content, per the seeding rules' copyright exclusion. The transcript below stands in for spoken audio the same way a listening script would.",
     "Every leaf's lessonBody/examples/exercises/questions — including the transcript used for comprehension practice — are newly authored, not copied from any external material.",
-    "2026-08-07 — rewrote 'completing_information_from_a_conversation': the lesson body previously described an interrogation-style dialogue (name/job/address/time) while the linked audio and exercises were actually about a phone number and email address — a content/media mismatch. Retitled to 'Understanding phone numbers and email addresses', rewrote the body to teach oh=zero/double/at/dot/number-grouping and align with the existing (already-correct) audio, lowered difficultyBand from 5 to 2 (foundational A1 content, not advanced), and rewrote both exercises to test the actual audio content. The audio/media asset itself was not regenerated — it already matched this topic and needed no change."
+    "2026-08-07 — rewrote 'completing_information_from_a_conversation': the lesson body previously described an interrogation-style dialogue (name/job/address/time) while the linked audio and exercises were actually about a phone number and email address — a content/media mismatch. Retitled to 'Understanding phone numbers and email addresses', rewrote the body to teach oh=zero/double/at/dot/number-grouping and align with the existing (already-correct) audio, lowered difficultyBand from 5 to 2 (foundational A1 content, not advanced), and rewrote both exercises to test the actual audio content. The audio/media asset itself was not regenerated — it already matched this topic and needed no change.",
+    "2026-08-07 — rewrote 'understanding_a_description': the lesson body and both exercises described a family (mother/father/siblings) while the linked audio was actually a short apartment description — a second instance of the same content/media mismatch class. Rewrote the body and both exercises to align with the existing (already-correct) apartment audio. The audio/media asset itself was not regenerated."
   ],
   "containers": [
     { "key": "listening.everyday_situations", "title": "Everyday situations", "cefrLevel": "A1" }
@@ -16,28 +17,28 @@
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "listening.everyday_situations",
-      "lessonBody": "In this lesson, you'll practice listening for both the general idea and specific facts in a short spoken description — a common real-life listening task, like hearing someone describe their family.\n\nRead the transcript below as if you were listening to someone describe their family, then answer the questions about it.\n\n\"This is my family. My mother is from Brazil. My father is from Peru. I have two brothers and one sister. My sister is ten years old. My brothers are eight and thirteen years old.\"\n\nWhen you listen (or read a transcript) for the first time, focus on the general picture — is the family big or small? When you listen again, focus on the exact numbers and details.\n\nBy the end of this lesson, you'll be able to understand a short spoken description and answer both general and detail questions about it.",
-      "examples": ["General question: Is the family big or small?", "Detail question: How old is the sister?"],
-      "commonMistakes": ["Don't try to remember every word — focus on the general picture first, then listen again for details.", "Don't confuse similar-sounding numbers (thirteen/thirty) — this connects to what you practiced in the number pronunciation lesson."],
+      "lessonBody": "In this lesson, you'll practice listening for both the general idea and specific facts in a short spoken description — a common real-life listening task, like hearing someone describe their home.\n\nListen to the audio below, then check the transcript to see how what's said matches what you'd note down.\n\nWhen you listen for the first time, focus on the general picture — is it a small home or a big one? When you listen again, focus on the exact details: how many rooms, and what's nearby.\n\nBy the end of this lesson, you'll be able to understand a short spoken description and answer both general and detail questions about it.",
+      "examples": ["General question: Is the home described as small or big?", "Detail question: What is across the street?"],
+      "commonMistakes": ["Don't try to remember every word — focus on the general picture first, then listen again for details.", "Don't mix up what's inside the home (bedroom, kitchen, living room) with what's nearby outside it (park, supermarket)."],
       "exercises": [
         {
           "title": "Answer the questions",
-          "instructions": "Based on the description, answer each question.",
+          "instructions": "Listen to the audio above, then answer each question.",
           "kind": "text",
           "questions": [
-            { "prompt": "How many brothers does the speaker have?", "answer": "two" },
-            { "prompt": "How old is the sister?", "answer": "ten" },
-            { "prompt": "Where is the mother from?", "answer": "Brazil" }
+            { "prompt": "How many bedrooms does the apartment have?", "answer": "one" },
+            { "prompt": "What is across the street?", "answer": "a park" },
+            { "prompt": "What is around the corner?", "answer": "a supermarket" }
           ]
         },
         {
           "title": "Choose the correct answer",
-          "instructions": "Choose the answer that matches the description.",
+          "instructions": "Choose the answer that matches the audio.",
           "kind": "choice",
           "questions": [
-            { "prompt": "Is the father from Peru or Brazil?", "options": ["Peru", "Brazil"], "correctIndex": 0 },
-            { "prompt": "How many sisters does the speaker have?", "options": ["0", "1", "2"], "correctIndex": 1 },
-            { "prompt": "How old are the brothers?", "options": ["eight and thirteen", "eight and thirty", "eighteen and thirty"], "correctIndex": 0 }
+            { "prompt": "Is the apartment described as small or big?", "options": ["Small", "Big"], "correctIndex": 0 },
+            { "prompt": "Which rooms are mentioned?", "options": ["Bedroom, kitchen, living room", "Bedroom, bathroom, office", "Kitchen, garage, living room"], "correctIndex": 0 },
+            { "prompt": "What is near the apartment?", "options": ["A park and a supermarket", "A school and a hospital", "A train station"], "correctIndex": 0 }
           ]
         }
       ]

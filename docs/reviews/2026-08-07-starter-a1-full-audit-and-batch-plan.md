@@ -210,3 +210,21 @@ batch either (consistent with this repo's own historical precedent of not retrof
 frontend tests onto an untested component mid-change).
 
 2635 unit (unchanged) / 1436 integration (+2) / 30 architecture tests pass, all green.
+
+## Phase B — Batch 2: fixed the "family vs. apartment" mismatch (2026-08-07, same day)
+
+`listening.everyday_situations.understanding_a_description`: the Lesson body and both linked
+Exercises described a family (mother from Brazil, father from Peru, siblings' ages) while the
+attached audio's real transcript was a short apartment description — flagged in Batch 1 as a
+second instance of the exact bug class the phone-number lesson had. Rewrote the body and both
+exercises to align with the existing (already-correct) apartment audio — no media regeneration
+needed, same as the first fix. Applied via `data/seed-json/listening-seed.json` (source of truth)
+and a direct DB update against `linguacoach_dev`, verified live: the Lesson body no longer contains
+"family"/"Brazil"/"Peru"/"brother"/"sister", and both exercises' answer keys now hold the real
+apartment facts (one bedroom, a park across the street, a supermarket around the corner).
+
+No code changed this batch (content/data only) — `dotnet build` reconfirmed clean; no existing test
+references this seed file or leaf directly, so no test updates were needed. The generic
+`LessonContentQualityValidationService` checks built in the first batch already cover this class of
+bug in the abstract (unit-tested there); this batch is data-only remediation of the specific
+instance the audit found.
