@@ -10,7 +10,7 @@ import { ActivityTeachPageComponent } from '../activity-teach-page/activity-teac
 import { ActivityPracticePageComponent } from '../activity-practice-page/activity-practice-page.component';
 import { ActivityFeedbackPageComponent } from '../activity-feedback-page/activity-feedback-page.component';
 import { ActivityPresenterFactory } from '../presenters/activity-presenter.factory';
-import { FeedbackLayout, PracticeViewModel, TeachViewModel } from '../presenters/activity-page-presenter';
+import { FeedbackLayout, LessonContentViewModel, PracticeViewModel, skillBadgeForLesson, TeachViewModel } from '../presenters/activity-page-presenter';
 
 type PageState =
   | 'loading' | 'learning' | 'writing' | 'submitting' | 'feedback' | 'error'
@@ -219,7 +219,23 @@ export class ActivityLessonComponent implements OnInit, OnDestroy {
 
   teachViewModel(): TeachViewModel | null {
     const a = this.activity();
-    return a ? ActivityPresenterFactory.for(a).teachContent(a) : null;
+    if (!a) return null;
+
+    // Batch 6 (2026-08-07) — an activity launched from a Lesson-linked Module carries real
+    // Lesson content (see ActivityDto.lesson); show that instead of whatever teach.learn.*
+    // content the underlying pattern/legacy presenter would otherwise synthesize. Every other
+    // activity (no linked Lesson) falls through to the existing presenter dispatch unchanged.
+    if (a.lesson) {
+      return {
+        block: 'lessonContent',
+        skillBadge: skillBadgeForLesson(a.lesson.skill),
+        ctaLabel: 'Start practice',
+        ctaAction: 'startPractice',
+        lesson: a.lesson,
+      } satisfies LessonContentViewModel;
+    }
+
+    return ActivityPresenterFactory.for(a).teachContent(a);
   }
 
   practiceViewModel(): PracticeViewModel | null {

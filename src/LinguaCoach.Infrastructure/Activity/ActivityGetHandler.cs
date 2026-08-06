@@ -83,7 +83,53 @@ public sealed class ActivityGetHandler : IGetActivityByIdHandler
             interactionMode = pattern?.InteractionMode;
         }
 
-        return MapToDto(activity, interactionMode);
+        var dto = MapToDto(activity, interactionMode);
+
+        // Batch 6 (2026-08-07) — if this activity was launched from a Lesson-linked Module via
+        // Practice Gym (StudentExerciseLaunch.LessonId), surface the real, approved Lesson content
+        // instead of leaving the Teach step to whatever AI-generated teach.learn.* content this
+        // activity happens to carry. Every other activity type/path (no StudentExerciseLaunch row)
+        // is completely unaffected — dto.Lesson stays null exactly as MapToDto already sets it.
+        var lessonId = await _db.StudentExerciseLaunches
+            .Where(l => l.LearningActivityId == activity.Id && l.LessonId != null)
+            .Select(l => l.LessonId)
+            .FirstOrDefaultAsync(ct);
+        if (lessonId is not null)
+        {
+            var lesson = await _db.Lessons
+                .Where(l => l.Id == lessonId
+                    && l.ReviewStatus == Domain.Enums.AdminReviewStatus.Approved
+                    && !l.IsArchived)
+                .Select(l => new { l.Id, l.Title, l.Body, l.ExamplesJson, l.CommonMistakesJson,
+                    l.UsageNotes, l.CefrLevel, l.Skill, l.DifficultyBand })
+                .FirstOrDefaultAsync(ct);
+            if (lesson is not null)
+            {
+                dto = dto with
+                {
+                    Lesson = new LessonContentDto(
+                        lesson.Id, lesson.Title, lesson.Body,
+                        DeserializeStringArray(lesson.ExamplesJson),
+                        DeserializeStringArray(lesson.CommonMistakesJson),
+                        lesson.UsageNotes, lesson.CefrLevel, lesson.Skill, lesson.DifficultyBand),
+                };
+            }
+        }
+
+        return dto;
+    }
+
+    private static IReadOnlyList<string> DeserializeStringArray(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            return JsonSerializer.Deserialize<string[]>(json) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 
     private static string BuildPairCode(Domain.Entities.LanguagePair? pair)

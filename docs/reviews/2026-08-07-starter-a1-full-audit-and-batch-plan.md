@@ -389,3 +389,63 @@ public signs, traveling, making a big change, get/go/have/do) — abstract collo
 reduce cleanly to one clear image the way a concrete noun set or this batch's location diagrams do.
 Revisit only if a genuinely clear visual concept presents itself per-set, not as a forced blanket
 pass.
+
+## Batch 6: real Lesson content reaches an actual student (2026-08-07, same day)
+
+Every prior batch fixed and enriched real Lesson content, but confirmed live: **no student ever saw
+any of it.** The student Teach page (`ActivityTeachPageComponent`, driven by `ActivityDto`) rendered
+only AI-generated `teach.learn.*` text; the only renderer of real `Lesson.Body` HTML anywhere in the
+app was the admin "View as Student" preview modal.
+
+Found and used an already-existing, already-authorized bridge that was simply unused:
+`StudentExerciseLaunch` (Phase H10) already records `LearningActivityId` + the launched Module's
+`LessonId` every time Practice Gym launches a module suggestion; `ExerciseLaunchResult.Lesson` (a
+`PracticeGymModuleLessonSummary`, explicitly documented as "student-safe projection of a Lesson") was
+already computed and returned on launch — the frontend just discarded it immediately after
+navigating to `/activity`.
+
+**Backend** (`ActivityGetHandler.HandleAsync`, `ActivityCommands.cs`, `ActivityController.cs`):
+`GetActivityByIdQuery` now additionally checks `StudentExerciseLaunches` for a row matching the
+requested `LearningActivityId` with a non-null `LessonId`; if found and the Lesson is Approved and
+not archived, its real content (Body, Examples, CommonMistakes, UsageNotes, CefrLevel, Skill,
+DifficultyBand) is attached to `ActivityDto.Lesson` (new, nullable). Every other activity type/path
+(Today plan, placement, legacy pattern activities — anything without a `StudentExerciseLaunch` row)
+is completely unaffected; `Lesson` stays `null` exactly as before.
+
+**Frontend**: new `LessonContentViewModel` teach block, intercepted in
+`ActivityLessonComponent.teachViewModel()` *before* the existing presenter dispatch — a single
+guard (`if (a.lesson) return {...}`), no changes needed inside any individual pattern/legacy
+presenter. New `@case ('lessonContent')` in `ActivityTeachPageComponent`, structurally matching the
+existing `stagedLearning` case's markup/CSS tokens (already shared with the admin preview). SafeHtml
+for Body/examples/commonMistakes/usageNotes is precomputed once in the `teach` `@Input` setter — the
+exact fixed pattern from the 2026-08-06 "Show transcript resets itself" bug, applied here from day
+one rather than risking rediscovering it.
+
+**Verified**: 2 new backend integration tests — one launches a real Lesson-linked module suggestion
+and confirms the resulting `ActivityDto` carries the real Lesson body/skill; one confirms a plain
+activity with no launch link still returns `lesson: null` (regression guard for every untouched
+activity type). 4 new Angular component tests for the new case — HTML renders as HTML (not escaped),
+examples/mistakes render, the Continue-to-Practice button fires `startPractice`, and an
+already-opened `<details>` transcript survives an unrelated change-detection pass (same regression
+class as the 2026-08-06 admin bug, now covered here too). API container rebuilt and confirmed
+healthy on the new image.
+
+2639 unit / 1438 integration (+2) / 30 architecture tests pass. `tsc --noEmit` and the production
+Angular build show only the pre-existing e2e-spec baseline errors/warnings (confirmed present in
+unrelated files too, e.g. `admin-student-detail.component.html`) — zero new. Playwright not run.
+
+**Known limitation, disclosed not hidden**: a full live end-to-end trace through a real Docker
+Postgres-backed student account was not performed — no public self-registration endpoint exists to
+script one quickly, and building a throwaway one was judged out of scope for this batch. Verification
+instead relies on 2 new integration tests exercising the identical production code path (real HTTP →
+real DI → real EF Core, SQLite-backed) plus the full regression suite, matching this repo's own
+established verification convention throughout its history.
+
+**Scope boundary, explicit**: this only lights up the Teach step for Practice-Gym module-suggestion
+launches — the one path with a `StudentExerciseLaunch` row today. Today-plan and placement-driven
+activities are untouched. A single shared component between the admin preview
+(`SpLessonStudentPreviewComponent`) and this new student case was **not** extracted this batch (the
+two DTOs' shapes differ enough — parsed arrays vs. raw JSON strings — that forcing a shared component
+right now would have meant touching the admin component's two existing usages and specs for
+marginal gain); the two now share identical markup/tokens but remain separate files. Flagged as a
+follow-up, not a silently dropped requirement.

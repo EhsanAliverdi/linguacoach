@@ -101,6 +101,23 @@ export interface ActivityDto {
   // Form.io Practice Gym pilot — student-safe schema only, never scoring rules.
   // When present, render via the Form.io renderer instead of contentJson/stageContent.
   formIoSchemaJson?: string | null;
+  // Batch 6 (2026-08-07) — real Lesson content for activities launched from a Lesson-linked
+  // Module via Practice Gym. Null for every other activity type/path.
+  lesson?: LessonContentVm | null;
+}
+
+/// Student-safe projection of a real, approved Lesson — same shape the admin "View as Student"
+/// preview renders, reused here instead of AI-generated teach.learn.* content.
+export interface LessonContentVm {
+  lessonId: string;
+  title: string;
+  body: string;
+  examples: string[];
+  commonMistakes: string[];
+  usageNotes: string | null;
+  cefrLevel: string | null;
+  skill: string | null;
+  difficultyBand: number | null;
 }
 
 // ── Staged learning content (module_stage_v1) ─────────────────────────────────

@@ -1,4 +1,4 @@
-﻿import { ActivityDto, ActivityFeedbackDto, LearnContentVm } from '../../../../core/models/activity.models';
+﻿import { ActivityDto, ActivityFeedbackDto, LearnContentVm, LessonContentVm } from '../../../../core/models/activity.models';
 
 export type SkillIcon = 'speaking' | 'vocab' | 'listening' | 'writing' | 'reading';
 
@@ -16,6 +16,7 @@ export type TeachBlock =
   | 'writingLearning'
   | 'patternLearning'
   | 'stagedLearning'
+  | 'lessonContent'
   | 'exerciseRenderer';
 
 export interface StagedLearningViewModel {
@@ -24,6 +25,16 @@ export interface StagedLearningViewModel {
   ctaLabel: string;
   ctaAction: 'startPractice' | 'startWriting';
   learn: LearnContentVm;
+}
+
+/** Batch 6 (2026-08-07) — real Lesson content, used instead of AI-generated `learn` content
+ *  whenever the activity traces back to a Lesson-linked Module (see ActivityDto.lesson). */
+export interface LessonContentViewModel {
+  block: 'lessonContent';
+  skillBadge: SkillBadge;
+  ctaLabel: string;
+  ctaAction: 'startPractice' | 'startWriting';
+  lesson: LessonContentVm;
 }
 
 export interface PatternLearningViewModel {
@@ -50,13 +61,17 @@ export type PracticeBlock =
 export type FeedbackLayout = 'pattern' | 'legacy';
 
 export interface BaseTeachViewModel {
-  block: Exclude<TeachBlock, 'patternLearning' | 'stagedLearning'>;
+  block: Exclude<TeachBlock, 'patternLearning' | 'stagedLearning' | 'lessonContent'>;
   skillBadge: SkillBadge;
   ctaLabel: string;
   ctaAction: 'startPractice' | 'startWriting';
 }
 
-export type TeachViewModel = BaseTeachViewModel | PatternLearningViewModel | StagedLearningViewModel;
+export type TeachViewModel =
+  | BaseTeachViewModel
+  | PatternLearningViewModel
+  | StagedLearningViewModel
+  | LessonContentViewModel;
 
 export interface PracticeViewModel {
   block: PracticeBlock;
@@ -87,5 +102,28 @@ export interface ActivityPagePresenter {
 
 export function defaultFeedbackLayout(feedback: ActivityFeedbackDto): FeedbackLayout {
   return feedback.patternEvaluation ? 'pattern' : 'legacy';
+}
+
+/** Batch 6 (2026-08-07) — badge for a real Lesson, keyed off the Lesson's own `skill` taxonomy
+ *  (grammar/vocabulary/pronunciation/listening/speaking/reading/writing) rather than reverse-
+ *  engineering from an activity's interactionMode, since the real skill is already known. */
+export function skillBadgeForLesson(skill: string | null): SkillBadge {
+  switch (skill?.toLowerCase()) {
+    case 'vocabulary':
+      return { label: 'Vocabulary', background: '#ede9fe', color: '#6d28d9', icon: 'vocab' };
+    case 'listening':
+      return { label: 'Listening', background: '#e0f2fe', color: '#0369a1', icon: 'listening' };
+    case 'reading':
+      return { label: 'Reading', background: '#dcfce7', color: '#15803d', icon: 'reading' };
+    case 'speaking':
+      return { label: 'Speaking', background: '#fef3c7', color: '#92400e', icon: 'speaking' };
+    case 'pronunciation':
+      return { label: 'Pronunciation', background: '#fef3c7', color: '#92400e', icon: 'speaking' };
+    case 'writing':
+      return { label: 'Writing', background: 'var(--sp-writing-soft)', color: 'var(--sp-writing-ink)', icon: 'writing' };
+    case 'grammar':
+    default:
+      return { label: 'Grammar', background: '#ede9fe', color: '#6d28d9', icon: 'vocab' };
+  }
 }
 
