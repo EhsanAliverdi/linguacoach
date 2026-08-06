@@ -573,6 +573,10 @@ public static class DependencyInjection
         // Rich-text rebuild — image/audio/video upload+serving for the admin Lesson editor.
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonMediaService,
             LinguaCoach.Infrastructure.Lessons.LessonMediaService>();
+        // Starter/A1 audit (2026-08-07) — deterministic Lesson/media/exercise consistency checks.
+        services.AddScoped<LinguaCoach.Application.Lessons.ILessonContentQualityValidator,
+            LinguaCoach.Infrastructure.Lessons.LessonContentQualityValidationService>();
+
         // Phase H4 — Activity foundation (reviewable, editable practice task designs generated
         // from published Resource Bank rows or a Lesson).
         services.AddScoped<LinguaCoach.Application.Exercises.IAdminExerciseListQuery,

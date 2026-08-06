@@ -181,3 +181,32 @@ public sealed class LessonValidationException : Exception
 {
     public LessonValidationException(string message) : base(message) { }
 }
+
+// ── Content-quality validation (2026-08-07, Starter/A1 audit) — deterministic (no AI) checks
+// that would have caught the "Daniel Cole" lesson/media mismatch (docs/reviews/
+// 2026-08-07-starter-a1-full-audit-and-batch-plan.md): a Lesson's teaching text discussed one
+// scenario while its attached audio and linked Exercise answer keys were about something else
+// entirely. Distinct from ILessonRepairService (which diagnoses *missing* content) — this
+// validates *consistency* of content that already exists. ──
+
+public static class LessonContentQualityCodes
+{
+    public const string ScoredContentInLessonBody = "scored_content_in_lesson_body";
+    public const string TranscriptScriptMismatch = "transcript_script_mismatch";
+    public const string ExerciseAnswerUnsupportedByTranscript = "exercise_answer_unsupported_by_transcript";
+}
+
+public sealed record LessonContentQualityIssue(
+    Guid LessonId,
+    string LessonTitle,
+    string Code,
+    string Message);
+
+public interface ILessonContentQualityValidator
+{
+    /// <summary>Scans every non-archived Lesson. Deterministic and read-only — never mutates
+    /// anything, never calls AI. Intended for an admin audit view and CI-style regression
+    /// tests, not blocking publication by itself (see the Step 13 admin-gate follow-up in the
+    /// audit doc for wiring this into the publish path).</summary>
+    Task<IReadOnlyList<LessonContentQualityIssue>> ValidateAllAsync(CancellationToken ct = default);
+}

@@ -3,7 +3,8 @@
   "versionNotes": [
     "2026-08-04 — first curated Listening-comprehension seed file (a genuinely new domain; the legacy CEFR-J-CSV-driven 'listening' CLI path, which also does real TTS audio generation, is untouched and unrelated).",
     "Text-transcript based, not audio/video — no audio or video files are bundled with this content, per the seeding rules' copyright exclusion. The transcript below stands in for spoken audio the same way a listening script would.",
-    "Every leaf's lessonBody/examples/exercises/questions — including the transcript used for comprehension practice — are newly authored, not copied from any external material."
+    "Every leaf's lessonBody/examples/exercises/questions — including the transcript used for comprehension practice — are newly authored, not copied from any external material.",
+    "2026-08-07 — rewrote 'completing_information_from_a_conversation': the lesson body previously described an interrogation-style dialogue (name/job/address/time) while the linked audio and exercises were actually about a phone number and email address — a content/media mismatch. Retitled to 'Understanding phone numbers and email addresses', rewrote the body to teach oh=zero/double/at/dot/number-grouping and align with the existing (already-correct) audio, lowered difficultyBand from 5 to 2 (foundational A1 content, not advanced), and rewrote both exercises to test the actual audio content. The audio/media asset itself was not regenerated — it already matched this topic and needed no change."
   ],
   "containers": [
     { "key": "listening.everyday_situations", "title": "Everyday situations", "cefrLevel": "A1" }
@@ -43,31 +44,30 @@
     },
     {
       "key": "listening.everyday_situations.completing_information_from_a_conversation",
-      "title": "Completing information from a conversation",
+      "title": "Understanding phone numbers and email addresses",
       "cefrLevel": "A1",
-      "difficultyBand": 5,
+      "difficultyBand": 2,
       "parentKey": "listening.everyday_situations",
-      "lessonBody": "In this lesson, you'll practice a common real-life listening task: filling in missing information — like a name, address, or job — while following a conversation, similar to taking notes during a phone call or interview.\n\nRead the transcript below as if you were listening to an interview, then complete the missing information.\n\nOfficer: What's the person's name?\nWitness: His name is Daniel Cole.\nOfficer: And his job?\nWitness: He's a nurse.\nOfficer: Where does he live?\nWitness: On Baker Street, I think — near the old cinema.\nOfficer: What time did you see him?\nWitness: About six o'clock in the evening.\n\nWhen completing information from a conversation, listen for the answer immediately after the question — the key information is usually a short phrase right after it's asked.\n\nBy the end of this lesson, you'll be able to pick out and note down specific pieces of information as you follow a conversation.",
-      "examples": ["Question: 'What's his job?' Answer (right after): 'He's a nurse.'", "Question: 'What time?' Answer: 'About six o'clock.'"],
-      "commonMistakes": ["Don't wait too long after a question to note the answer — in real speech, the key information often comes immediately.", "Watch for hedging words like 'I think' — they signal the speaker isn't fully certain, which can matter for accuracy."],
+      "lessonBody": "In this lesson, you'll learn how English speakers say phone numbers and email addresses out loud — a skill you need anytime you give your own contact details or write down someone else's.\n\nSpoken numbers are usually said in short groups, with a small pause between each group. The number 0 is usually called \"oh,\" not \"zero.\" When the same digit or letter repeats right after itself, speakers often say \"double\" instead of repeating it — \"double five\" means \"5, 5.\" In an email address, \"at\" stands for the @ symbol and \"dot\" stands for a period (.).\n\nListen to Anna give her phone number and email address at a front desk, then check the transcript below to see how what she says matches what you'd write down.\n\nHow the spoken form matches the written form:\n• \"oh-four-one-two\" → 0412\n• \"five-five-six\" → 556\n• \"seven-eight-nine\" → 789\n• \"anna dot lee at mail dot com\" → anna.lee@mail.com\n\nHere's another example using \"double\": \"oh-seven-oh, double-two, four-one-five\" is written 070 22 415 (\"double-two\" means the digit 2 said twice: 22). And an email example: \"j dot kim at homemail dot com\" is written j.kim@homemail.com.\n\nBy the end of this lesson, you'll be able to understand a spoken phone number or email address and write it down correctly.",
+      "examples": ["Phone: \"oh-seven-oh, double-two, four-one-five\" → 070 22 415", "Email: \"j dot kim at homemail dot com\" → j.kim@homemail.com"],
+      "commonMistakes": ["Writing \"oh\" as the letter O instead of the number 0.", "Missing that \"double\" means a digit or letter is repeated, not said once.", "Forgetting the dot between parts of an email domain (e.g. writing \"mailcom\" instead of \"mail.com\").", "Waiting too long after a question to write down the answer — in real speech, the answer usually comes right away."],
       "exercises": [
         {
           "title": "Complete the information",
-          "instructions": "Based on the conversation, complete each piece of information.",
+          "instructions": "Listen to the audio above, then complete each piece of information.",
           "kind": "text",
           "questions": [
-            { "prompt": "Name: ___", "answer": "Daniel Cole" },
-            { "prompt": "Job: ___", "answer": "nurse" },
-            { "prompt": "Time seen: ___", "answer": "six o'clock" }
+            { "prompt": "Phone number: ___", "answer": "0412 556 789" },
+            { "prompt": "Email address: ___", "answer": "anna.lee@mail.com" }
           ]
         },
         {
           "title": "Choose the correct answer",
-          "instructions": "Choose the answer that matches the conversation.",
+          "instructions": "Choose the answer that matches the audio.",
           "kind": "choice",
           "questions": [
-            { "prompt": "Where does the witness think Daniel lives?", "options": ["On Baker Street", "On Main Street", "She doesn't say"], "correctIndex": 0 },
-            { "prompt": "How certain is the witness about the address?", "options": ["Completely certain", "Not fully certain (says 'I think')", "She doesn't know at all"], "correctIndex": 1 }
+            { "prompt": "What does Anna say instead of the number 0?", "options": ["oh", "zero", "circle"], "correctIndex": 0 },
+            { "prompt": "What word does Anna use for the period (.) in her email address?", "options": ["dot", "point", "period"], "correctIndex": 0 }
           ]
         }
       ]
