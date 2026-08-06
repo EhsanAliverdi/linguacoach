@@ -2,6 +2,7 @@ using System.Text.Json;
 using LinguaCoach.Application.Placement;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
+using LinguaCoach.Infrastructure.Lessons;
 using LinguaCoach.Persistence;
 
 namespace LinguaCoach.ContentSeeder;
@@ -22,9 +23,12 @@ public static class RichContentSeeder
         int difficultyBand, string lessonBody, List<string>? examples, List<string>? commonMistakes,
         List<SeedExercise> exercises)
     {
+        // 2026-08-06: seed content is authored as plain text (blank-line paragraphs, "• " bullets)
+        // — format it into semantic HTML at creation time so every future import lands styled,
+        // instead of the plain-text-with-zero-HTML shape every prior seeded Lesson had.
         var lesson = new Lesson(
             title: title,
-            body: lessonBody,
+            body: LessonBodyFormatter.Format(lessonBody),
             sourceMode: LessonSourceMode.Manual,
             cefrLevel: cefrLevel,
             skill: skill,

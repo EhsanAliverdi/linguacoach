@@ -199,6 +199,42 @@ public sealed class Lesson : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
+    /// <summary>Appends an illustrative media block (an AI-generated image/audio embed) to the end
+    /// of <see cref="Body"/>. Deliberately allowed at any <see cref="ReviewStatus"/> — unlike
+    /// <see cref="UpdateDraft"/>, this never changes the pedagogical content an admin already
+    /// reviewed and approved, only adds supporting illustration/audio to it, so it doesn't reopen
+    /// review. Idempotency (never attaching the same media twice) is the caller's responsibility —
+    /// see <c>LessonMediaGapFillService</c>, which checks <paramref name="marker"/> against the
+    /// current Body first.</summary>
+    public void AttachGeneratedMedia(string mediaHtml, string marker)
+    {
+        if (string.IsNullOrWhiteSpace(mediaHtml))
+            throw new ArgumentException("Media HTML is required.", nameof(mediaHtml));
+        if (string.IsNullOrWhiteSpace(marker))
+            throw new ArgumentException("Marker is required.", nameof(marker));
+        if (Body.Contains(marker, StringComparison.Ordinal))
+            return; // already attached — harmless no-op, mirrors MarkAttached()'s idempotency
+
+        Body = $"{Body}\n{mediaHtml}";
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Structural-only rewrite of <see cref="Body"/> — converts existing markup (e.g.
+    /// plain text to semantic HTML, or an audio embed's transcript into a collapsible disclosure)
+    /// without changing the underlying wording, so it's allowed at any <see cref="ReviewStatus"/>
+    /// including Approved. Distinct from <see cref="UpdateDraft"/> (a real content edit, blocked
+    /// once Approved and reopens review) and <see cref="AttachGeneratedMedia"/> (appends new
+    /// content) — this only reshapes markup an admin already reviewed, so, like
+    /// AttachGeneratedMedia, it never reopens review. Caller (e.g. a one-off backfill tool) is
+    /// responsible for actually producing structure-only output.</summary>
+    public void ReformatBody(string newBody)
+    {
+        if (string.IsNullOrWhiteSpace(newBody))
+            throw new ArgumentException("Body is required.", nameof(newBody));
+        Body = newBody.Trim();
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
     public void Archive()
     {
         IsArchived = true;

@@ -1,8 +1,11 @@
-import { Component, OnInit, signal, computed, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal, computed, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Observable, catchError, concatMap, from, map, of, toArray } from 'rxjs';
+import {
+  EMPTY, Observable, Subject, catchError, concatMap, debounceTime, distinctUntilChanged,
+  from, map, of, switchMap, toArray,
+} from 'rxjs';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import {
@@ -62,7 +65,7 @@ interface BulkItemResult { success: boolean; title: string; error: string | null
   ],
   templateUrl: './admin-lessons.component.html',
 })
-export class AdminLessonsComponent implements OnInit {
+export class AdminLessonsComponent implements OnInit, OnDestroy {
   @ViewChild('lessonsTableRef') lessonsTableRef?: SpAdminTableComponent;
 
   readonly lessonColumns: SpAdminTableColumn[] = [
@@ -130,7 +133,44 @@ export class AdminLessonsComponent implements OnInit {
     private router: Router,
   ) {}
 
+  // Search input goes through its own debounce + distinctUntilChanged before it ever touches
+  // `reload$`; every other filter (status/level/page) reloads immediately. `reload$` itself is
+  // switchMap'd into the actual HTTP call so a reload triggered while a previous one is still
+  // in flight (e.g. the user pauses just long enough to fire a search, then types again before
+  // that response lands) cancels the stale request instead of letting two responses race and
+  // land out of order — without this, the list could visibly flicker mid-typing, which is the
+  // "search fires on every letter" symptom users actually notice even though the request itself
+  // was already debounced.
+  private readonly searchInput$ = new Subject<string>();
+  private readonly reload$ = new Subject<void>();
+
   ngOnInit(): void {
+    this.searchInput$.pipe(debounceTime(300), distinctUntilChanged()).subscribe(value => {
+      this.searchQuery.set(value);
+      this.page.set(1);
+      this.reload$.next();
+    });
+
+    this.reload$.pipe(
+      switchMap(() => {
+        this.loading.set(true);
+        this.error.set('');
+        const status = this.statusFilter() === 'all' ? undefined : this.statusFilter();
+        const cefrLevel = this.cefrLevelFilter() === 'all' ? undefined : this.cefrLevelFilter();
+        return this.lessonSvc
+          .list(this.page(), this.pageSize, status, cefrLevel, undefined, undefined, undefined, undefined, undefined, this.searchQuery() || undefined)
+          .pipe(catchError(err => {
+            this.loading.set(false);
+            this.error.set(err.error?.error ?? 'Could not load Lessons.');
+            return EMPTY;
+          }));
+      }),
+    ).subscribe(result => {
+      this.items.set(result.items);
+      this.totalCount.set(result.totalCount);
+      this.loading.set(false);
+    });
+
     this.loadAll();
     this.loadIssuesSummary();
   }
@@ -152,29 +192,16 @@ export class AdminLessonsComponent implements OnInit {
   }
 
   loadAll(): void {
-    this.loading.set(true);
-    this.error.set('');
-    const status = this.statusFilter() === 'all' ? undefined : this.statusFilter();
-    const cefrLevel = this.cefrLevelFilter() === 'all' ? undefined : this.cefrLevelFilter();
-    this.lessonSvc
-      .list(this.page(), this.pageSize, status, cefrLevel, undefined, undefined, undefined, undefined, undefined, this.searchQuery() || undefined)
-      .subscribe({
-        next: result => {
-          this.items.set(result.items);
-          this.totalCount.set(result.totalCount);
-          this.loading.set(false);
-        },
-        error: err => { this.loading.set(false); this.error.set(err.error?.error ?? 'Could not load Lessons.'); },
-      });
+    this.reload$.next();
   }
 
-  private searchDebounce?: ReturnType<typeof setTimeout>;
-
   onSearchChange(value: string): void {
-    this.searchQuery.set(value);
-    this.page.set(1);
-    clearTimeout(this.searchDebounce);
-    this.searchDebounce = setTimeout(() => this.loadAll(), 300);
+    this.searchInput$.next(value);
+  }
+
+  ngOnDestroy(): void {
+    this.searchInput$.complete();
+    this.reload$.complete();
   }
 
   onStatusFilterChange(value: string): void {

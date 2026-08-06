@@ -37,7 +37,7 @@ import {
 } from '../../../design-system/admin';
 import type { SpAdminTableColumn } from '../../../design-system/admin';
 
-type AiConfigTab = 'llm' | 'tts' | 'credentials' | 'pricing' | 'rate-limits';
+type AiConfigTab = 'llm' | 'tts' | 'image' | 'credentials' | 'pricing' | 'rate-limits';
 
 interface CategoryState {
   item: AiConfigCategoryItem;
@@ -61,6 +61,8 @@ interface OverrideFormState {
   outputPricePer1KTokens: number | null;
   /** Per-character price for non-token-billed models (TTS) — blank/null for LLM rows. */
   inputPricePer1KCharacters: number | null;
+  /** Per-image price for image generation models — blank/null for LLM/TTS rows. */
+  pricePerImage: number | null;
   currency: string;
   effectiveFromUtc: string;
   effectiveToUtc: string;
@@ -92,6 +94,8 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
   'llm.memory':     'Builds and updates the student learning path and memory profile.',
   'tts.listening':  'Audio for learning activities. Supports openai, gemini, qwen voices.',
   'tts.placement':  'Audio for placement assessment. Anthropic has no TTS API.',
+  'tts.media-generation':   'Admin-triggered "Generate with AI" audio (e.g. in the Lesson editor). Independent of the automated listening pipeline above.',
+  'image.media-generation': 'Admin-triggered "Generate with AI" images (e.g. in the Lesson editor). Supports openai and gemini.',
 };
 
 @Component({
@@ -118,6 +122,7 @@ export class AdminAiConfigComponent implements OnInit {
     { key: 'modelName', label: 'Model', titleColumn: true },
     { key: 'inputPer1KTokens', label: 'Input /K' },
     { key: 'outputPer1KTokens', label: 'Output /K' },
+    { key: 'perImage', label: 'Price/Image' },
     { key: 'status', label: 'Status', align: 'center' },
   ];
 
@@ -127,6 +132,7 @@ export class AdminAiConfigComponent implements OnInit {
     { key: 'inputPricePer1KTokens', label: 'Input /K' },
     { key: 'outputPricePer1KTokens', label: 'Output /K' },
     { key: 'inputPricePer1KCharacters', label: 'Chars /K' },
+    { key: 'pricePerImage', label: 'Price/Image' },
     { key: 'effectiveFromUtc', label: 'Effective' },
     { key: 'actions', label: 'Actions' },
   ];
@@ -146,6 +152,7 @@ export class AdminAiConfigComponent implements OnInit {
   readonly tabItems: SpAdminTabItem[] = [
     { value: 'llm',         label: 'LLM Categories' },
     { value: 'tts',         label: 'Text-to-Speech' },
+    { value: 'image',       label: 'Image Generation' },
     { value: 'credentials', label: 'Provider Credentials' },
     { value: 'pricing',     label: 'Model Pricing' },
     { value: 'rate-limits', label: 'Rate Limits' },
@@ -158,12 +165,15 @@ export class AdminAiConfigComponent implements OnInit {
     const cats = this.categories();
     const llm = cats.filter(cs => cs.item.categoryKey.startsWith('llm.'));
     const tts = cats.filter(cs => cs.item.categoryKey.startsWith('tts.'));
+    const image = cats.filter(cs => cs.item.categoryKey.startsWith('image.'));
     const isSet = (cs: CategoryState) => !!cs.item.providerName && cs.item.providerName !== 'fake';
     return {
       llmConfigured: llm.filter(isSet).length,
       llmTotal: llm.length,
       ttsConfigured: tts.filter(isSet).length,
       ttsTotal: tts.length,
+      imageConfigured: image.filter(isSet).length,
+      imageTotal: image.length,
       providersWithKey: this.providers().filter(ps => ps.catalog.hasApiKey).length,
       pricingModels: this.pricing().length,
     };
@@ -173,7 +183,7 @@ export class AdminAiConfigComponent implements OnInit {
 
   ngOnInit(): void {
     const tab = this.route.snapshot.queryParamMap.get('tab');
-    if (tab === 'pricing' || tab === 'llm' || tab === 'tts' || tab === 'credentials' || tab === 'rate-limits') {
+    if (tab === 'pricing' || tab === 'llm' || tab === 'tts' || tab === 'image' || tab === 'credentials' || tab === 'rate-limits') {
       this.activeTab.set(tab);
     }
     forkJoin({
@@ -256,12 +266,13 @@ export class AdminAiConfigComponent implements OnInit {
     return Array.from(new Set([...credentialModels, ...configModels])).sort((a, b) => a.localeCompare(b));
   }
 
-  baseConfigPricing(modelName: string): { input: string; output: string } | null {
+  baseConfigPricing(modelName: string): { input: string; output: string; perImage: string | null } | null {
     const row = this.pricing().find(r => r.modelName === modelName);
     if (!row) return null;
     return {
       input: row.inputPer1KTokens.toFixed(5),
       output: row.outputPer1KTokens.toFixed(5),
+      perImage: row.perImage != null ? row.perImage.toFixed(5) : null,
     };
   }
 
@@ -271,6 +282,7 @@ export class AdminAiConfigComponent implements OnInit {
       providerName: '', modelName: '',
       inputPricePer1KTokens: null, outputPricePer1KTokens: null,
       inputPricePer1KCharacters: null,
+      pricePerImage: null,
       currency: 'USD',
       effectiveFromUtc: '',
       effectiveToUtc: '', notes: '',
@@ -285,6 +297,7 @@ export class AdminAiConfigComponent implements OnInit {
       inputPricePer1KTokens: o.inputPricePer1KTokens,
       outputPricePer1KTokens: o.outputPricePer1KTokens,
       inputPricePer1KCharacters: o.inputPricePer1KCharacters ?? null,
+      pricePerImage: o.pricePerImage ?? null,
       currency: o.currency,
       effectiveFromUtc: this.toDateLocal(o.effectiveFromUtc),
       effectiveToUtc: this.toDateLocal(o.effectiveToUtc),
@@ -343,6 +356,10 @@ export class AdminAiConfigComponent implements OnInit {
       this.overrideForm.set({ ...f, error: 'Character price must be >= 0.' });
       return;
     }
+    if (f.pricePerImage !== null && f.pricePerImage < 0) {
+      this.overrideForm.set({ ...f, error: 'Per-image price must be >= 0.' });
+      return;
+    }
     this.overrideForm.set({ ...f, busy: true, error: '' });
 
     const toUtc = (d: string): string => d ? new Date(d).toISOString() : '';
@@ -354,6 +371,7 @@ export class AdminAiConfigComponent implements OnInit {
         inputPricePer1KTokens: f.inputPricePer1KTokens,
         outputPricePer1KTokens: f.outputPricePer1KTokens,
         inputPricePer1KCharacters: f.inputPricePer1KCharacters,
+        pricePerImage: f.pricePerImage,
         currency: f.currency || 'USD',
         effectiveFromUtc: toUtc(f.effectiveFromUtc),
         effectiveToUtc: f.effectiveToUtc ? toUtc(f.effectiveToUtc) : null,
@@ -368,6 +386,7 @@ export class AdminAiConfigComponent implements OnInit {
         inputPricePer1KTokens: f.inputPricePer1KTokens,
         outputPricePer1KTokens: f.outputPricePer1KTokens,
         inputPricePer1KCharacters: f.inputPricePer1KCharacters,
+        pricePerImage: f.pricePerImage,
         currency: f.currency || 'USD',
         effectiveFromUtc: toUtc(f.effectiveFromUtc),
         effectiveToUtc: f.effectiveToUtc ? toUtc(f.effectiveToUtc) : null,
@@ -407,6 +426,10 @@ export class AdminAiConfigComponent implements OnInit {
 
   ttsCategories(): CategoryState[] {
     return this.categories().filter(cs => cs.item.categoryKey.startsWith('tts.'));
+  }
+
+  imageCategories(): CategoryState[] {
+    return this.categories().filter(cs => cs.item.categoryKey.startsWith('image.'));
   }
 
   categoryDesc(key: string): string {

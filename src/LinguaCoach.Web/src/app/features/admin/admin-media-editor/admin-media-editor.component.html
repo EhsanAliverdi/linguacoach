@@ -1,0 +1,152 @@
+<sp-admin-page-header title="Edit media" [subtitle]="asset()?.mediaType ?? 'Loading…'">
+  <sp-admin-button variant="neutral" appearance="outline" (clicked)="cancel()">← Back to Media Library</sp-admin-button>
+</sp-admin-page-header>
+
+<sp-admin-page-body>
+
+  @if (loadError() && !asset()) {
+  <sp-admin-error-state title="Could not load this media asset" [message]="loadError()" />
+  }
+
+  @if (asset(); as media) {
+
+  <div style="display:grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start;">
+
+    <!-- ══ LEFT: current file + replace actions ══════════════════════════════ -->
+    <div class="sp-admin-form-stack">
+
+      <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+        <sp-admin-section-header slot="header" title="Current file"
+          description="Full editor — move, select, mask, layers, magic wand, healing, and more — or replace the file below (upload your own, or ask AI to regenerate it)." />
+
+        <div style="padding: 20px; display:flex; flex-direction:column; align-items:center; gap:16px; background: var(--sp-admin-surface-subtle, #FBFAFE);">
+          @if (media.mediaType === 'Image') {
+          <img [src]="displayUrl(media)" [alt]="media.content ?? media.sourceText" style="max-width:100%; max-height:520px; border-radius:8px;" />
+          <sp-admin-button variant="primary" appearance="outline" (clicked)="openPhotopeaEditor()">
+            Open image editor
+          </sp-admin-button>
+          } @else {
+          <audio [src]="displayUrl(media)" controls style="width:100%;"></audio>
+          }
+        </div>
+      </sp-admin-card>
+
+      <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+        <sp-admin-section-header slot="header" title="Replace with your own file" />
+        <div style="padding: 20px;" class="sp-admin-form-stack">
+          @if (replaceFileError()) { <sp-admin-alert variant="error">{{ replaceFileError() }}</sp-admin-alert> }
+          <sp-admin-file-input label="Choose a file"
+            [accept]="media.mediaType === 'Image' ? 'image/*' : 'audio/*'"
+            [disabled]="replacingFile()"
+            (fileSelected)="onFileSelected($event)" />
+          <sp-admin-button variant="primary" appearance="solid" [loading]="replacingFile()" [disabled]="replacingFile()"
+            (clicked)="replaceWithUpload()">
+            Upload and replace
+          </sp-admin-button>
+        </div>
+      </sp-admin-card>
+
+      <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+        <sp-admin-section-header slot="header" title="Replace with AI regenerate"
+          description="Same generator, new prompt — overwrites this file in place. Every Lesson using this asset picks up the new version automatically." />
+        <div style="padding: 20px;" class="sp-admin-form-stack">
+          @if (regenerateError()) { <sp-admin-alert variant="error">{{ regenerateError() }}</sp-admin-alert> }
+          <sp-admin-form-field [label]="media.mediaType === 'Image' ? 'Image prompt' : 'Audio script'">
+            <sp-admin-textarea [(ngModel)]="regeneratePrompt" [rows]="5" [disabled]="regenerating()" />
+          </sp-admin-form-field>
+          <sp-admin-button variant="primary" appearance="solid" [loading]="regenerating()" [disabled]="regenerating()"
+            (clicked)="regenerate()">
+            Regenerate
+          </sp-admin-button>
+        </div>
+      </sp-admin-card>
+
+    </div>
+
+    <!-- ══ RIGHT: properties + used-in-lessons ═══════════════════════════════ -->
+    <div class="sp-admin-form-stack">
+
+      <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+        <sp-admin-section-header slot="header" title="Properties" />
+        <div style="padding: 20px;" class="sp-admin-form-stack">
+          @if (propertiesError()) { <sp-admin-alert variant="error">{{ propertiesError() }}</sp-admin-alert> }
+          @if (propertiesSaved()) { <sp-admin-alert variant="success">Saved.</sp-admin-alert> }
+
+          <sp-admin-form-field label="Content"
+            hint="What this file actually shows/says — an AI image can't be trusted to render this accurately itself, so this is the field to rely on for review.">
+            <sp-admin-textarea [(ngModel)]="content" [rows]="3" [disabled]="savingProperties()" />
+          </sp-admin-form-field>
+
+          <sp-admin-form-field label="Prompt / script text" [required]="true"
+            hint="What was originally sent to the AI provider. Editing this alone does not regenerate the file — use Regenerate for that.">
+            <sp-admin-textarea [(ngModel)]="sourceText" [rows]="4" [disabled]="savingProperties()" />
+          </sp-admin-form-field>
+
+          <sp-admin-form-field label="Tags" hint="Comma-separated.">
+            <sp-admin-input [(ngModel)]="tagsDraft" [disabled]="savingProperties()" />
+          </sp-admin-form-field>
+
+          <sp-admin-button variant="primary" appearance="solid" [loading]="savingProperties()" [disabled]="savingProperties()"
+            (clicked)="saveProperties()">
+            Save properties
+          </sp-admin-button>
+        </div>
+      </sp-admin-card>
+
+      <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+        <sp-admin-section-header slot="header" title="Used in Lessons" />
+        <div style="padding: 20px;">
+          @if (usagesLoading()) {
+          <p class="sp-admin-hint">Checking…</p>
+          } @else if (usages().length === 0) {
+          <p class="sp-admin-hint" style="font-style:italic;">Not currently embedded in any Lesson.</p>
+          } @else {
+          <ul style="margin:0; padding-left:20px;">
+            @for (u of usages(); track u.lessonId) {
+            <li><a [routerLink]="['/admin/lesson-library', u.lessonId]">{{ u.lessonTitle }}</a></li>
+            }
+          </ul>
+          }
+        </div>
+      </sp-admin-card>
+
+      <sp-admin-card padding="none" variant="bordered">
+        <div style="padding: 16px 20px;" class="sp-admin-hint">
+          <sp-admin-badge tone="neutral">{{ media.status }}</sp-admin-badge>
+          <span>{{ providerSummary(media) }} · {{ media.createdAt | date:'yyyy-MM-dd HH:mm' }}</span>
+        </div>
+      </sp-admin-card>
+
+    </div>
+  </div>
+
+  @if (showPhotopea()) {
+  <!-- Full-viewport modal — intentionally does NOT close on outside click; Cancel/Save are the
+       only ways out, so an accidental click never discards in-progress edits. -->
+  <div class="sp-media-editor-backdrop">
+    <div class="sp-media-editor-panel sp-media-editor-panel--photopea">
+      <div class="sp-media-editor-toolbar">
+        <span class="sp-admin-section-sub" style="font-weight:600;">Image editor</span>
+        <div style="display:flex; gap:8px;">
+          <sp-admin-button variant="primary" appearance="solid" [loading]="savingPhotopeaEdits()" [disabled]="savingPhotopeaEdits() || photopeaLoading()"
+            (clicked)="saveAndReplaceFromPhotopea()">
+            Save edits (replaces this file)
+          </sp-admin-button>
+          <sp-admin-button variant="neutral" appearance="outline" [disabled]="savingPhotopeaEdits()" (clicked)="closePhotopeaEditor()">
+            Cancel
+          </sp-admin-button>
+        </div>
+      </div>
+      @if (photopeaError()) { <sp-admin-alert variant="error">{{ photopeaError() }}</sp-admin-alert> }
+      @if (photopeaLoading()) { <p class="sp-admin-hint">Loading editor…</p> }
+      @if (photopeaSafeUrl) {
+      <iframe #photopeaFrame [src]="photopeaSafeUrl" class="sp-media-editor-photopea-frame"></iframe>
+      }
+    </div>
+  </div>
+  }
+
+  } @else if (loading()) {
+  <sp-admin-loading-state message="Loading media asset" />
+  }
+</sp-admin-page-body>

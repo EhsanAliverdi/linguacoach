@@ -97,7 +97,7 @@
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Body" />
       <div style="padding: 20px;">
-        <div [innerHTML]="trustHtml(d.body)"></div>
+        <div [innerHTML]="bodyHtml()"></div>
       </div>
     </sp-admin-card>
 
@@ -106,7 +106,7 @@
       <div style="padding: 20px;">
         @if (examplesFor(d).length > 0) {
           <ul>
-            @for (e of examplesFor(d); track $index) { <li [innerHTML]="trustHtml(e)"></li> }
+            @for (e of exampleHtmls(); track $index) { <li [innerHTML]="e"></li> }
           </ul>
         } @else {
           <p class="sp-admin-hint">No examples.</p>
@@ -119,7 +119,7 @@
       <div style="padding: 20px;">
         @if (commonMistakesFor(d).length > 0) {
           <ul>
-            @for (m of commonMistakesFor(d); track $index) { <li [innerHTML]="trustHtml(m)"></li> }
+            @for (m of commonMistakeHtmls(); track $index) { <li [innerHTML]="m"></li> }
           </ul>
         } @else {
           <p class="sp-admin-hint">No common mistakes.</p>
@@ -131,7 +131,7 @@
       <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
         <sp-admin-section-header slot="header" title="Usage notes" />
         <div style="padding: 20px;">
-          <div [innerHTML]="trustHtml(d.usageNotes)"></div>
+          <div [innerHTML]="usageNotesHtml()"></div>
         </div>
       </sp-admin-card>
     }

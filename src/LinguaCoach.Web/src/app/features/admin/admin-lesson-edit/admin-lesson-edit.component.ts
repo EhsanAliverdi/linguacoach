@@ -83,13 +83,19 @@ export class AdminLessonEditComponent implements OnInit {
   readonly uploadMedia = (file: File): Observable<SpAdminRichTextUploadResult> => this.lessonSvc.uploadMedia(file);
 
   // ── "View as Student" — previews the live, unsaved draft (not just the last-saved item) ─────
+  // 2026-08-06: previewLesson used to be a getter, re-invoked (and returning a brand-new object,
+  // via the `{...this.item, ...}` spread) on every change-detection pass the template triggered —
+  // which fed a *new* Lesson reference into SpLessonStudentPreviewComponent's `[lesson]` input on
+  // every tick, re-running its own HTML-trust computation and resetting any interactive state
+  // (e.g. an audio embed's "Show transcript" <details>) a moment after a student/admin opened it.
+  // Snapshotting the draft once, right when the preview is opened, both fixes that and matches the
+  // actual UX — the modal is a "preview what I'd see if I saved now" action, not a live mirror of
+  // further edits made while it's open.
   studentPreviewOpen = signal(false);
-  openStudentPreview(): void { this.studentPreviewOpen.set(true); }
-  closeStudentPreview(): void { this.studentPreviewOpen.set(false); }
+  previewLesson: LessonDto | null = null;
 
-  get previewLesson(): LessonDto | null {
-    if (!this.item) return null;
-    return {
+  openStudentPreview(): void {
+    this.previewLesson = this.item ? {
       ...this.item,
       title: this.title,
       body: this.body,
@@ -100,8 +106,10 @@ export class AdminLessonEditComponent implements OnInit {
       skill: this.skill || null,
       subskill: this.subskill || null,
       difficultyBand: this.difficultyBand,
-    };
+    } : null;
+    this.studentPreviewOpen.set(true);
   }
+  closeStudentPreview(): void { this.studentPreviewOpen.set(false); }
 
   constructor(
     private lessonSvc: AdminLessonService,

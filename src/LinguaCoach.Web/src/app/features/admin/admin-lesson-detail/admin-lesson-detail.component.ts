@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -159,9 +159,29 @@ export class AdminLessonDetailComponent implements OnInit {
 
   /** Body/UsageNotes/Examples/CommonMistakes are rich-text HTML, sanitized server-side on every
    *  save (see LessonHtmlSanitizer) — safe to render as trusted HTML here. */
-  trustHtml(html: string | null | undefined): SafeHtml {
+  private trustHtml(html: string | null | undefined): SafeHtml {
     return this.sanitizer.bypassSecurityTrustHtml(html ?? '');
   }
+
+  // 2026-08-06 — same fix as SpLessonStudentPreviewComponent: binding [innerHTML]="trustHtml(...)"
+  // directly in the template re-ran on every change-detection pass (not just when `item` actually
+  // changed), and bypassSecurityTrustHtml() returns a new SafeHtml object each call, so Angular
+  // treated the binding as "changed" and reset the DOM subtree — silently closing any <details>
+  // disclosure (e.g. an audio embed's "Show transcript") a moment after it was opened. computed()
+  // only re-runs when the `item` signal itself changes.
+  bodyHtml = computed<SafeHtml>(() => this.trustHtml(this.item()?.body ?? ''));
+  usageNotesHtml = computed<SafeHtml | null>(() => {
+    const notes = this.item()?.usageNotes;
+    return notes ? this.trustHtml(notes) : null;
+  });
+  exampleHtmls = computed<SafeHtml[]>(() => {
+    const item = this.item();
+    return item ? this.examplesFor(item).map(e => this.trustHtml(e)) : [];
+  });
+  commonMistakeHtmls = computed<SafeHtml[]>(() => {
+    const item = this.item();
+    return item ? this.commonMistakesFor(item).map(m => this.trustHtml(m)) : [];
+  });
 
   statusTone(status: string): 'success' | 'neutral' | 'danger' | 'warning' {
     if (status === 'Approved') return 'success';

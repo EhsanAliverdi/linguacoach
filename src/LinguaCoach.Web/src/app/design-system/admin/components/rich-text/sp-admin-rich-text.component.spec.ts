@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { of } from 'rxjs';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -21,7 +22,10 @@ describe('SpAdminRichTextComponent', () => {
   let host: HostComponent;
 
   async function setup(initialValue = '') {
-    await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideHttpClient()],
+    }).compileComponents();
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
     host.value = initialValue;
@@ -43,17 +47,138 @@ describe('SpAdminRichTextComponent', () => {
     expect(content.textContent).toContain('Hello world');
   });
 
-  it('shows image/audio/video buttons only when uploadMedia is provided', async () => {
+  it('shows the single Media button only when uploadMedia is provided', async () => {
     await setup();
     let text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Image');
-    expect(text).toContain('Audio');
-    expect(text).toContain('Video');
+    expect(text).toContain('Media');
 
     host.uploadMedia = undefined as unknown as HostComponent['uploadMedia'];
     fixture.detectChanges();
     text = fixture.nativeElement.textContent as string;
-    expect(text).not.toContain('Audio');
+    expect(text).not.toContain('Media');
+  });
+
+  it('the Media button opens a chooser with all six insert options', async () => {
+    await setup();
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    expect(component.mediaChooserOpen).toBeFalse();
+
+    const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('button'));
+    buttons.find(b => b.textContent?.trim() === 'Media')!.click();
+    fixture.detectChanges();
+
+    expect(component.mediaChooserOpen).toBeTrue();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Upload image');
+    expect(text).toContain('Upload audio');
+    expect(text).toContain('Upload video');
+    expect(text).toContain('Generate image with AI');
+    expect(text).toContain('Generate audio with AI');
+    expect(text).toContain('Browse media library');
+  });
+
+  it('choosing "Generate image with AI" opens the generate-media modal for images and closes the chooser', async () => {
+    await setup();
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    expect(component.aiImageModalOpen).toBeFalse();
+
+    component.mediaChooserOpen = true;
+    component.chooseMedia('ai-image');
+
+    expect(component.aiImageModalOpen).toBeTrue();
+    expect(component.mediaChooserOpen).toBeFalse();
+  });
+
+  it('onGenerated inserts the generated image and closes the AI Image modal', async () => {
+    await setup('<p>Cover:</p>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    component.aiImageModalOpen = true;
+
+    component.onGenerated({ url: '/api/lesson-media/generated-media/x/1.png', mimeType: 'image/png' }, 'image');
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.querySelector('.sp-adm-richtext-content');
+    expect(content.querySelector('img')?.getAttribute('src')).toBe('/api/lesson-media/generated-media/x/1.png');
+    expect(component.aiImageModalOpen).toBeFalse();
+  });
+
+  it('onGenerated inserts generated audio and closes the AI Audio modal', async () => {
+    await setup('<p>Listen:</p>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    component.aiAudioModalOpen = true;
+
+    component.onGenerated({ url: '/api/lesson-media/generated-media/x/1.weba', mimeType: 'audio/webm' }, 'audio');
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.querySelector('.sp-adm-richtext-content');
+    expect(content.querySelector('audio')?.getAttribute('src')).toBe('/api/lesson-media/generated-media/x/1.weba');
+    expect(component.aiAudioModalOpen).toBeFalse();
+  });
+
+  it('toggling a task list inserts checkbox items', async () => {
+    await setup('<p>Todo:</p>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    component.toggleTaskList();
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.querySelector('.sp-adm-richtext-content');
+    expect(content.querySelector('ul[data-type="taskList"]')).toBeTruthy();
+  });
+
+  it('inserting a collapsible section produces an editable <details>/<summary>', async () => {
+    await setup('<p>Cover:</p>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    component.insertCollapsible();
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.querySelector('.sp-adm-richtext-content');
+    const details = content.querySelector('details.sp-rt-collapsible');
+    expect(details).toBeTruthy();
+    expect(details.querySelector('summary')?.textContent).toContain('Details');
+
+    // Regression guard: the NodeView's `toggle` listener must sync the DOM's open/closed state
+    // back into the node's `open` attribute via a transaction, or the next unrelated edit
+    // elsewhere in the doc can silently snap it back.
+    details.removeAttribute('open');
+    details.dispatchEvent(new Event('toggle'));
+    fixture.detectChanges();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const editor = (component as any).editor;
+    let sawClosedNode = false;
+    editor.state.doc.descendants((node: { type: { name: string }; attrs: Record<string, unknown> }) => {
+      if (node.type.name === 'collapsible') sawClosedNode = node.attrs['open'] === false;
+    });
+    expect(sawClosedNode).toBeTrue();
+  });
+
+  it('centering a selected image writes its own align attribute, not textAlign (regression: image align center did nothing)', async () => {
+    await setup('<p>Cover:</p>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    const file = new File(['fake bytes'], 'cover.png', { type: 'image/png' });
+    const inputEl = document.createElement('input');
+    Object.defineProperty(inputEl, 'files', { value: [file] });
+    component.onFileSelected({ target: inputEl } as unknown as Event, 'image');
+
+    const imgEl: HTMLImageElement = fixture.nativeElement.querySelector('.sp-adm-richtext-content img');
+    imgEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window }));
+    imgEl.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
+    imgEl.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    fixture.detectChanges();
+    expect(component.selectedImage).toBeTruthy();
+
+    component.setTextAlign('center');
+    fixture.detectChanges();
+
+    expect(component.selectedImage?.align).toBe('center');
+    expect(component.isAlignActive('center')).toBeTrue();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const editor = (component as any).editor;
+    let sawCenteredImage = false;
+    editor.state.doc.descendants((node: { type: { name: string }; attrs: Record<string, unknown> }) => {
+      if (node.type.name === 'image') sawCenteredImage = node.attrs['align'] === 'center';
+    });
+    expect(sawCenteredImage).toBeTrue();
   });
 
   it('toggling bold updates the editor active state', async () => {

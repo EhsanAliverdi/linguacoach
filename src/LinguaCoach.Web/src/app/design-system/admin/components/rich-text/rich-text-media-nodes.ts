@@ -13,7 +13,184 @@ import Image from '@tiptap/extension-image';
 // `draggable: true` — a draggable <img> can intercept the initial mousedown into the browser's
 // native drag-and-drop instead of letting ProseMirror's own click handler create the
 // NodeSelection, which is a second, independent way this same "can't delete it" bug shows up.
-export const AtomImage = Image.extend({ atom: true, draggable: false });
+//
+// `width` and `caption` are added on top of the stock `src`/`alt`/`title` attributes so the
+// rich-text toolbar's image-edit bar (sp-admin-rich-text.component.ts) has something to write
+// to. `width` round-trips as a plain inline `style="width:…"` on the <img>; `caption`, when set,
+// promotes the render to a <figure><img>/<figcaption> pair — parsed back by reading the nearest
+// ancestor <figcaption> of whatever <img> element matched, so a plain <img> with no figure still
+// parses fine (caption stays null).
+export const AtomImage = Image.extend({
+  atom: true,
+  draggable: false,
+
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      width: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.style.width || null,
+        renderHTML: (attributes: Record<string, unknown>) =>
+          attributes['width'] ? { style: `width: ${attributes['width']}` } : {},
+      },
+      caption: {
+        default: null,
+        parseHTML: (element: HTMLElement) =>
+          element.closest('figure')?.querySelector('figcaption')?.textContent?.trim() || null,
+        // Not a real <img> attribute — folded into the <figcaption> by renderHTML below instead.
+        renderHTML: () => ({}),
+      },
+      // The Align toolbar buttons target this whenever an image is the current NodeSelection
+      // (see setTextAlign() in sp-admin-rich-text.component.ts) — TipTap's stock TextAlign
+      // extension only ever writes `text-align` onto its configured node *types* (paragraph/
+      // heading), which is meaningless CSS on the image itself (an <img> isn't a container of
+      // other inline content, so `text-align` on it does nothing). Centering/right-aligning a
+      // fixed-width image instead means making the element a block box and letting margin do the
+      // work, so this renders as `display:block; margin-left/right:auto` — concatenated with the
+      // `width` attribute's own style fragment by mergeAttributes below (`; `-joined).
+      align: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          if (element.style.marginLeft === 'auto' && element.style.marginRight === 'auto') return 'center';
+          if (element.style.marginLeft === 'auto') return 'right';
+          return null;
+        },
+        renderHTML: (attributes: Record<string, unknown>) => {
+          if (attributes['align'] === 'center') return { style: 'display: block; margin-left: auto; margin-right: auto;' };
+          if (attributes['align'] === 'right') return { style: 'display: block; margin-left: auto; margin-right: 0;' };
+          return {};
+        },
+      },
+    };
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    const img = ['img', mergeAttributes(this.options['HTMLAttributes'], HTMLAttributes)];
+    if (!node.attrs['caption']) return img as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    return ['figure', {}, img, ['figcaption', {}, node.attrs['caption']]] as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  },
+
+  // This NodeView only governs how the image *looks and behaves while being edited* — save/export
+  // (`editor.getHTML()`) goes through the schema's `renderHTML` above instead, completely
+  // unaffected by anything built here. It wraps the <img> in a small span carrying:
+  //   - a bottom-right drag handle for freeform resize (writes back into the `width` attribute
+  //     as a transaction on pointer-up — the same attribute the top edit bar's Width field reads
+  //     from, so the two stay in sync however the width was last changed),
+  //   - a tiny floating "✕ remove" button, visible on hover/selection, mirroring the always-visible
+  //     TipTap demo pattern instead of forcing every removal through the top edit bar.
+  addNodeView() {
+    return ({ node, editor, getPos }: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const wrapper = document.createElement('span');
+      wrapper.className = 'sp-rt-img-node';
+
+      // Mirrors the `width`/`align` renderHTML logic above, but applied to the wrapper (not the
+      // <img>) since the wrapper is what actually carries the box size during live editing —
+      // the exported HTML instead sizes the bare <img> itself, since there's no wrapper there.
+      const applyBox = (attrs: Record<string, unknown>) => {
+        wrapper.style.width = (attrs['width'] as string) || (attrs['align'] ? 'fit-content' : '');
+        // margin:auto only resolves on block-level boxes — .sp-rt-img-node's default CSS is
+        // inline-block (so a plain, unaligned image still flows naturally), so centering/
+        // right-aligning has to force `display:block` itself rather than relying on the stylesheet.
+        if (attrs['align'] === 'center') { wrapper.style.display = 'block'; wrapper.style.marginLeft = 'auto'; wrapper.style.marginRight = 'auto'; }
+        else if (attrs['align'] === 'right') { wrapper.style.display = 'block'; wrapper.style.marginLeft = 'auto'; wrapper.style.marginRight = '0'; }
+        else { wrapper.style.display = ''; wrapper.style.marginLeft = ''; wrapper.style.marginRight = ''; }
+      };
+      applyBox(node.attrs);
+
+      const img = document.createElement('img');
+      img.src = node.attrs['src'];
+      img.alt = node.attrs['alt'] || '';
+      if (node.attrs['title']) img.title = node.attrs['title'];
+      wrapper.appendChild(img);
+
+      let figcaption: HTMLElement | null = null;
+      const syncCaption = (attrs: Record<string, unknown>) => {
+        if (attrs['caption']) {
+          if (!figcaption) {
+            figcaption = document.createElement('span');
+            figcaption.className = 'sp-rt-img-caption';
+            wrapper.insertBefore(figcaption, toolbar);
+          }
+          figcaption.textContent = String(attrs['caption']);
+        } else if (figcaption) {
+          figcaption.remove();
+          figcaption = null;
+        }
+      };
+
+      const toolbar = document.createElement('span');
+      toolbar.className = 'sp-rt-img-toolbar';
+      toolbar.contentEditable = 'false';
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'sp-rt-img-toolbar-btn';
+      removeBtn.textContent = '✕';
+      removeBtn.title = 'Remove image';
+      removeBtn.addEventListener('mousedown', e => e.preventDefault());
+      removeBtn.addEventListener('click', () => {
+        const pos = typeof getPos === 'function' ? getPos() : null;
+        if (pos == null) return;
+        editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run();
+      });
+      toolbar.appendChild(removeBtn);
+      wrapper.appendChild(toolbar);
+      syncCaption(node.attrs);
+
+      const handle = document.createElement('span');
+      handle.className = 'sp-rt-img-handle';
+      handle.contentEditable = 'false';
+      wrapper.appendChild(handle);
+
+      let resizing = false;
+      let startX = 0;
+      let startWidth = 0;
+
+      const onPointerMove = (e: PointerEvent) => {
+        if (!resizing) return;
+        const newWidth = Math.max(40, Math.round(startWidth + (e.clientX - startX)));
+        wrapper.style.width = `${newWidth}px`;
+      };
+      const onPointerUp = () => {
+        if (!resizing) return;
+        resizing = false;
+        document.removeEventListener('pointermove', onPointerMove);
+        document.removeEventListener('pointerup', onPointerUp);
+        const pos = typeof getPos === 'function' ? getPos() : null;
+        if (pos == null) return;
+        editor.view.dispatch(
+          editor.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, width: wrapper.style.width }),
+        );
+      };
+      handle.addEventListener('pointerdown', (e: PointerEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        resizing = true;
+        startX = e.clientX;
+        startWidth = wrapper.getBoundingClientRect().width;
+        document.addEventListener('pointermove', onPointerMove);
+        document.addEventListener('pointerup', onPointerUp);
+      });
+
+      return {
+        dom: wrapper,
+        selectNode: () => wrapper.classList.add('sp-rt-img-node--selected'),
+        deselectNode: () => wrapper.classList.remove('sp-rt-img-node--selected'),
+        update: (updatedNode: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+          if (updatedNode.type.name !== 'image') return false;
+          img.src = updatedNode.attrs['src'];
+          img.alt = updatedNode.attrs['alt'] || '';
+          applyBox(updatedNode.attrs);
+          syncCaption(updatedNode.attrs);
+          return true;
+        },
+        destroy: () => {
+          document.removeEventListener('pointermove', onPointerMove);
+          document.removeEventListener('pointerup', onPointerUp);
+        },
+      };
+    };
+  },
+});
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -50,6 +227,124 @@ export const AudioEmbed = Node.create({
         options =>
         ({ commands }) =>
           commands.insertContent({ type: this.name, attrs: options }),
+    };
+  },
+});
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    collapsible: {
+      setCollapsible: () => ReturnType;
+    };
+  }
+}
+
+// Hand-rolled collapsible <details>/<summary> — TipTap's own Details/DetailsSummary/
+// DetailsContent extensions are free but still 3.0-beta-only (no stable 3.x release exists
+// alongside the rest of our 3.29.x packages yet), so this mirrors that same three-node shape
+// ourselves rather than pinning a beta dependency next to stable ones. Summary and body are each
+// their own node type so both stay directly, natively editable inside ProseMirror (typing straight
+// into the title, not an attribute edited via a side panel).
+export const CollapsibleSummary = Node.create({
+  name: 'collapsibleSummary',
+  content: 'inline*',
+  defining: true,
+  isolating: true,
+
+  parseHTML() {
+    return [{ tag: 'summary' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['summary', mergeAttributes(HTMLAttributes), 0];
+  },
+});
+
+export const CollapsibleContent = Node.create({
+  name: 'collapsibleContent',
+  content: 'block+',
+  defining: true,
+
+  parseHTML() {
+    return [{ tag: 'div[data-collapsible-content]' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['div', mergeAttributes(HTMLAttributes, { 'data-collapsible-content': '' }), 0];
+  },
+});
+
+export const Collapsible = Node.create({
+  name: 'collapsible',
+  group: 'block',
+  content: 'collapsibleSummary collapsibleContent',
+  defining: true,
+  isolating: true,
+
+  addAttributes() {
+    return {
+      open: {
+        default: true,
+        parseHTML: (element: HTMLElement) => element.hasAttribute('open'),
+        renderHTML: (attributes: Record<string, unknown>) => (attributes['open'] ? { open: 'open' } : {}),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'details' }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['details', mergeAttributes(HTMLAttributes), 0];
+  },
+
+  addCommands() {
+    return {
+      setCollapsible:
+        () =>
+        ({ commands }) =>
+          commands.insertContent({
+            type: this.name,
+            content: [
+              { type: 'collapsibleSummary', content: [{ type: 'text', text: 'Details' }] },
+              { type: 'collapsibleContent', content: [{ type: 'paragraph' }] },
+            ],
+          }),
+    };
+  },
+
+  // Only concern here is keeping the native <details>/<summary> click-to-toggle behavior (which
+  // works for free, no JS needed) in sync with the node's `open` attribute — otherwise the next
+  // ProseMirror redraw elsewhere in the doc can silently snap it back closed/open. Summary/body
+  // themselves render normally (no NodeView) straight into `contentDOM`.
+  addNodeView() {
+    return ({ node, editor, getPos }: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const dom = document.createElement('details');
+      dom.className = 'sp-rt-collapsible';
+      if (node.attrs['open']) dom.setAttribute('open', 'open');
+      const contentDOM = document.createElement('div');
+      contentDOM.className = 'sp-rt-collapsible-inner';
+      dom.appendChild(contentDOM);
+
+      dom.addEventListener('toggle', () => {
+        const pos = typeof getPos === 'function' ? getPos() : null;
+        if (pos == null) return;
+        const isOpen = dom.hasAttribute('open');
+        if (isOpen === !!node.attrs['open']) return;
+        editor.view.dispatch(editor.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, open: isOpen }));
+      });
+
+      return {
+        dom,
+        contentDOM,
+        update: (updatedNode: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+          if (updatedNode.type.name !== 'collapsible') return false;
+          if (updatedNode.attrs['open']) dom.setAttribute('open', 'open');
+          else dom.removeAttribute('open');
+          return true;
+        },
+      };
     };
   },
 });

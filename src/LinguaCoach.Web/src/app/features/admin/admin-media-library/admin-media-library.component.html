@@ -1,0 +1,101 @@
+<sp-admin-page-header title="Media Library"
+  subtitle="All AI-generated images and audio — browse, preview, edit, or delete.">
+</sp-admin-page-header>
+
+<sp-admin-page-body>
+
+  @if (!loading() && !loadError()) {
+  <div class="sp-admin-kpi-row" aria-label="Media library summary">
+    <sp-admin-card variant="bordered" padding="sm">
+      <span class="sp-admin-hint">TOTAL</span>
+      <div class="sp-admin-num" style="font-size:22px;font-weight:800;">{{ summary().total }}</div>
+    </sp-admin-card>
+    <sp-admin-card variant="bordered" padding="sm">
+      <span class="sp-admin-hint">IMAGES</span>
+      <div class="sp-admin-num" style="font-size:22px;font-weight:800;">{{ summary().images }}</div>
+    </sp-admin-card>
+    <sp-admin-card variant="bordered" padding="sm">
+      <span class="sp-admin-hint">AUDIO</span>
+      <div class="sp-admin-num" style="font-size:22px;font-weight:800;">{{ summary().audio }}</div>
+    </sp-admin-card>
+    <sp-admin-card variant="bordered" padding="sm">
+      <span class="sp-admin-hint">ATTACHED</span>
+      <div class="sp-admin-num" style="font-size:22px;font-weight:800;">{{ summary().attached }}</div>
+    </sp-admin-card>
+  </div>
+  }
+
+  @if (loading()) {
+  <sp-admin-loading-state message="Loading media library" />
+  } @else if (loadError()) {
+  <sp-admin-error-state title="Media library unavailable" [message]="loadError()" />
+  } @else {
+
+  <div class="sp-admin-filter-row" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
+    <sp-admin-segmented-toggle [options]="typeOptions" [value]="typeFilter()" (valueChange)="typeFilter.set($any($event))" ariaLabel="Filter by media type" />
+    <sp-admin-input placeholder="Search prompt or tags…" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" style="max-width:280px;" />
+  </div>
+
+  @if (filteredAssets().length === 0) {
+  <sp-admin-empty-state title="No media found" message="Generate images or audio from a Lesson editor — they'll show up here." />
+  } @else {
+  <div class="sp-admin-card-grid-4">
+    @for (asset of filteredAssets(); track asset.id) {
+    <sp-admin-card variant="bordered" padding="none">
+      <div class="sp-adm-media-thumb">
+        @if (asset.mediaType === 'Image') {
+          <img [src]="asset.url" [alt]="asset.sourceText" (click)="openEdit(asset)"
+            style="cursor: pointer;" title="Click to open" />
+        } @else {
+          <div class="sp-adm-media-audio">
+            <sp-admin-icon name="headphones" size="lg" tone="primary" />
+            <audio [src]="asset.url" controls style="width:100%; margin-top:8px;"></audio>
+          </div>
+        }
+      </div>
+      <div class="sp-adm-media-body">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <sp-admin-badge [tone]="asset.status === 'Attached' ? 'success' : 'neutral'">{{ asset.status }}</sp-admin-badge>
+          <sp-admin-table-actions mode="dropdown" [richActions]="rowActions" (actionSelected)="onRowAction($event, asset)" />
+        </div>
+        @if (asset.content) {
+        <p class="sp-adm-media-prompt" style="font-weight:600;" [title]="asset.content">{{ asset.content }}</p>
+        } @else {
+        <p class="sp-adm-media-prompt sp-admin-hint" style="font-style:italic;">No content description set — edit to add one.</p>
+        }
+        <p class="sp-adm-media-prompt sp-admin-hint" [title]="asset.sourceText">Prompt: {{ asset.sourceText }}</p>
+        @if (asset.tags.length > 0) {
+        <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:6px;">
+          @for (tag of asset.tags; track tag) {
+          <sp-admin-badge tone="neutral">{{ tag }}</sp-admin-badge>
+          }
+        </div>
+        }
+        <span class="sp-admin-hint" style="display:block; margin-top:8px;">
+          {{ asset.provider }}{{ asset.model ? ' · ' + asset.model : '' }} · {{ asset.createdAt | date:'yyyy-MM-dd' }}
+        </span>
+      </div>
+    </sp-admin-card>
+    }
+  </div>
+  }
+  }
+</sp-admin-page-body>
+
+<!-- ══ DELETE CONFIRM SLIDE-OVER ═══════════════════════════ -->
+<sp-admin-slide-over [open]="!!deleteTarget()" title="Delete media asset"
+  [closeOnBackdrop]="true" (closed)="cancelDelete()">
+
+  @if (deleteTarget(); as t) {
+  <div class="sp-admin-callout sp-admin-callout--warn sp-admin-mb-4">
+    This deletes the file from storage. This action cannot be undone.
+  </div>
+
+  @if (deleteError()) { <sp-admin-alert variant="error" class="sp-admin-mb-4">{{ deleteError() }}</sp-admin-alert> }
+
+  <p class="sp-admin-section-sub">Delete this {{ t.mediaType | lowercase }}?</p>
+  <p class="sp-adm-media-prompt">{{ t.sourceText }}</p>
+
+  <sp-admin-button-group slot="footer" [actions]="deleteFooterActions()" (actionSelected)="onDeleteFooterAction($event)" />
+  }
+</sp-admin-slide-over>

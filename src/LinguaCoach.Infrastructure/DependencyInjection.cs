@@ -364,6 +364,28 @@ public static class DependencyInjection
         services.AddScoped<QwenTextToSpeechService>();
         services.AddScoped<TtsProviderResolver>();
 
+        // Image generation: mirrors the TTS block above exactly — FakeImageGenerationService is
+        // the default (no API key needed), ImageProviderResolver reads the DB config (AI Config
+        // → "image.media-generation") and returns the correct implementation.
+        services.AddScoped<LinguaCoach.Application.Ai.IImageGenerationService,
+            LinguaCoach.Infrastructure.Images.FakeImageGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Images.FakeImageGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Images.OpenAiImageGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Images.GeminiImageGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Images.ImageProviderResolver>();
+
+        // Reusable AI media generation (image/audio, video reserved for later) — backs the
+        // Lesson rich-text editor's "Generate with AI" flow and any future admin surface.
+        services.AddScoped<LinguaCoach.Application.Media.IGeneratedMediaAssetService,
+            LinguaCoach.Infrastructure.Media.GeneratedMediaAssetService>();
+
+        // Book-driven Lesson media gap-fill (AEF Starter audit, 2026-08-05) — attaches AI-generated
+        // illustrative images/audio to already-approved Lessons that the book's own layout implies
+        // need one (e.g. a vocabulary Lesson for "Countries" gets a flags image). Idempotent, so
+        // it's safe to run repeatedly from the content seeder.
+        services.AddScoped<LinguaCoach.Application.Media.ILessonMediaGapFillService,
+            LinguaCoach.Infrastructure.Media.LessonMediaGapFillService>();
+
         // Speaking sessions
         services.AddScoped<ICreateSpeakingSessionHandler, SpeakingSessionHandler>();
         services.AddScoped<ISubmitSpeakingTurnHandler, SpeakingSessionHandler>();
@@ -551,7 +573,6 @@ public static class DependencyInjection
         // Rich-text rebuild — image/audio/video upload+serving for the admin Lesson editor.
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonMediaService,
             LinguaCoach.Infrastructure.Lessons.LessonMediaService>();
-
         // Phase H4 — Activity foundation (reviewable, editable practice task designs generated
         // from published Resource Bank rows or a Lesson).
         services.AddScoped<LinguaCoach.Application.Exercises.IAdminExerciseListQuery,

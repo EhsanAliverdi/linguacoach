@@ -4,9 +4,37 @@ import {
 import { CommonModule } from '@angular/common';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Editor } from '@tiptap/core';
+import { NodeSelection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
+import { Table } from '@tiptap/extension-table';
+import { TableRow } from '@tiptap/extension-table-row';
+import { TableHeader } from '@tiptap/extension-table-header';
+import { TableCell } from '@tiptap/extension-table-cell';
+import { TextAlign } from '@tiptap/extension-text-align';
+import { TextStyle } from '@tiptap/extension-text-style';
+import { Color } from '@tiptap/extension-color';
+import { Highlight } from '@tiptap/extension-highlight';
+import { TaskList } from '@tiptap/extension-task-list';
+import { TaskItem } from '@tiptap/extension-task-item';
+import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight';
+import { createLowlight, common } from 'lowlight';
+import { Subscript } from '@tiptap/extension-subscript';
+import { Superscript } from '@tiptap/extension-superscript';
+import { CharacterCount } from '@tiptap/extension-character-count';
+import { Placeholder } from '@tiptap/extension-placeholder';
+import { Typography } from '@tiptap/extension-typography';
+import { Focus } from '@tiptap/extension-focus';
+import { FileHandler } from '@tiptap/extension-file-handler';
 import { Observable } from 'rxjs';
-import { AtomImage, AudioEmbed, VideoEmbed } from './rich-text-media-nodes';
+import {
+  AtomImage, AudioEmbed, VideoEmbed, Collapsible, CollapsibleSummary, CollapsibleContent,
+} from './rich-text-media-nodes';
+import { SlashCommand, buildSlashMenuItems } from './slash-command';
+import { SpAdminGenerateMediaModalComponent } from '../generate-media-modal/sp-admin-generate-media-modal.component';
+import { SpAdminMediaLibraryPickerModalComponent } from '../media-library-picker/sp-admin-media-library-picker-modal.component';
+import { SpAdminModalComponent } from '../modal/sp-admin-modal.component';
+import { GeneratedMediaAssetDto } from '../../../../core/models/generated-media.models';
+import { AdminGeneratedMediaService } from '../../../../core/services/admin-generated-media.service';
 
 export interface SpAdminRichTextUploadResult {
   url: string;
@@ -28,7 +56,7 @@ export interface SpAdminRichTextUploadResult {
 @Component({
   selector: 'sp-admin-rich-text',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SpAdminGenerateMediaModalComponent, SpAdminMediaLibraryPickerModalComponent, SpAdminModalComponent],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -43,24 +71,103 @@ export interface SpAdminRichTextUploadResult {
                 [disabled]="isDisabled" (click)="toggleBold()" title="Bold"><strong>B</strong></button>
         <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('italic')"
                 [disabled]="isDisabled" (click)="toggleItalic()" title="Italic"><em>I</em></button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('underline')"
+                [disabled]="isDisabled" (click)="toggleUnderline()" title="Underline"><u>U</u></button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('strike')"
+                [disabled]="isDisabled" (click)="toggleStrike()" title="Strikethrough"><s>S</s></button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('subscript')"
+                [disabled]="isDisabled" (click)="toggleSubscript()" title="Subscript">X&#8322;</button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('superscript')"
+                [disabled]="isDisabled" (click)="toggleSuperscript()" title="Superscript">X&#178;</button>
+        <span class="sp-adm-rt-sep"></span>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('heading', { level: 1 })"
+                [disabled]="isDisabled" (click)="toggleHeading(1)" title="Heading 1">H1</button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('heading', { level: 2 })"
+                [disabled]="isDisabled" (click)="toggleHeading(2)" title="Heading 2">H2</button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('heading', { level: 3 })"
+                [disabled]="isDisabled" (click)="toggleHeading(3)" title="Heading 3">H3</button>
         <span class="sp-adm-rt-sep"></span>
         <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('bulletList')"
                 [disabled]="isDisabled" (click)="toggleBulletList()" title="Bullet list">&bull; List</button>
         <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('orderedList')"
                 [disabled]="isDisabled" (click)="toggleOrderedList()" title="Numbered list">1. List</button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('taskList')"
+                [disabled]="isDisabled" (click)="toggleTaskList()" title="Task list">&#9745; List</button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('blockquote')"
+                [disabled]="isDisabled" (click)="toggleBlockquote()" title="Blockquote">&ldquo; &rdquo;</button>
+        <button type="button" class="sp-adm-rt-btn"
+                [disabled]="isDisabled" (click)="insertCollapsible()" title="Collapsible section">&#9656; Details</button>
+        <span class="sp-adm-rt-sep"></span>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('code')"
+                [disabled]="isDisabled" (click)="toggleCode()" title="Inline code">&lt;/&gt;</button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('codeBlock')"
+                [disabled]="isDisabled" (click)="toggleCodeBlock()" title="Code block">Code</button>
+        <button type="button" class="sp-adm-rt-btn"
+                [disabled]="isDisabled" (click)="setHorizontalRule()" title="Horizontal rule">&mdash;</button>
+        <span class="sp-adm-rt-sep"></span>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isAlignActive('left')"
+                [disabled]="isDisabled" (click)="setTextAlign('left')" title="Align left">&#8676;</button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isAlignActive('center')"
+                [disabled]="isDisabled" (click)="setTextAlign('center')" title="Align center">&#8596;</button>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isAlignActive('right')"
+                [disabled]="isDisabled" (click)="setTextAlign('right')" title="Align right">&#8677;</button>
+        <span class="sp-adm-rt-sep"></span>
+        <label class="sp-adm-rt-color" title="Text color">
+          A<input type="color" [disabled]="isDisabled" (input)="setColor($any($event.target).value)" />
+        </label>
+        <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('highlight')"
+                [disabled]="isDisabled" (click)="toggleHighlight()" title="Highlight">&#9998;</button>
+        <button type="button" class="sp-adm-rt-btn"
+                [disabled]="isDisabled" (click)="clearColorAndHighlight()" title="Clear color/highlight">&#8856;</button>
         <span class="sp-adm-rt-sep"></span>
         <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('link')"
                 [disabled]="isDisabled" (click)="toggleLink()" title="Link">Link</button>
+        <span class="sp-adm-rt-sep"></span>
+        <button type="button" class="sp-adm-rt-btn"
+                [disabled]="isDisabled || !canUndo()" (click)="undo()" title="Undo">&#8634;</button>
+        <button type="button" class="sp-adm-rt-btn"
+                [disabled]="isDisabled || !canRedo()" (click)="redo()" title="Redo">&#8635;</button>
+        <span class="sp-adm-rt-sep"></span>
+        @if (!isActive('table')) {
+          <button type="button" class="sp-adm-rt-btn" [disabled]="isDisabled" (click)="insertTable()" title="Insert table">Table</button>
+        } @else {
+          <button type="button" class="sp-adm-rt-btn" [disabled]="isDisabled" (click)="addColumnAfter()" title="Add column">+Col</button>
+          <button type="button" class="sp-adm-rt-btn" [disabled]="isDisabled" (click)="deleteColumn()" title="Delete column">-Col</button>
+          <button type="button" class="sp-adm-rt-btn" [disabled]="isDisabled" (click)="addRowAfter()" title="Add row">+Row</button>
+          <button type="button" class="sp-adm-rt-btn" [disabled]="isDisabled" (click)="deleteRow()" title="Delete row">-Row</button>
+          <button type="button" class="sp-adm-rt-btn sp-adm-rt-btn--danger" [disabled]="isDisabled" (click)="deleteTable()" title="Delete table">Del Table</button>
+        }
         @if (uploadMedia) {
           <span class="sp-adm-rt-sep"></span>
-          <button type="button" class="sp-adm-rt-btn" [disabled]="isDisabled || uploading" (click)="imageInput.click()" title="Insert image">Image</button>
-          <button type="button" class="sp-adm-rt-btn" [disabled]="isDisabled || uploading" (click)="audioInput.click()" title="Insert audio">Audio</button>
-          <button type="button" class="sp-adm-rt-btn" [disabled]="isDisabled || uploading" (click)="videoInput.click()" title="Insert video">Video</button>
+          <button type="button" class="sp-adm-rt-btn" [disabled]="isDisabled || uploading" (click)="mediaChooserOpen = true" title="Insert media">Media</button>
           @if (uploading) { <span class="sp-adm-rt-uploading">Uploading…</span> }
         }
       </div>
+      @if (selectedImage) {
+        <div class="sp-adm-rt-img-edit">
+          <label>Alt text
+            <input type="text" [value]="selectedImage.alt" [disabled]="isDisabled"
+                   (change)="applyImageAlt($any($event.target).value)" placeholder="Describe the image" />
+          </label>
+          <label>Width
+            <input type="text" [value]="selectedImage.width" [disabled]="isDisabled"
+                   (change)="applyImageWidth($any($event.target).value)" placeholder="e.g. 320px or 50%" />
+          </label>
+          <label>Caption
+            <input type="text" [value]="selectedImage.caption" [disabled]="isDisabled"
+                   (change)="applyImageCaption($any($event.target).value)" placeholder="Optional caption" />
+          </label>
+          <button type="button" class="sp-adm-rt-btn sp-adm-rt-btn--danger" [disabled]="isDisabled" (click)="removeSelectedImage()">Remove image</button>
+        </div>
+      }
       <div #editorHost class="sp-adm-richtext-content"></div>
       @if (uploadError) { <p class="sp-adm-rt-error">{{ uploadError }}</p> }
+      @if (!compact) {
+        <div class="sp-adm-rt-footer">
+          <span>{{ wordCount() }} words &middot; {{ characterCount() }} characters</span>
+          <span class="sp-adm-rt-footer-hint">Type "/" for quick insert</span>
+        </div>
+      }
     </div>
     <input #imageInput type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="sp-adm-rt-hidden-input"
            (change)="onFileSelected($event, 'image')" />
@@ -68,6 +175,41 @@ export interface SpAdminRichTextUploadResult {
            (change)="onFileSelected($event, 'audio')" />
     <input #videoInput type="file" accept="video/mp4,video/webm" class="sp-adm-rt-hidden-input"
            (change)="onFileSelected($event, 'video')" />
+
+    @if (uploadMedia) {
+      <sp-admin-modal [open]="mediaChooserOpen" title="Insert media" subtitle="Choose how to add it."
+                       size="sm" (closed)="mediaChooserOpen = false">
+        <div class="sp-adm-rt-media-choices">
+          <button type="button" class="sp-adm-rt-media-choice" (click)="chooseMedia('upload-image')">
+            <span class="sp-adm-rt-media-choice-icon">🖼️</span> Upload image
+          </button>
+          <button type="button" class="sp-adm-rt-media-choice" (click)="chooseMedia('upload-audio')">
+            <span class="sp-adm-rt-media-choice-icon">🎵</span> Upload audio
+          </button>
+          <button type="button" class="sp-adm-rt-media-choice" (click)="chooseMedia('upload-video')">
+            <span class="sp-adm-rt-media-choice-icon">🎬</span> Upload video
+          </button>
+          <button type="button" class="sp-adm-rt-media-choice" (click)="chooseMedia('ai-image')">
+            <span class="sp-adm-rt-media-choice-icon">✨</span> Generate image with AI
+          </button>
+          <button type="button" class="sp-adm-rt-media-choice" (click)="chooseMedia('ai-audio')">
+            <span class="sp-adm-rt-media-choice-icon">✨</span> Generate audio with AI
+          </button>
+          <button type="button" class="sp-adm-rt-media-choice" (click)="chooseMedia('library')">
+            <span class="sp-adm-rt-media-choice-icon">📁</span> Browse media library
+          </button>
+        </div>
+      </sp-admin-modal>
+      <sp-admin-generate-media-modal
+        mediaType="Image" [open]="aiImageModalOpen"
+        (attached)="onGenerated($event, 'image')" (closed)="aiImageModalOpen = false" />
+      <sp-admin-generate-media-modal
+        mediaType="Audio" [open]="aiAudioModalOpen"
+        (attached)="onGenerated($event, 'audio')" (closed)="aiAudioModalOpen = false" />
+      <sp-admin-media-library-picker-modal
+        mediaType="Image" [open]="libraryPickerOpen"
+        (selected)="onLibrarySelected($event)" (closed)="libraryPickerOpen = false" />
+    }
   `,
   styles: [`
     :host { display: block; min-width: 0; }
@@ -86,6 +228,22 @@ export interface SpAdminRichTextUploadResult {
     .sp-adm-rt-error { margin: 4px 8px; font-size: 12px; color: #ef4444; }
     .sp-adm-rt-hidden-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+    .sp-adm-rt-img-edit { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--sp-admin-border, #ECE9F5); background: var(--sp-admin-primary-bg, rgba(91,75,232,.06)); }
+    .sp-adm-rt-img-edit label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--sp-admin-text-muted, #8B85A0); }
+    .sp-adm-rt-img-edit input { border: 1px solid var(--sp-admin-border, #ECE9F5); border-radius: 6px; padding: 4px 6px; font-size: 12.5px; min-width: 120px; }
+    .sp-adm-rt-btn--danger { color: #ef4444; }
+    .sp-adm-rt-btn--danger:hover:not(:disabled) { background: rgba(239,68,68,.1); }
+    .sp-adm-rt-color { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; padding: 4px 4px 4px 8px; cursor: pointer; }
+    .sp-adm-rt-color input[type="color"] { width: 18px; height: 18px; padding: 0; border: none; background: none; cursor: pointer; }
+
+    .sp-adm-rt-media-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sp-adm-rt-media-choice { display: flex; align-items: center; gap: 8px; border: 1px solid var(--sp-admin-border, #ECE9F5); border-radius: 8px; padding: 10px 12px; background: transparent; font-size: 13px; color: var(--sp-admin-text, #211B36); cursor: pointer; text-align: left; }
+    .sp-adm-rt-media-choice:hover { background: var(--sp-admin-primary-bg, rgba(91,75,232,.08)); border-color: var(--sp-admin-primary, #5B4BE8); }
+    .sp-adm-rt-media-choice-icon { font-size: 16px; line-height: 1; }
+
+    .sp-adm-rt-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 10px; font-size: 11px; color: var(--sp-admin-text-muted, #8B85A0); border-top: 1px solid var(--sp-admin-border, #ECE9F5); }
+    .sp-adm-rt-footer-hint { opacity: .7; }
+
     /* TipTap/ProseMirror injects editor content via direct DOM manipulation, bypassing Angular's
        template compiler — Angular's emulated view encapsulation never stamps those elements with
        its scoping attribute, so scoped selectors can't reach them. ::ng-deep pierces that for the
@@ -99,6 +257,82 @@ export interface SpAdminRichTextUploadResult {
     .sp-adm-richtext-content ::ng-deep img { max-width: 100%; border-radius: 6px; margin: 6px 0; }
     .sp-adm-richtext-content ::ng-deep audio, .sp-adm-richtext-content ::ng-deep video { max-width: 100%; margin: 6px 0; }
     .sp-adm-richtext-content ::ng-deep a { color: var(--sp-admin-primary, #5B4BE8); }
+    .sp-adm-richtext-content ::ng-deep h1 { font-size: 1.5em; font-weight: 700; margin: 12px 0 8px; }
+    .sp-adm-richtext-content ::ng-deep h2 { font-size: 1.25em; font-weight: 700; margin: 10px 0 6px; }
+    .sp-adm-richtext-content ::ng-deep h3 { font-size: 1.1em; font-weight: 600; margin: 8px 0 6px; }
+    .sp-adm-richtext-content ::ng-deep blockquote { border-left: 3px solid var(--sp-admin-border, #ECE9F5); margin: 6px 0; padding: 2px 12px; color: var(--sp-admin-text-muted, #8B85A0); }
+    .sp-adm-richtext-content ::ng-deep code { background: var(--sp-admin-surface-subtle, #FBFAFE); border-radius: 4px; padding: 1px 5px; font-size: .9em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .sp-adm-richtext-content ::ng-deep pre { background: var(--sp-admin-surface-subtle, #FBFAFE); border-radius: 6px; padding: 10px 12px; margin: 6px 0; overflow-x: auto; }
+    .sp-adm-richtext-content ::ng-deep pre code { background: none; padding: 0; }
+    .sp-adm-richtext-content ::ng-deep hr { border: none; border-top: 1px solid var(--sp-admin-border, #ECE9F5); margin: 10px 0; }
+    .sp-adm-richtext-content ::ng-deep table { border-collapse: collapse; width: 100%; margin: 6px 0; table-layout: fixed; }
+    .sp-adm-richtext-content ::ng-deep th, .sp-adm-richtext-content ::ng-deep td { border: 1px solid var(--sp-admin-border, #ECE9F5); padding: 6px 8px; vertical-align: top; position: relative; }
+    .sp-adm-richtext-content ::ng-deep th { background: var(--sp-admin-surface-subtle, #FBFAFE); font-weight: 600; text-align: left; }
+    .sp-adm-richtext-content ::ng-deep .selectedCell { background: var(--sp-admin-primary-bg, rgba(91,75,232,.1)); }
+    .sp-adm-richtext-content ::ng-deep .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: var(--sp-admin-primary, #5B4BE8); pointer-events: none; }
+    .sp-adm-richtext-content ::ng-deep figure { margin: 6px 0; }
+    .sp-adm-richtext-content ::ng-deep figcaption { font-size: 12px; color: var(--sp-admin-text-muted, #8B85A0); text-align: center; margin-top: 4px; }
+    .sp-adm-richtext-content ::ng-deep mark { border-radius: 3px; padding: 0 1px; }
+
+    /* Live editing view of an inserted image — rendered by AtomImage's NodeView
+       (rich-text-media-nodes.ts), not by Angular, hence ::ng-deep. Saved HTML (editor.getHTML())
+       goes through the schema's renderHTML instead and is a plain <img>/<figure> — this styling
+       only affects what the admin sees while editing. */
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-node { position: relative; display: inline-block; max-width: 100%; vertical-align: top; margin: 6px 0; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-node img { display: block; width: 100%; max-width: 100%; border-radius: 6px; margin: 0; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-node--selected img { outline: 2px solid var(--sp-admin-primary, #5B4BE8); outline-offset: 2px; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-caption { display: block; font-size: 12px; color: var(--sp-admin-text-muted, #8B85A0); text-align: center; margin-top: 4px; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-toolbar { position: absolute; top: 6px; right: 6px; display: none; gap: 4px; background: rgba(15,23,42,.75); border-radius: 6px; padding: 2px; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-node:hover .sp-rt-img-toolbar,
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-node--selected .sp-rt-img-toolbar { display: flex; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-toolbar-btn { border: none; background: transparent; color: #fff; cursor: pointer; font-size: 11px; line-height: 1; width: 20px; height: 20px; border-radius: 4px; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-toolbar-btn:hover { background: rgba(255,255,255,.25); }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-handle { position: absolute; right: -5px; bottom: -5px; width: 12px; height: 12px; border-radius: 3px; background: var(--sp-admin-primary, #5B4BE8); border: 2px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); cursor: nwse-resize; display: none; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-node:hover .sp-rt-img-handle,
+    .sp-adm-richtext-content ::ng-deep .sp-rt-img-node--selected .sp-rt-img-handle { display: block; }
+
+    /* Task list checkboxes (@tiptap/extension-task-list + -task-item). */
+    .sp-adm-richtext-content ::ng-deep ul[data-type="taskList"] { list-style: none; padding-left: 4px; margin: 0 0 8px; }
+    .sp-adm-richtext-content ::ng-deep ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 6px; }
+    .sp-adm-richtext-content ::ng-deep ul[data-type="taskList"] li > label { margin-top: 2px; }
+    .sp-adm-richtext-content ::ng-deep ul[data-type="taskList"] li > div { flex: 1; }
+    .sp-adm-richtext-content ::ng-deep ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--sp-admin-text-muted, #8B85A0); text-decoration: line-through; }
+
+    /* Code block syntax highlighting (@tiptap/extension-code-block-lowlight, highlight.js token
+       classes — a minimal palette, not a full theme, to match the editor's own light chrome). */
+    .sp-adm-richtext-content ::ng-deep pre code .hljs-keyword,
+    .sp-adm-richtext-content ::ng-deep pre code .hljs-selector-tag { color: #d73a49; }
+    .sp-adm-richtext-content ::ng-deep pre code .hljs-string,
+    .sp-adm-richtext-content ::ng-deep pre code .hljs-attr { color: #032f62; }
+    .sp-adm-richtext-content ::ng-deep pre code .hljs-comment { color: #6a737d; font-style: italic; }
+    .sp-adm-richtext-content ::ng-deep pre code .hljs-number,
+    .sp-adm-richtext-content ::ng-deep pre code .hljs-literal { color: #005cc5; }
+    .sp-adm-richtext-content ::ng-deep pre code .hljs-title,
+    .sp-adm-richtext-content ::ng-deep pre code .hljs-function { color: #6f42c1; }
+
+    /* Collapsible <details>/<summary> — Collapsible/CollapsibleSummary/CollapsibleContent NodeView
+       in rich-text-media-nodes.ts. */
+    .sp-adm-richtext-content ::ng-deep .sp-rt-collapsible { border: 1px solid var(--sp-admin-border, #ECE9F5); border-radius: 8px; margin: 6px 0; padding: 0; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-collapsible > summary { cursor: pointer; padding: 8px 10px; font-weight: 600; list-style: none; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-collapsible > summary::-webkit-details-marker { display: none; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-collapsible > summary::before { content: '▸'; display: inline-block; margin-right: 6px; transition: transform .15s; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-collapsible[open] > summary::before { transform: rotate(90deg); }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-collapsible-inner { padding: 0 10px 8px 26px; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-collapsible-inner > *:last-child { margin-bottom: 0; }
+
+    /* Placeholder (@tiptap/extension-placeholder) + Focus ring (@tiptap/extension-focus). */
+    .sp-adm-richtext-content ::ng-deep p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--sp-admin-text-muted, #8B85A0); opacity: .7; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-focused { outline: 2px solid var(--sp-admin-primary-bg, rgba(91,75,232,.25)); outline-offset: 2px; border-radius: 3px; }
+  `,
+  /* The slash-command menu (slash-command.ts) is appended straight to document.body — outside
+     any component's DOM subtree, since ProseMirror's Suggestion plugin positions it against a
+     live text-caret rect that can be anywhere on the page. Genuinely global, unscoped CSS. */
+  `
+    ::ng-deep .sp-rt-slash-menu { position: absolute; z-index: 10000; min-width: 220px; max-height: 280px; overflow-y: auto; background: #fff; border: 1px solid var(--sp-admin-border, #ECE9F5); border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,.15); padding: 4px; }
+    ::ng-deep .sp-rt-slash-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: none; background: transparent; border-radius: 6px; padding: 6px 8px; font-size: 12.5px; color: var(--sp-admin-text, #211B36); cursor: pointer; }
+    ::ng-deep .sp-rt-slash-item:hover, ::ng-deep .sp-rt-slash-item--active { background: var(--sp-admin-primary-bg, rgba(91,75,232,.1)); }
+    ::ng-deep .sp-rt-slash-hint { font-size: 10.5px; color: var(--sp-admin-text-muted, #8B85A0); }
+    ::ng-deep .sp-rt-slash-empty { padding: 8px; font-size: 12px; color: var(--sp-admin-text-muted, #8B85A0); }
   `],
 })
 export class SpAdminRichTextComponent implements ControlValueAccessor, AfterViewInit, OnDestroy {
@@ -112,10 +346,21 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
   private pendingValue = '';
   uploading = false;
   uploadError = '';
+  mediaChooserOpen = false;
+  aiImageModalOpen = false;
+  aiAudioModalOpen = false;
+  libraryPickerOpen = false;
+  selectedImage: { alt: string; width: string; caption: string; align: 'left' | 'center' | 'right' } | null = null;
+
+  @ViewChild('imageInput') private imageInputRef!: ElementRef<HTMLInputElement>;
+  @ViewChild('audioInput') private audioInputRef!: ElementRef<HTMLInputElement>;
+  @ViewChild('videoInput') private videoInputRef!: ElementRef<HTMLInputElement>;
 
   private _disabled = false;
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
+
+  constructor(private mediaSvc: AdminGeneratedMediaService) {}
 
   get isDisabled(): boolean { return this._disabled; }
 
@@ -123,17 +368,56 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
     this.editor = new Editor({
       element: this.editorHost.nativeElement,
       extensions: [
-        StarterKit.configure({ link: { openOnClick: false } }),
+        StarterKit.configure({ link: { openOnClick: false }, codeBlock: false }),
+        CodeBlockLowlight.configure({ lowlight: createLowlight(common) }),
         AtomImage, AudioEmbed, VideoEmbed,
+        Table.configure({ resizable: true }), TableRow, TableHeader, TableCell,
+        TextAlign.configure({ types: ['heading', 'paragraph'] }),
+        TextStyle, Color, Highlight.configure({ multicolor: true }),
+        TaskList, TaskItem.configure({ nested: true }),
+        Subscript, Superscript,
+        CharacterCount,
+        Placeholder.configure({ placeholder: this.placeholder || 'Start typing…' }),
+        Typography,
+        Focus.configure({ className: 'sp-rt-focused', mode: 'shallowest' }),
+        Collapsible, CollapsibleSummary, CollapsibleContent,
+        SlashCommand(buildSlashMenuItems(!!this.uploadMedia), () => { this.mediaChooserOpen = true; }),
+        ...(this.uploadMedia ? [FileHandler.configure({
+          allowedMimeTypes: [
+            'image/png', 'image/jpeg', 'image/webp', 'image/gif',
+            'audio/webm', 'audio/wav', 'audio/mpeg', 'audio/mp4', 'audio/ogg',
+            'video/mp4', 'video/webm',
+          ],
+          onDrop: (_editor, files, pos) => files.forEach(file => this.uploadAndInsertFile(file, pos)),
+          onPaste: (_editor, files) => files.forEach(file => this.uploadAndInsertFile(file)),
+        })] : []),
       ],
       content: this.pendingValue,
       editable: !this._disabled,
       onUpdate: ({ editor }) => {
         const html = editor.getHTML();
         this.onChange(html);
+        this.syncSelectedImage();
       },
+      onSelectionUpdate: () => this.syncSelectedImage(),
       onBlur: () => this.onTouched(),
     });
+  }
+
+  private syncSelectedImage(): void {
+    const editor = this.editor;
+    const selection = editor?.state.selection;
+    if (!editor || !(selection instanceof NodeSelection) || selection.node.type.name !== 'image') {
+      this.selectedImage = null;
+      return;
+    }
+    const attrs = selection.node.attrs;
+    this.selectedImage = {
+      alt: attrs['alt'] ?? '',
+      width: attrs['width'] ?? '',
+      caption: attrs['caption'] ?? '',
+      align: (attrs['align'] as 'left' | 'center' | 'right' | null) ?? 'left',
+    };
   }
 
   ngOnDestroy(): void {
@@ -155,11 +439,59 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
     this.editor?.setEditable(!isDisabled);
   }
 
-  isActive(name: string): boolean { return this.editor?.isActive(name) ?? false; }
+  isActive(name: string | Record<string, unknown>, attrs?: Record<string, unknown>): boolean {
+    if (!this.editor) return false;
+    return typeof name === 'string' ? this.editor.isActive(name, attrs) : this.editor.isActive(name);
+  }
   toggleBold(): void { this.editor?.chain().focus().toggleBold().run(); }
   toggleItalic(): void { this.editor?.chain().focus().toggleItalic().run(); }
+  toggleUnderline(): void { this.editor?.chain().focus().toggleUnderline().run(); }
+  toggleStrike(): void { this.editor?.chain().focus().toggleStrike().run(); }
+  toggleSubscript(): void { this.editor?.chain().focus().toggleSubscript().run(); }
+  toggleSuperscript(): void { this.editor?.chain().focus().toggleSuperscript().run(); }
+  toggleTaskList(): void { this.editor?.chain().focus().toggleTaskList().run(); }
+  insertCollapsible(): void { this.editor?.chain().focus().setCollapsible().run(); }
+  wordCount(): number { return this.editor?.storage['characterCount']?.words() ?? 0; }
+  characterCount(): number { return this.editor?.storage['characterCount']?.characters() ?? 0; }
+  toggleHeading(level: 1 | 2 | 3): void { this.editor?.chain().focus().toggleHeading({ level }).run(); }
   toggleBulletList(): void { this.editor?.chain().focus().toggleBulletList().run(); }
   toggleOrderedList(): void { this.editor?.chain().focus().toggleOrderedList().run(); }
+  toggleBlockquote(): void { this.editor?.chain().focus().toggleBlockquote().run(); }
+  toggleCode(): void { this.editor?.chain().focus().toggleCode().run(); }
+  toggleCodeBlock(): void { this.editor?.chain().focus().toggleCodeBlock().run(); }
+  setHorizontalRule(): void { this.editor?.chain().focus().setHorizontalRule().run(); }
+  canUndo(): boolean { return this.editor?.can().undo() ?? false; }
+  canRedo(): boolean { return this.editor?.can().redo() ?? false; }
+  undo(): void { this.editor?.chain().focus().undo().run(); }
+  redo(): void { this.editor?.chain().focus().redo().run(); }
+
+  insertTable(): void { this.editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); }
+  // Image-aware: TipTap's stock TextAlign extension only writes `text-align` onto its configured
+  // node types (paragraph/heading), which is meaningless CSS on an <img> — so when an image is
+  // the current selection, this writes the image's own `align` attribute instead (see AtomImage
+  // in rich-text-media-nodes.ts for why that needs a completely different CSS approach).
+  setTextAlign(align: 'left' | 'center' | 'right'): void {
+    if (this.selectedImage) {
+      this.editor?.chain().focus().updateAttributes('image', { align: align === 'left' ? null : align }).run();
+      this.syncSelectedImage();
+      return;
+    }
+    this.editor?.chain().focus().setTextAlign(align).run();
+  }
+
+  isAlignActive(align: 'left' | 'center' | 'right'): boolean {
+    if (this.selectedImage) return this.selectedImage.align === align;
+    return this.isActive({ textAlign: align });
+  }
+  setColor(color: string): void { this.editor?.chain().focus().setColor(color).run(); }
+  toggleHighlight(): void { this.editor?.chain().focus().toggleHighlight({ color: '#fff176' }).run(); }
+  clearColorAndHighlight(): void { this.editor?.chain().focus().unsetColor().unsetHighlight().run(); }
+
+  addColumnAfter(): void { this.editor?.chain().focus().addColumnAfter().run(); }
+  deleteColumn(): void { this.editor?.chain().focus().deleteColumn().run(); }
+  addRowAfter(): void { this.editor?.chain().focus().addRowAfter().run(); }
+  deleteRow(): void { this.editor?.chain().focus().deleteRow().run(); }
+  deleteTable(): void { this.editor?.chain().focus().deleteTable().run(); }
 
   toggleLink(): void {
     if (!this.editor) return;
@@ -170,6 +502,46 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
     // eslint-disable-next-line no-alert
     const url = window.prompt('Link URL');
     if (url) this.editor.chain().focus().setLink({ href: url }).run();
+  }
+
+  chooseMedia(option: 'upload-image' | 'upload-audio' | 'upload-video' | 'ai-image' | 'ai-audio' | 'library'): void {
+    this.mediaChooserOpen = false;
+    switch (option) {
+      case 'upload-image': this.imageInputRef.nativeElement.click(); break;
+      case 'upload-audio': this.audioInputRef.nativeElement.click(); break;
+      case 'upload-video': this.videoInputRef.nativeElement.click(); break;
+      case 'ai-image': this.aiImageModalOpen = true; break;
+      case 'ai-audio': this.aiAudioModalOpen = true; break;
+      case 'library': this.libraryPickerOpen = true; break;
+    }
+  }
+
+  /** Shared by FileHandler's onDrop/onPaste — mime-sniffs since drag/drop and paste have no
+   *  "which hidden input did they use" context the way the Media chooser's file inputs do. */
+  private uploadAndInsertFile(file: File, pos?: number): void {
+    const kind = file.type.startsWith('image/') ? 'image'
+      : file.type.startsWith('audio/') ? 'audio'
+      : file.type.startsWith('video/') ? 'video'
+      : null;
+    if (!kind || !this.uploadMedia || !this.editor) return;
+
+    this.uploading = true;
+    this.uploadError = '';
+    this.uploadMedia(file).subscribe({
+      next: result => {
+        this.uploading = false;
+        if (!this.editor) return;
+        const chain = this.editor.chain().focus();
+        if (pos != null) chain.setTextSelection(pos);
+        if (kind === 'image') chain.setImage({ src: result.url }).run();
+        else if (kind === 'audio') chain.setAudio({ src: result.url }).run();
+        else chain.setVideo({ src: result.url }).run();
+      },
+      error: err => {
+        this.uploading = false;
+        this.uploadError = err?.error?.error ?? 'Upload failed.';
+      },
+    });
   }
 
   onFileSelected(event: Event, kind: 'image' | 'audio' | 'video'): void {
@@ -193,5 +565,40 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
         this.uploadError = err?.error?.error ?? 'Upload failed.';
       },
     });
+  }
+
+  onGenerated(result: { url: string; mimeType: string }, kind: 'image' | 'audio'): void {
+    if (!this.editor) return;
+    if (kind === 'image') this.editor.chain().focus().setImage({ src: result.url }).run();
+    else this.editor.chain().focus().setAudio({ src: result.url }).run();
+    if (kind === 'image') this.aiImageModalOpen = false;
+    else this.aiAudioModalOpen = false;
+  }
+
+  applyImageAlt(value: string): void {
+    this.editor?.chain().focus().updateAttributes('image', { alt: value || null }).run();
+    this.syncSelectedImage();
+  }
+
+  applyImageWidth(value: string): void {
+    this.editor?.chain().focus().updateAttributes('image', { width: value.trim() || null }).run();
+    this.syncSelectedImage();
+  }
+
+  applyImageCaption(value: string): void {
+    this.editor?.chain().focus().updateAttributes('image', { caption: value.trim() || null }).run();
+    this.syncSelectedImage();
+  }
+
+  removeSelectedImage(): void {
+    this.editor?.chain().focus().deleteSelection().run();
+    this.selectedImage = null;
+  }
+
+  onLibrarySelected(asset: GeneratedMediaAssetDto): void {
+    if (!this.editor) return;
+    this.editor.chain().focus().setImage({ src: asset.url }).run();
+    this.mediaSvc.markAttached(asset.id).subscribe({ error: () => {} });
+    this.libraryPickerOpen = false;
   }
 }

@@ -27,13 +27,20 @@ public static class LessonHtmlSanitizer
             "p", "br", "strong", "b", "em", "i", "u", "s",
             "ul", "ol", "li", "a",
             "img", "audio", "video", "source",
+            // 2026-08-06: figure/figcaption/details/summary added so the media-embed and
+            // collapsible-transcript markup LessonBodyFormatter/LessonMediaGapFillService produce
+            // survives a normal edit through UpdateLessonCommand instead of being silently
+            // stripped (the 2026-08-06 consolidation review's documented sanitizer landmine —
+            // KeepChildNodes=false removes a disallowed tag AND its children, so an omission here
+            // previously deleted entire media embeds on unrelated body edits).
+            "figure", "figcaption", "details", "summary",
         })
         {
             sanitizer.AllowedTags.Add(tag);
         }
 
         sanitizer.AllowedAttributes.Clear();
-        foreach (var attr in new[] { "href", "target", "rel", "src", "controls", "alt", "type" })
+        foreach (var attr in new[] { "href", "target", "rel", "src", "controls", "alt", "type", "class" })
             sanitizer.AllowedAttributes.Add(attr);
 
         sanitizer.AllowedSchemes.Clear();

@@ -1,0 +1,40 @@
+.sp-adm-media-thumb {
+  aspect-ratio: 4 / 3;
+  background: var(--sp-admin-surface-subtle, #FBFAFE);
+  border-bottom: 1px solid var(--sp-admin-border, #ECE9F5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.sp-adm-media-thumb img {
+  width: 100%;
+  height: 100%;
+  /* contain, not cover — our generated images are mostly square (1024x1024) inside a 4:3 box;
+     "cover" was cropping real content off the edges (2026-08-05 finding). */
+  object-fit: contain;
+  display: block;
+}
+
+.sp-adm-media-audio {
+  width: 100%;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sp-adm-media-body {
+  padding: 12px 14px;
+}
+
+.sp-adm-media-prompt {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--sp-admin-text, #211B36);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

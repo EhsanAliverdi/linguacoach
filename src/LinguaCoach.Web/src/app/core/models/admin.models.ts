@@ -191,6 +191,7 @@ export interface AiModelPricingItem {
   source: string;
   isConfigured: boolean;
   inputPer1KCharacters?: number | null;
+  perImage?: number | null;
 }
 
 export interface AiModelPricingOverrideItem {
@@ -209,6 +210,7 @@ export interface AiModelPricingOverrideItem {
   createdByAdminUserId: string | null;
   updatedByAdminUserId: string | null;
   inputPricePer1KCharacters?: number | null;
+  pricePerImage?: number | null;
 }
 
 export interface CreatePricingOverrideRequest {
@@ -221,6 +223,7 @@ export interface CreatePricingOverrideRequest {
   effectiveToUtc?: string | null;
   notes?: string | null;
   inputPricePer1KCharacters?: number | null;
+  pricePerImage?: number | null;
 }
 
 export interface UpdatePricingOverrideRequest {
@@ -231,6 +234,7 @@ export interface UpdatePricingOverrideRequest {
   effectiveToUtc?: string | null;
   notes?: string | null;
   inputPricePer1KCharacters?: number | null;
+  pricePerImage?: number | null;
 }
 
 export interface UpdateAiCategoryRequest {

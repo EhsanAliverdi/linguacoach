@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
 import { AdminLessonEditComponent } from './admin-lesson-edit.component';
@@ -37,6 +39,8 @@ describe('AdminLessonEditComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AdminLessonEditComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: AdminLessonService, useValue: lessonSvc },
         {
           provide: ActivatedRoute,
@@ -103,12 +107,17 @@ describe('AdminLessonEditComponent', () => {
     expect(component.studentPreviewOpen()).toBeFalse();
   });
 
-  it('previewLesson reflects live unsaved edits, not just the last-loaded item', async () => {
+  // 2026-08-06: previewLesson is now a snapshot taken when the preview is opened (not a live
+  // getter re-evaluated every change-detection pass — see the doc comment on openStudentPreview
+  // for why: a fresh object on every CD tick reset any interactive state, e.g. an audio embed's
+  // "Show transcript" disclosure, a moment after it was opened).
+  it('previewLesson snapshots the live unsaved edits at the moment the preview is opened', async () => {
     await setup();
     component.title = 'Edited title (unsaved)';
     component.body = '<p>Edited body</p>';
     component.examples = ['<p>New example</p>'];
 
+    component.openStudentPreview();
     const preview = component.previewLesson!;
 
     expect(preview.title).toBe('Edited title (unsaved)');

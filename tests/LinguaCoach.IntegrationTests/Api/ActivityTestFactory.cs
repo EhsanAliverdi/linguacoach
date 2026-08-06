@@ -428,4 +428,7 @@ internal sealed class FakeAiProviderResolver : IAiProviderResolver
 
     public AiTtsProviderSelection ResolveTts(string featureKey, string categoryKey)
         => new("fake", "fake", "fake");
+
+    public AiImageProviderSelection ResolveImage(string featureKey, string categoryKey)
+        => new("fake", "fake");
 }

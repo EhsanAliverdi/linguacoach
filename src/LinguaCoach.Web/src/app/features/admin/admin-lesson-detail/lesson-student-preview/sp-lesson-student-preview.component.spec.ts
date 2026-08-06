@@ -39,4 +39,32 @@ describe('SpLessonStudentPreviewComponent', () => {
     expect(html).toContain('<strong>spoken</strong>');
     expect(html).toContain('Confusing with simple past');
   });
+
+  // 2026-08-06 — "Show transcript doesn't work" (live user report). trustHtml() is called inline
+  // from the template ([innerHTML]="trustHtml(lesson.body)"), so it runs on every change-detection
+  // pass, not just when lesson.body actually changes. bypassSecurityTrustHtml() returns a *new*
+  // SafeHtml wrapper object each call, so [innerHTML] sees a "changed" binding on every CD tick and
+  // re-sets element.innerHTML — destroying and recreating the whole subtree, including any
+  // <details open> state a student had just toggled. A click is itself a zone.js-patched event
+  // that schedules CD, so the reset happens within the same tick as the click.
+  it('does not reset an already-opened <details> disclosure on an unrelated change-detection pass', () => {
+    fixture.componentInstance.lesson = {
+      ...LESSON,
+      body: '<p>Intro.</p><figure class="lesson-media"><audio controls src="/x.wav"></audio>'
+        + '<figcaption><details><summary>Show transcript</summary>Secret transcript text.</details></figcaption></figure>',
+    };
+    fixture.detectChanges();
+
+    const details: HTMLDetailsElement = fixture.nativeElement.querySelector('details');
+    details.open = true;
+    expect(fixture.nativeElement.textContent).toContain('Secret transcript text.');
+
+    // Simulate the change-detection pass zone.js schedules after any DOM event (a click included)
+    // — nothing about `lesson` actually changed.
+    fixture.detectChanges();
+
+    const detailsAfter: HTMLDetailsElement = fixture.nativeElement.querySelector('details');
+    expect(detailsAfter.open).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Secret transcript text.');
+  });
 });

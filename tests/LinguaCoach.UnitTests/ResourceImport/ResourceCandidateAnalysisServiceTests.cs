@@ -335,6 +335,9 @@ internal sealed class FakeAiProviderResolver : IAiProviderResolver
 
     public AiTtsProviderSelection ResolveTts(string featureKey, string categoryKey) =>
         new("fake", "fake", "fake");
+
+    public AiImageProviderSelection ResolveImage(string featureKey, string categoryKey) =>
+        new("fake", "fake");
 }
 
 /// <summary>Never invoked in these tests — every call passes a null studentProfileId to

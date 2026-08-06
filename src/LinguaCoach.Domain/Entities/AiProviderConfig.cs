@@ -70,6 +70,8 @@ public sealed class AiProviderConfig : BaseEntity
             "gpt-3.5-turbo", "o1", "o1-mini", "o3-mini",
             // TTS models
             "tts-1", "tts-1-hd",
+            // Image generation models
+            "gpt-image-1",
         },
         ["fake"] = new(StringComparer.OrdinalIgnoreCase) { "fake" },
         ["gemini"] = new(StringComparer.OrdinalIgnoreCase)
@@ -78,6 +80,10 @@ public sealed class AiProviderConfig : BaseEntity
             // TTS model
             "gemini-3.1-flash-tts-preview",
             "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts",
+            // Image generation model — Gemini's native image output ("Nano Banana"), the
+            // recommended replacement now that the separate Imagen family (imagen-4.0-*,
+            // imagen-3.0-*) is deprecated and already 404s for new API keys as of 2026-08.
+            "gemini-2.5-flash-image",
         },
         ["anthropic"] = new(StringComparer.OrdinalIgnoreCase)
         {

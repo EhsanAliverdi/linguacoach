@@ -37,6 +37,17 @@ public static class AiPricingOptions
         return perCharacter is >= 0 ? perCharacter : null;
     }
 
+    /// <summary>Config fallback for image generation models — independent of the token/character
+    /// pricing lookups above, since an image model's config section will never have those keys.</summary>
+    public static decimal? GetProviderImagePricing(IConfiguration configuration, string providerName, string modelName)
+    {
+        if (string.IsNullOrWhiteSpace(modelName)) return null;
+
+        var section = configuration.GetSection($"{providerName}:Pricing:{modelName}");
+        var perImage = section.GetValue<decimal?>("PricePerImage");
+        return perImage is >= 0 ? perImage : null;
+    }
+
     public static decimal EstimateCostUsd(int inputTokens, int outputTokens, AiModelPricing pricing)
     {
         if (inputTokens < 0) throw new ArgumentOutOfRangeException(nameof(inputTokens));

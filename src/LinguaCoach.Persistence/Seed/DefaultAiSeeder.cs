@@ -5131,6 +5131,23 @@ Rules:
         await SeedTtsProviderConfigAsync(db, logger, "tts.listening", ct);
         await SeedTtsProviderConfigAsync(db, logger, "tts.placement", ct);
 
+        // Media-generation pricing overrides (2026-08-05, AEF Starter media gap-fill) — DB
+        // overrides beat appsettings config (see AiPricingResolver) and are visible to every
+        // process that shares this DB, including tools/LinguaCoach.ContentSeeder, which has no
+        // appsettings.json of its own. Without a DB row here, LessonMediaGapFillService's cost
+        // ceiling silently computes $0.00 for real spend — see
+        // docs/reviews/2026-08-05-aef-starter-media-gap-audit-plan.md. Public per-unit prices as
+        // published by Google for these models as of 2026-08; admin can correct via AI Config →
+        // Pricing if the published rate changes.
+        await SeedPricingOverrideAsync(db, logger, "gemini", "gemini-2.5-flash-image",
+            inputPricePer1KTokens: 0m, outputPricePer1KTokens: 0m,
+            notes: "Published per-image price for Gemini 2.5 Flash Image (\"Nano Banana\"), 2026-08.",
+            ct: ct, pricePerImage: 0.039m);
+        await SeedPricingOverrideAsync(db, logger, "gemini", "gemini-2.5-flash-preview-tts",
+            inputPricePer1KTokens: 0m, outputPricePer1KTokens: 0m,
+            notes: "Estimated per-1K-character price for Gemini 2.5 Flash Preview TTS, 2026-08 — verify against Google's current published rate.",
+            ct: ct, inputPricePer1KCharacters: 0.015m);
+
         // Activity generation prompt
         await SeedOrUpgradePromptAsync(db, logger,
             ActivityGenerateWritingKey, ActivityGenerateWritingContent,
@@ -5483,6 +5500,11 @@ Rules:
         await SeedAiConfigCategoryAsync(db, logger, "llm.memory",         "Memory & Learning Path",   null,   null,    null, ct);
         await SeedAiConfigCategoryAsync(db, logger, "tts.listening",      "Listening TTS",            "fake", "fake",  null, ct);
         await SeedAiConfigCategoryAsync(db, logger, "tts.placement",      "Placement TTS",            "fake", "fake",  null, ct);
+        // Admin-triggered media generation (e.g. "Generate with AI" in the Lesson rich-text
+        // editor) — deliberately separate from the automated listening-exercise pipeline above,
+        // so an admin can pick a different provider/voice without affecting bulk exercise audio.
+        await SeedAiConfigCategoryAsync(db, logger, "tts.media-generation",   "Media Generation — Audio",  "fake", "fake", null, ct);
+        await SeedAiConfigCategoryAsync(db, logger, "image.media-generation", "Media Generation — Images", "fake", "fake", null, ct);
 
         // Lesson generation settings — single-row install-wide defaults (T9).
         var hasSettings = await db.LessonGenerationSettings.AnyAsync(ct);
@@ -5556,6 +5578,32 @@ Rules:
 
         db.AiProviderConfigs.Add(new AiProviderConfig(featureKey, "fake", "fake", "fake"));
         logger.LogInformation("Seeded TTS provider config for {FeatureKey}: fake/fake/fake.", featureKey);
+    }
+
+    private static async Task SeedPricingOverrideAsync(
+        LinguaCoachDbContext db,
+        ILogger logger,
+        string providerName,
+        string modelName,
+        decimal inputPricePer1KTokens,
+        decimal outputPricePer1KTokens,
+        string? notes,
+        CancellationToken ct,
+        decimal? inputPricePer1KCharacters = null,
+        decimal? pricePerImage = null)
+    {
+        var normalizedProvider = providerName.Trim().ToLowerInvariant();
+        var exists = await db.AiModelPricingOverrides
+            .AnyAsync(o => o.ProviderName == normalizedProvider && o.ModelName == modelName, ct);
+        if (exists) return;
+
+        db.AiModelPricingOverrides.Add(new AiModelPricingOverride(
+            providerName, modelName, inputPricePer1KTokens, outputPricePer1KTokens,
+            currency: "USD", effectiveFromUtc: DateTime.UtcNow, effectiveToUtc: null, notes,
+            createdByAdminUserId: null, inputPricePer1KCharacters, pricePerImage));
+
+        logger.LogInformation(
+            "Seeded AI pricing override for {Provider}/{Model}.", normalizedProvider, modelName);
     }
 
     private static async Task SeedAiConfigCategoryAsync(

@@ -1210,3 +1210,51 @@ li.active .wizard-page-label,
 .sp-e3-passage-text {
   @apply whitespace-pre-wrap text-sm leading-relaxed;
 }
+
+/* Lesson rich-text content rendered via [innerHTML] (admin detail, student preview, student
+   learn page) has no Angular-scoped styling of its own — object-fit:cover thumbnails and
+   unconstrained native-size <img> tags were both cropping/overflowing the AI-generated media
+   embedded via LessonMediaGapFillService (2026-08-05 finding). Global, not component-scoped,
+   since every rendering surface needs it and Angular's emulated view encapsulation wouldn't
+   otherwise reach across components. */
+.lesson-media {
+  margin: 12px 0;
+}
+.lesson-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+/* `height:auto` + `object-fit:contain` collapses <audio> to 0px rendered height in Chromium
+   (live-tested 2026-08-06 — <audio> is a replaced element but has no intrinsic aspect ratio for
+   object-fit to resolve against, unlike <img>/<video>). Audio needs its own rule: a fixed height
+   matching the native controls bar, not `auto`. */
+.lesson-media audio {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 40px;
+  border-radius: 8px;
+}
+.lesson-media figcaption {
+  margin-top: 6px;
+  font-size: 0.85em;
+  color: var(--sp-admin-text-muted, #6b7280);
+}
+/* Audio transcript disclosure (2026-08-06) — hidden by default, only the "Show transcript" toggle
+   is visible until a student clicks it. */
+.lesson-media figcaption summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--sp-listening, #0369a1);
+  list-style: none;
+}
+.lesson-media figcaption summary::-webkit-details-marker {
+  display: none;
+}
+.lesson-media figcaption details[open] summary {
+  margin-bottom: 6px;
+}

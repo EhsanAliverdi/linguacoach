@@ -64,6 +64,14 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/admin-ai-config/admin-ai-config.component').then(m => m.AdminAiConfigComponent),
       },
       {
+        path: 'media-library',
+        loadComponent: () => import('./features/admin/admin-media-library/admin-media-library.component').then(m => m.AdminMediaLibraryComponent),
+      },
+      {
+        path: 'media-library/:id/edit',
+        loadComponent: () => import('./features/admin/admin-media-editor/admin-media-editor.component').then(m => m.AdminMediaEditorComponent),
+      },
+      {
         path: 'prompts',
         loadComponent: () => import('./features/admin/admin-prompts/admin-prompts.component').then(m => m.AdminPromptsComponent),
       },

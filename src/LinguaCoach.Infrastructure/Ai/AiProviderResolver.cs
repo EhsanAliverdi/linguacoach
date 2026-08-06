@@ -59,6 +59,28 @@ public sealed class AiProviderResolver : IAiProviderResolver
             GetStoredEndpoint(config.ProviderName!));
     }
 
+    public AiImageProviderSelection ResolveImage(string featureKey, string categoryKey)
+    {
+        var config = ResolveCategoryConfig(categoryKey, allowDefaultLlm: false);
+        if (!IsUsable(config.ProviderName, config.ModelName))
+        {
+            throw new AiConfigurationUnavailableException(
+                $"Image generation provider is not configured for feature '{featureKey}' in category '{categoryKey}'.");
+        }
+
+        if (config.ProviderName is not ("openai" or "gemini"))
+        {
+            throw new AiConfigurationUnavailableException(
+                $"Unsupported image generation provider '{config.ProviderName}'. Allowed: OpenAI, Gemini.");
+        }
+
+        return new AiImageProviderSelection(
+            config.ProviderName!,
+            config.ModelName,
+            GetStoredApiKey(config.ProviderName!) ?? GetEnvApiKey(config.ProviderName!),
+            GetStoredEndpoint(config.ProviderName!));
+    }
+
     private (string? ProviderName, string? ModelName, string? VoiceName) ResolveCategoryConfig(
         string categoryKey,
         bool allowDefaultLlm)

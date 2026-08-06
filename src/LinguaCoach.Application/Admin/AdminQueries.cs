@@ -327,7 +327,8 @@ public sealed record AiModelPricingItem(
     string Currency,
     string Source,
     bool IsConfigured,
-    decimal? InputPer1KCharacters = null);
+    decimal? InputPer1KCharacters = null,
+    decimal? PerImage = null);
 
 // ── AI model pricing overrides ────────────────────────────────────────────────
 
@@ -346,7 +347,8 @@ public sealed record AiModelPricingOverrideItem(
     DateTime? UpdatedAtUtc,
     Guid? CreatedByAdminUserId,
     Guid? UpdatedByAdminUserId,
-    decimal? InputPricePer1KCharacters = null);
+    decimal? InputPricePer1KCharacters = null,
+    decimal? PricePerImage = null);
 
 public sealed record CreatePricingOverrideCommand(
     string ProviderName,
@@ -358,7 +360,8 @@ public sealed record CreatePricingOverrideCommand(
     DateTime? EffectiveToUtc,
     string? Notes,
     Guid AdminUserId,
-    decimal? InputPricePer1KCharacters = null);
+    decimal? InputPricePer1KCharacters = null,
+    decimal? PricePerImage = null);
 
 public sealed record UpdatePricingOverrideCommand(
     Guid Id,
@@ -369,7 +372,8 @@ public sealed record UpdatePricingOverrideCommand(
     DateTime? EffectiveToUtc,
     string? Notes,
     Guid AdminUserId,
-    decimal? InputPricePer1KCharacters = null);
+    decimal? InputPricePer1KCharacters = null,
+    decimal? PricePerImage = null);
 
 public sealed record DeactivatePricingOverrideCommand(
     Guid Id,
