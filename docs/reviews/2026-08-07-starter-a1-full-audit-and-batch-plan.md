@@ -319,3 +319,41 @@ higher-confidence fix.
 
 No code changed this batch (content/data only) — no test asserts specific `DifficultyBand` values for
 these leaves; `SkillGraphSeedDataTests` (the closest related suite) re-run clean (37/37).
+
+## Phase B — Batch 5: pronunciation audio, the largest media gap (2026-08-07, same day)
+
+Of the 65 originally media-less Lessons, audited which ones the task's own media guidance (Step 6)
+actually calls for: audio for listening/pronunciation/dialogues/numbers/etc., images for concrete
+vocabulary/objects/places/etc., and explicitly *not* decorative media with no teaching purpose.
+Breakdown before this batch: grammar 23/23 without media, pronunciation 25/25 without media, reading
+5/5, writing 3/3, vocabulary 9/30 still without media (21 already fixed in earlier sessions).
+
+**Pronunciation was the clearest, highest-confidence gap** — Step 6 explicitly names pronunciation as
+needing audio, and a sound-discrimination lesson genuinely cannot be taught from text alone. Every
+pronunciation Lesson's body already listed its own target example words/sentences (e.g. "/dʒ/ as in
+'job' — a voiced sound... /tʃ/ as in 'chair'..."), so no new vocabulary was introduced — each audio
+script is built entirely from words the Lesson already teaches, read aloud in the same order.
+
+Generated real Gemini audio for **all 25 pronunciation Lessons** via the existing
+`ILessonMediaGapFillService` pipeline (same MinIO-targeted host run as Batch 3). Total cost **$0.024**.
+Verified live: pronunciation media coverage is now 25/25 (was 0/25); spot-checked one file (`/dʒ/,
+/tʃ/, /ʃ/`) returns `200` with real audio bytes via the running API container, and its transcript
+("Job. Chair. Shoe.") is byte-identical to the generation script. Gap-fill data persisted at
+`data/seed-json/lesson-media-gaps-pronunciation.json` for future fresh installs (idempotent marker-
+based, safe to re-run).
+
+**Deliberately deferred, not dropped:**
+- **9 remaining vocabulary Lessons** (6 "common verb phrases" sets, 3 spatial-preposition sets). The
+  3 prepositions (in/on/at, in/on/under, location words for directions) are strong image candidates —
+  classic ESL "where is the cat?" preposition diagrams are concrete and genuinely teach the target.
+  The 6 verb-phrase sets are lower-confidence (abstract collocations, e.g. "make a big change," don't
+  reduce cleanly to a single clear image the way a concrete noun set does) — worth a closer look
+  before spending on them, flagged as **Batch 5b**.
+- **Grammar (23), reading (5), writing (3)**: no media added. None of these map to Step 6's explicit
+  audio/image categories (grammar rules, reading passages, and writing prompts are inherently
+  text-based tasks here), and adding media without a clear teaching purpose is explicitly against the
+  task's own instruction ("do not add decorative media").
+
+No code changed this batch (content/data + one new gap-fill seed-data file). `LessonContentQuality
+ValidationServiceTests` re-run clean (10/10) as a sanity check, though not directly exercised by this
+batch's changes.
