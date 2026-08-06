@@ -357,3 +357,35 @@ based, safe to re-run).
 No code changed this batch (content/data + one new gap-fill seed-data file). `LessonContentQuality
 ValidationServiceTests` re-run clean (10/10) as a sanity check, though not directly exercised by this
 batch's changes.
+
+## Phase B — Batch 5b: images for the 3 spatial-preposition vocabulary Lessons (2026-08-07, same day)
+
+Closed the deferred item from Batch 5. Generated real Gemini (`gemini-2.5-flash-image`, "Nano
+Banana") images for the 3 remaining vocabulary Lessons flagged as strong image candidates:
+`in_on_under`, `in_on_at_time_and_place`, `location_and_directions`. Total cost **$0.156** (one
+regeneration included, see below). All 3 verified live: real image bytes served via the running API
+container, no embedded text in any image (labels use the existing deterministic `<figcaption><ol>`
+caption-list convention, per the "avoid text inside images" rule).
+
+**Quality check caught a real miss**: the first `location_and_directions` generation — a single
+abstract top-down street map with unlabeled colored blocks — didn't clearly distinguish the 5 target
+concepts (next to / across from / between / on the corner / left-right) from each other; visually
+inspected before accepting, per the task's own instruction that media must align with the exact
+Lesson examples. Regenerated with a panel-based prompt (one clear relationship per panel, matching
+the successful shape already used for the other two images) — the result clearly shows distinct
+scenes for "next to" (two touching buildings), "across from" (buildings on opposite sides of a
+street), "between" (one building flanked by two others), and "on the corner" (a building at an
+intersection). The rejected first attempt's asset row and embed were removed before regenerating,
+so no orphaned media was left behind.
+
+Vocabulary media coverage is now 24/30 (was 21/30); overall A1 media coverage by skill: listening
+5/5, pronunciation 25/25, speaking 15/15, vocabulary 24/30, grammar/reading/writing 0 (unchanged,
+out of scope per Batch 5's reasoning). Gap-fill data persisted at
+`data/seed-json/lesson-media-gaps-prepositions.json` (final, working prompt only — not the rejected
+first attempt).
+
+**Still deliberately deferred**: the 6 "common verb phrases" vocabulary sets (set one, free time,
+public signs, traveling, making a big change, get/go/have/do) — abstract collocations that don't
+reduce cleanly to one clear image the way a concrete noun set or this batch's location diagrams do.
+Revisit only if a genuinely clear visual concept presents itself per-set, not as a forced blanket
+pass.

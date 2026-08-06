@@ -1,0 +1,23 @@
+[
+  {
+    "skillGraphNodeKey": "vocabulary.spatial_prepositions.in_on_under",
+    "mediaType": "Image",
+    "sourceText": "A simple 3-panel diagram showing the same closed cardboard box and a cat in three different positions, side by side, evenly spaced: panel 1 the cat is inside the open box (in), panel 2 the cat is sitting on top of the closed box (on), panel 3 the cat is underneath the box (under). Flat, clean, friendly illustration style, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["in — inside something (in the suitcase)", "on — on top of the surface (on the table)", "under — below something (under the bed)"],
+    "tags": ["aef-starter", "vocabulary", "prepositions"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.spatial_prepositions.in_on_at_time_and_place",
+    "mediaType": "Image",
+    "sourceText": "A simple 3-panel diagram, evenly spaced: panel 1 shows a person standing inside a small room (in), panel 2 shows a person seated on a bus looking out the window (on), panel 3 shows a person sitting at a restaurant table (at). Flat, clean, friendly illustration style, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["in — an enclosed place (in the kitchen)", "on — a vehicle you can walk around in (on a bus)", "at — a specific point or activity (at a restaurant)"],
+    "tags": ["aef-starter", "vocabulary", "prepositions"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.spatial_prepositions.location_and_directions",
+    "mediaType": "Image",
+    "sourceText": "A simple 4-panel diagram of small cartoon buildings on a street, one clear relationship per panel, evenly spaced: panel 1 shows two identical buildings touching side by side (next to); panel 2 shows two buildings facing each other on opposite sides of a street (across from); panel 3 shows one building with a different building on each side of it (between); panel 4 shows one building sitting exactly at a street corner where two roads meet (on the corner). Flat, clean, friendly illustration style, no text or words or letters anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["next to — right beside", "across from — on the opposite side", "between — with one thing on each side", "on the corner — where two streets meet", "on the left / on the right"],
+    "tags": ["aef-starter", "vocabulary", "prepositions"]
+  }
+]
