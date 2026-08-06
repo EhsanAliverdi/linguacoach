@@ -228,3 +228,54 @@ references this seed file or leaf directly, so no test updates were needed. The 
 `LessonContentQualityValidationService` checks built in the first batch already cover this class of
 bug in the abstract (unit-tested there); this batch is data-only remediation of the specific
 instance the audit found.
+
+## Phase B — Batch 3: three new precise Listening leaves (2026-08-07, same day)
+
+Closed part of the "Listening is too broad" finding: added
+`recognizing_a_spoken_price`/`_time`/`_date` — three new leaves under the existing
+`listening.everyday_situations` container, each with its own Lesson, 2 Exercises, a newly-authored
+audio script, and prerequisite edges to the matching productive-skill node (understanding prices /
+telling the time / saying the date — a learner should already know how the target is *said* before
+practicing recognising it by ear alone, per the task's own prerequisite-ordering guidance).
+
+**Real audio generated**: 3 short Gemini TTS clips ($0.002 total), via the existing
+`ILessonMediaGapFillService`/`lesson-media` ContentSeeder command — ran from the host against the
+dev Postgres instance with `FileStorage__Provider=Minio` and the container's real MinIO endpoint
+explicitly set (the exact storage-location gap flagged as unresolved in the original 2026-08-05
+audit); verified live: all 3 files return `200` and real audio bytes via the running API container,
+not just written to local disk.
+
+**Seeding mechanics** (worth recording for future batches): `RichContentSeeder.SeedLeafAsync` has no
+idempotency guard — it always creates a new Lesson/Module/Exercise row, so re-running the
+`listening-comprehension` command against the *full* `listening-seed.json` (now 5 leaves) against an
+already-seeded DB would attempt to duplicate the 2 pre-existing leaves and fail on the unique
+Lesson-per-node index. The 3 new leaves were seeded from a temp file containing only themselves; the
+main `listening-seed.json` was then updated to include all 5 for future *fresh* installs (which
+seed everything from empty and never hit this collision). `prerequisites-seed.json`'s loader **is**
+idempotent (skips existing edges) and was safely re-run against its full, updated file.
+
+**Bug found and fixed while authoring this content**: a `lessonBody` "Heading:" line immediately
+followed by "• " bullet lines with no blank line between them renders as one inline paragraph with
+literal bullet characters, not a real `<ul><li>` list — `LessonBodyFormatter` only converts a block
+to a list when *every* line in that blank-line-delimited block is a bullet line. Found on the 3 new
+lessons, fixed there and retroactively in the phone-number lesson's seed-JSON mirror (the live DB
+row was already correct there, hand-written directly; only the JSON source-of-truth for a future
+fresh install had the bug). Grepped the rest of `data/seed-json/*.json` for the same pattern — no
+other file has it.
+
+**A second, more important bug found and fixed**: the `LessonContentQualityValidationService` built
+in Batch 1 would have **false-flagged all 3 new lessons' exercises** as unsupported by their
+transcript — its digit-word dictionary only covered single digits (zero-nine), so compound number
+words ("fifty," "ninth") and natural connector words ("July **the** ninth" vs. the answer key's
+"July 9") broke the contiguous-substring match. Fixed by expanding the digit-word table (tens,
+teens, ordinals) and adding a second, token-based fallback comparison (order-independent, stopwords
+ignored) that only kicks in when the original strict check fails — the original phone-number/email
+behavior is unchanged (still checked first, still passes), and 4 new regression tests lock in both
+the fix and that a genuinely wrong answer is still caught.
+
+Verified live: all 3 new nodes/lessons/exercises exist and are `Approved`; all 3 audio files
+reachable via the running API; `listening` A1 leaf count is now 5 (was 2). API container rebuilt and
+restarted on the image with the validator fix.
+
+2639 unit (+4) / 1436 integration (unchanged) / 30 architecture tests pass. No frontend touched this
+batch.

@@ -40,11 +40,27 @@ public sealed class LessonContentQualityValidationService : ILessonContentQualit
     {
         ["oh"] = "0", ["zero"] = "0", ["one"] = "1", ["two"] = "2", ["three"] = "3", ["four"] = "4",
         ["five"] = "5", ["six"] = "6", ["seven"] = "7", ["eight"] = "8", ["nine"] = "9",
+        ["ten"] = "10", ["eleven"] = "11", ["twelve"] = "12", ["thirteen"] = "13", ["fourteen"] = "14",
+        ["fifteen"] = "15", ["sixteen"] = "16", ["seventeen"] = "17", ["eighteen"] = "18", ["nineteen"] = "19",
+        ["twenty"] = "20", ["thirty"] = "30", ["forty"] = "40", ["fifty"] = "50", ["sixty"] = "60",
+        ["seventy"] = "70", ["eighty"] = "80", ["ninety"] = "90",
+        // Ordinals — needed for spoken dates ("July the ninth").
+        ["first"] = "1", ["second"] = "2", ["third"] = "3", ["fourth"] = "4", ["fifth"] = "5",
+        ["sixth"] = "6", ["seventh"] = "7", ["eighth"] = "8", ["ninth"] = "9", ["tenth"] = "10",
+        ["eleventh"] = "11", ["twelfth"] = "12", ["thirteenth"] = "13", ["fourteenth"] = "14",
+        ["fifteenth"] = "15", ["sixteenth"] = "16", ["seventeenth"] = "17", ["eighteenth"] = "18",
+        ["nineteenth"] = "19", ["twentieth"] = "20", ["thirtieth"] = "30", ["at"] = "@", ["dot"] = ".",
     };
 
     private static readonly Regex SpokenWordPattern = new(
-        @"\b(oh|zero|one|two|three|four|five|six|seven|eight|nine|at|dot)\b",
+        @"\b(" + string.Join('|', SpokenDigitWords.Keys) + @")\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // Connector words that appear in a spoken transcript but never in a short answer key value
+    // ("July the ninth" vs. answer "July 9") — ignored when token-matching an answer, not when
+    // exact-comparing a transcript against its audio script (that check stays strict on purpose).
+    private static readonly HashSet<string> Stopwords = new(StringComparer.OrdinalIgnoreCase)
+        { "the", "a", "an", "is", "it", "on", "in", "of", "at", "that's", "its" };
 
     private readonly LinguaCoachDbContext _db;
 
@@ -135,7 +151,8 @@ public sealed class LessonContentQualityValidationService : ILessonContentQualit
                 foreach (var (key, answer) in answers ?? [])
                 {
                     if (string.IsNullOrWhiteSpace(answer)) continue;
-                    if (!normalizedTranscript.Contains(NormalizeSpokenForm(answer), StringComparison.OrdinalIgnoreCase))
+                    var exactMatch = normalizedTranscript.Contains(NormalizeSpokenForm(answer), StringComparison.OrdinalIgnoreCase);
+                    if (!exactMatch && !AnswerTokensSupportedByTranscript(answer, transcript))
                     {
                         issues.Add(new LessonContentQualityIssue(
                             lesson.Id, lesson.Title, LessonContentQualityCodes.ExerciseAnswerUnsupportedByTranscript,
@@ -180,4 +197,27 @@ public sealed class LessonContentQualityValidationService : ILessonContentQualit
         });
         return new string(withSymbols.Where(c => char.IsLetterOrDigit(c) || c is '@' or '.').ToArray());
     }
+
+    private static readonly Regex WordToken = new(@"[A-Za-z0-9]+", RegexOptions.Compiled);
+
+    /// <summary>Second, looser pass for cases the contiguous digit-run check above can't handle —
+    /// compound number words ("fifty," "ninth") each stand for a whole multi-digit value as one
+    /// token, and connector words in natural speech ("July <b>the</b> ninth") don't appear in a
+    /// short answer key value ("July 9") at all. Requires every non-connector token of the answer
+    /// to appear somewhere in the transcript's token set (order-independent) after the same
+    /// word-to-digit conversion — still deterministic, no NLP, just a bigger lookup table.</summary>
+    private static bool AnswerTokensSupportedByTranscript(string answer, string transcript)
+    {
+        var transcriptTokens = TokenizeWithWordToDigit(transcript);
+        var answerTokens = WordToken.Matches(answer.ToLowerInvariant())
+            .Select(m => m.Value)
+            .Where(t => !Stopwords.Contains(t))
+            .ToList();
+        return answerTokens.Count > 0 && answerTokens.All(t => transcriptTokens.Contains(t));
+    }
+
+    private static HashSet<string> TokenizeWithWordToDigit(string text) =>
+        WordToken.Matches(text.ToLowerInvariant())
+            .Select(m => SpokenDigitWords.GetValueOrDefault(m.Value, m.Value))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 }

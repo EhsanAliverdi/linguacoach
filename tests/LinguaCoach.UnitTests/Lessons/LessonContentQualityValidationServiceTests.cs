@@ -142,4 +142,71 @@ public sealed class LessonContentQualityValidationServiceTests : IDisposable
 
         issues.Should().NotContain(i => i.Code == LessonContentQualityCodes.ExerciseAnswerUnsupportedByTranscript);
     }
+
+    // ── 2026-08-07 Phase B batch 3 — compound number words ("fifty," "ninth") and connector words
+    // ("July <b>the</b> ninth") broke the original digit-run-only check; these lock in the fix. ──
+
+    [Theory]
+    [InlineData("Cashier: That's eight fifty, please.", "$8.50")]
+    [InlineData("Announcer: The next bus leaves at five fifteen.", "5:15")]
+    [InlineData("Receptionist: Your appointment is on July the ninth.", "July 9")]
+    public async Task Does_not_flag_a_compound_number_or_connector_word_answer_that_matches(string transcript, string answer)
+    {
+        var lesson = SeedLessonWithAudioScript(transcript);
+        _db.Exercises.Add(new Exercise(
+            title: "Complete the information", instructions: "Complete it.", activityType: "gap_fill",
+            rendererType: ExerciseRendererType.Formio, sourceMode: ExerciseSourceMode.Manual,
+            answerKeyJson: $$"""{"q1":"{{answer}}"}""", lessonId: lesson.Id));
+        _db.SaveChanges();
+        var sut = new LessonContentQualityValidationService(_db);
+
+        var issues = await sut.ValidateAllAsync();
+
+        issues.Should().NotContain(i => i.Code == LessonContentQualityCodes.ExerciseAnswerUnsupportedByTranscript);
+    }
+
+    [Fact]
+    public async Task Still_flags_an_answer_absent_from_a_compound_number_transcript()
+    {
+        var lesson = SeedLessonWithAudioScript("Cashier: That's eight fifty, please.");
+        _db.Exercises.Add(new Exercise(
+            title: "Complete the information", instructions: "Complete it.", activityType: "gap_fill",
+            rendererType: ExerciseRendererType.Formio, sourceMode: ExerciseSourceMode.Manual,
+            answerKeyJson: """{"q1":"$90.00"}""", lessonId: lesson.Id));
+        _db.SaveChanges();
+        var sut = new LessonContentQualityValidationService(_db);
+
+        var issues = await sut.ValidateAllAsync();
+
+        issues.Should().Contain(i => i.Code == LessonContentQualityCodes.ExerciseAnswerUnsupportedByTranscript);
+    }
+
+    private Lesson SeedLessonWithAudioScript(string script)
+    {
+        var node = new SkillGraphNode($"listening.test.{Guid.NewGuid():N}", "Test leaf", "Test.", "A1", skill: "listening");
+        _db.SkillGraphNodes.Add(node);
+
+        var key = $"generated-media/system/{Guid.NewGuid():N}.wav";
+        var body = $"""
+            <p>Teaching text.</p>
+            <figure class="lesson-media">
+            <audio controls src="/api/lesson-media/{key}"></audio>
+            <figcaption><details><summary>Show transcript</summary>{script}</details></figcaption>
+            </figure>
+            """;
+
+        var lesson = new Lesson(
+            title: "Test lesson", body: body, sourceMode: LessonSourceMode.Manual,
+            cefrLevel: "A1", skill: "listening");
+        lesson.AssignToLeaf(node.Id);
+        lesson.Approve(reviewedByUserId: null);
+        _db.Lessons.Add(lesson);
+
+        _db.GeneratedMediaAssets.Add(new GeneratedMediaAsset(
+            GeneratedMediaType.Audio, script, key, "audio/wav", "gemini", "gemini-2.5-flash-preview-tts",
+            voice: "Kore", durationMs: 2000));
+
+        _db.SaveChanges();
+        return lesson;
+    }
 }
