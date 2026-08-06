@@ -12,6 +12,7 @@ import {
   LessonArchiveResult,
   LessonRepairResult,
   LessonMediaUploadResult,
+  LessonContentQualityIssuesResult,
 } from '../models/admin-lesson.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
 
@@ -94,6 +95,12 @@ export class AdminLessonService {
 
   listWithIssues(): Observable<RepairableItemSummary[]> {
     return this.http.get<RepairableItemSummary[]>(`${this.base}/with-issues`);
+  }
+
+  /** 2026-08-07 Starter/A1 audit — Lesson body/media/exercise consistency issues (the "Daniel
+   *  Cole" phone-number lesson's exact class of bug). Advisory only, no auto-fix action exists. */
+  contentQualityIssues(): Observable<LessonContentQualityIssuesResult> {
+    return this.http.get<LessonContentQualityIssuesResult>(`${this.base}/content-quality-issues`);
   }
 
   /** Uploads an image/audio/video file for embedding into a Lesson's rich-text fields (Body,

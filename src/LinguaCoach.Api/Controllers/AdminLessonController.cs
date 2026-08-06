@@ -28,6 +28,7 @@ public sealed class AdminLessonController : ControllerBase
     private readonly ILessonArchiveHandler _archiveHandler;
     private readonly ILessonRepairService _repairService;
     private readonly ILessonMediaService _mediaService;
+    private readonly ILessonContentQualityValidator _contentQualityValidator;
 
     public AdminLessonController(
         IAdminLessonListQuery listQuery,
@@ -40,7 +41,8 @@ public sealed class AdminLessonController : ControllerBase
         IGenerateLessonFromResourcesWithAiHandler generateWithAiHandler,
         ILessonArchiveHandler archiveHandler,
         ILessonRepairService repairService,
-        ILessonMediaService mediaService)
+        ILessonMediaService mediaService,
+        ILessonContentQualityValidator contentQualityValidator)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -53,6 +55,7 @@ public sealed class AdminLessonController : ControllerBase
         _archiveHandler = archiveHandler;
         _repairService = repairService;
         _mediaService = mediaService;
+        _contentQualityValidator = contentQualityValidator;
     }
 
     // GET api/admin/lessons?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -288,6 +291,17 @@ public sealed class AdminLessonController : ControllerBase
     {
         var result = await _repairService.RepairAllAsync(ct);
         return Ok(result);
+    }
+
+    // GET api/admin/lessons/content-quality-issues — 2026-08-07 Starter/A1 audit follow-up.
+    // Deterministic, read-only: Lesson body/media/exercise consistency (the exact class of bug
+    // the "Daniel Cole" phone-number lesson had). Advisory only — no auto-fix, since a content
+    // mismatch requires human judgement about which side (body/audio/exercise) is wrong.
+    [HttpGet("content-quality-issues")]
+    public async Task<IActionResult> ContentQualityIssues(CancellationToken ct)
+    {
+        var issues = await _contentQualityValidator.ValidateAllAsync(ct);
+        return Ok(new { totalCount = issues.Count, issues });
     }
 
     public sealed record LessonIdsRequest(IReadOnlyList<Guid> Ids);

@@ -186,3 +186,27 @@ of bug automatically going forward.
 
 Start Phase B with item 1 above (wire the new validator into an admin audit view) since it is small,
 low-risk, and directly de-risks every subsequent content batch.
+
+## Phase B — Batch 1: admin audit view (2026-08-07, same day)
+
+Wired `ILessonContentQualityValidator` into the admin Lessons list page: `GET
+/api/admin/lessons/content-quality-issues` (new, `[Authorize(Roles = "Admin")]`, read-only) returns
+every issue; the Lessons list page shows a warning banner with the count and an expandable list
+(Lesson title → click navigates straight to its edit page), matching the existing "issues
+summary"/"Fix with AI" banner pattern already on that page. No auto-fix action — content mismatches
+need a human judgement call about which side (body/audio/exercise) is correct.
+
+Verified: 2 new backend integration tests (unauthenticated → 401; admin gets a well-formed
+`{ totalCount, issues[] }` body) pass against the full ASP.NET pipeline + real DI graph — proves the
+new controller dependency wires correctly, not just that the validator class works in isolation. The
+API container was rebuilt and confirmed healthy on the new image; a live HTTP smoke test against the
+real Postgres-backed dev instance was **not** performed (no admin account exists in `linguacoach_dev`
+today) — the integration test suite exercises the identical code path against SQLite instead, which
+is judged sufficient given the query shapes involved (simple `Contains`/`GroupBy`/dictionary lookups
+with no Postgres-specific SQL). Angular: `tsc --noEmit` shows only pre-existing baseline errors in
+`e2e/*.spec.ts` (unrelated files, not introduced this batch); production build clean, zero errors. No
+Karma spec was added for `admin-lessons.component.ts` — it had no existing spec file before this
+batch either (consistent with this repo's own historical precedent of not retrofitting first-time
+frontend tests onto an untested component mid-change).
+
+2635 unit (unchanged) / 1436 integration (+2) / 30 architecture tests pass, all green.

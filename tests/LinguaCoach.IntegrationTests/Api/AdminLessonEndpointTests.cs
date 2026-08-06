@@ -168,4 +168,29 @@ public sealed class AdminLessonEndpointTests : IClassFixture<ApiTestFactory>
 
     // Phase 4.2 — the H2 content-imports endpoint this regression test targeted was removed (see
     // AdminResourceImportEndpointTests for the replacement plan-gated pipeline coverage).
+
+    // ── 2026-08-07 Starter/A1 audit — GET .../content-quality-issues ────────────────────────────
+    [Fact]
+    public async Task ContentQualityIssues_Unauthenticated_Returns401()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/api/admin/lessons/content-quality-issues");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_can_read_content_quality_issues()
+    {
+        var token = await _factory.CreateAdminAndGetTokenAsync();
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var response = await client.GetAsync("/api/admin/lessons/content-quality-issues");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.TryGetProperty("totalCount", out var totalCount));
+        Assert.True(body.TryGetProperty("issues", out var issues));
+        Assert.Equal(totalCount.GetInt32(), issues.GetArrayLength());
+    }
 }

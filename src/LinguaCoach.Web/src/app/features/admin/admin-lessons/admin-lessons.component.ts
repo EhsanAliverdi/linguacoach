@@ -11,6 +11,7 @@ import { AdminExerciseService } from '../../../core/services/admin-exercise.serv
 import {
   LessonDto,
   LESSON_REVIEW_STATUSES,
+  LessonContentQualityIssuesResult,
 } from '../../../core/models/admin-lesson.models';
 import { RESOURCE_BANK_CEFR_LEVELS } from '../../../core/models/admin-resource-import.models';
 import { IssuesSummary } from '../../../core/models/admin-repair.models';
@@ -126,6 +127,12 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
   // its progress toast survives navigating away from this page). ────────────────────────────
   issuesSummary = signal<IssuesSummary | null>(null);
 
+  // ── 2026-08-07 Starter/A1 audit — Lesson body/media/exercise consistency issues (the "Daniel
+  // Cole" phone-number lesson's exact class of bug). Advisory only — no auto-fix action exists,
+  // since a content mismatch needs a human to decide which side (body/audio/exercise) is wrong.
+  contentQualityIssues = signal<LessonContentQualityIssuesResult | null>(null);
+  showContentQualityIssues = signal(false);
+
   constructor(
     private lessonSvc: AdminLessonService,
     private exerciseSvc: AdminExerciseService,
@@ -173,6 +180,7 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
 
     this.loadAll();
     this.loadIssuesSummary();
+    this.loadContentQualityIssues();
   }
 
   loadIssuesSummary(): void {
@@ -180,6 +188,21 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
       next: summary => this.issuesSummary.set(summary),
       error: () => this.issuesSummary.set(null),
     });
+  }
+
+  loadContentQualityIssues(): void {
+    this.lessonSvc.contentQualityIssues().subscribe({
+      next: result => this.contentQualityIssues.set(result),
+      error: () => this.contentQualityIssues.set(null),
+    });
+  }
+
+  toggleContentQualityIssues(): void {
+    this.showContentQualityIssues.update(v => !v);
+  }
+
+  openLesson(lessonId: string): void {
+    this.router.navigate(['/admin/lesson-library', lessonId, 'edit']);
   }
 
   fixAllWithAi(): void {

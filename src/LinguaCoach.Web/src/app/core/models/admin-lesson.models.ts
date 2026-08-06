@@ -140,3 +140,16 @@ export interface LessonRepairResult {
   providerName: string | null;
   modelName: string | null;
 }
+
+// ── 2026-08-07 Starter/A1 audit — deterministic Lesson/media/exercise consistency issues ────────
+export interface LessonContentQualityIssue {
+  lessonId: string;
+  lessonTitle: string;
+  code: string;
+  message: string;
+}
+
+export interface LessonContentQualityIssuesResult {
+  totalCount: number;
+  issues: LessonContentQualityIssue[];
+}
