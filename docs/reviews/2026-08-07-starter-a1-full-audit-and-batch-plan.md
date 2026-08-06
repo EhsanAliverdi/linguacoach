@@ -279,3 +279,43 @@ restarted on the image with the validator fix.
 
 2639 unit (+4) / 1436 integration (unchanged) / 30 architecture tests pass. No frontend touched this
 batch.
+
+## Phase B — Batch 4: vocabulary difficulty-band recalibration (2026-08-07, same day)
+
+Audited every A1 Lesson's `DifficultyBand` (1-5). Found 54/103 rated 4 or 5, and a clear systematic
+pattern within **vocabulary**: band correlated almost perfectly with a lesson's position in the
+curriculum sequence, not with the actual conceptual difficulty of the word set — e.g. "Clothes" (a
+plain concrete noun set: shirt, shoes, dress) was rated 5/5, identical to genuinely harder grammar
+content like irregular past-tense verbs, while pedagogically-equivalent concrete vocabulary early in
+the sequence (Colors, Family members, Souvenirs) was correctly rated 2. This is exactly the pattern
+the task warns against ("a simple foundational A1 lesson must not be marked Difficulty 5/5 without a
+real reason").
+
+**Recalibrated 16 of 30 A1 vocabulary Lessons**, reasoning from intrinsic complexity instead of
+curriculum position:
+- 6 concrete closed noun/preposition sets (Clothes, Common places in town, Hotel facilities, In/on/at
+  for time and place, In/on/under, Location words for giving directions): 5 → 2, matching the
+  already-correct sibling tier (Colors, Family, Souvenirs).
+- 7 everyday routine/concrete sets (A typical day, Activities, Jobs and places of work, Kinds of
+  movies, Months and ordinal numbers, and 2 "common verb phrases" sets): 4 → 3, matching the
+  already-correct sibling tier (Everyday food and drink, Telling the time).
+- 3 idiomatic verb-phrase sets ("Common verb phrases" 4-6: traveling, making a big change, get/go/
+  have/do): 5 → 3, aligned with sibling "Common verb phrases 1" (already band 3) instead of
+  escalating by set number — these carry more collocational load than a plain noun set but aren't the
+  hardest content in the course.
+
+Vocabulary's difficulty ceiling is now 3 (was 5); distribution: 5 lessons at band 1, 12 at band 2, 13
+at band 3. Applied via `data/seed-json/vocabulary-seed.json` (source of truth) and a direct DB update
+against `linguacoach_dev`, verified live.
+
+**Deliberately out of scope this batch**: the other 38 Lessons still rated 4-5 (grammar: present
+continuous, simple past variants, existential "there is/are"; pronunciation: minimal-pair/rhythm
+items; reading: short story/context-inference tasks; speaking: directions/invitations/offers;
+writing: blog post/invitation email). Several of these plausibly deserve to stay high (irregular
+verb forms, phonetic minimal pairs, multi-sentence reading tasks are genuinely harder within A1) —
+unlike vocabulary, this needs individual pedagogical judgment per lesson rather than one confident,
+consistent rule, so it's flagged as its own follow-up rather than bundled into this batch's
+higher-confidence fix.
+
+No code changed this batch (content/data only) — no test asserts specific `DifficultyBand` values for
+these leaves; `SkillGraphSeedDataTests` (the closest related suite) re-run clean (37/37).
