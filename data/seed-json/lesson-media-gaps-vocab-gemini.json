@@ -2,14 +2,14 @@
   {
     "skillGraphNodeKey": "vocabulary.clothes.clothing_items",
     "mediaType": "Image",
-    "sourceText": "A grid of exactly 10 clothing items (5 in the top row, 5 in the bottom row): a hat, a skirt, socks, a sweater, shorts, a T-shirt, jeans, a dress, a jacket, shoes — exactly these 10 items, this order. Clean, colorful, minimal textbook-illustration style, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A grid of exactly 10 clothing items (5 in the top row, 5 in the bottom row), each with its correctly spelled English name printed clearly in bold black text directly underneath it: a hat, a skirt, socks, a sweater, shorts, a T-shirt, jeans, a dress, a jacket, shoes — exactly these 10 items, this order, this exact spelling, no typos, no extra items. IMPORTANT: keep every item and its label fully inside the canvas with a visible margin on all four sides. Clean, colorful, minimal textbook-illustration style, white background.",
     "captionItems": ["a hat", "a skirt", "socks", "a sweater", "shorts", "a T-shirt", "jeans", "a dress", "a jacket", "shoes"],
     "tags": ["aef-starter", "vocabulary", "clothes"]
   },
   {
     "skillGraphNodeKey": "vocabulary.countries_and_nationalities.countries",
     "mediaType": "Image",
-    "sourceText": "A tidy grid of exactly 8 national flags (4 in the top row, 4 in the bottom row) — the real flags of Brazil, China, Mexico, the United States, Turkey, Japan, Italy, and Spain, in that order. Each flag must be that country's real, correct flag design (no mixing up flags). IMPORTANT: draw Brazil's flag with a completely plain solid dark-blue circle in the center — no banner, no stars, no text or lettering of any kind inside the circle, just a plain blue circle on the yellow diamond. No text or words anywhere in the image. Clean, flat, textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A tidy grid of exactly 8 national flags (4 in the top row, 4 in the bottom row) — the real flags of Brazil, China, Mexico, the United States, Turkey, Japan, Italy, and Spain, in that order — each with the correct country's English name correctly spelled and clearly printed in bold black text directly underneath it. Each flag must be that country's real, correct flag design. IMPORTANT: draw Brazil's flag with a completely plain solid dark-blue circle in the center — no banner, no stars, no text or lettering of any kind inside the circle. Do not add any other text to any flag itself — only the country name label below each flag. Keep every flag and its label fully inside the canvas with a visible margin. Clean, flat, textbook-illustration style, white background.",
     "captionItems": ["Brazil", "China", "Mexico", "the United States", "Turkey", "Japan", "Italy", "Spain"],
     "tags": ["aef-starter", "vocabulary", "countries"]
   },
@@ -23,16 +23,25 @@
   {
     "skillGraphNodeKey": "vocabulary.daily_routine.a_typical_day",
     "mediaType": "Image",
-    "sourceText": "A left-to-right sequence of exactly 6 simple flat-illustration icons showing a typical day, connected by a subtle arrow timeline: waking up, eating breakfast, going to work, eating lunch, exercising, going to sleep — exactly these 6 activities, this order. Friendly cartoon style, no realistic faces, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A grid of exactly 6 simple daily-routine scenes (3 in the top row, 3 in the bottom row), each a small flat-illustration icon of a person doing that action, with its correctly spelled English phrase printed clearly in bold black text directly underneath it: wake up, eat breakfast, go to work, eat lunch, exercise, go to sleep — exactly these 6 phrases, this order, this exact spelling, no typos, no extra scenes. Before finishing, re-check every label's spelling letter by letter. Keep every icon and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
     "captionItems": ["wake up", "eat breakfast", "go to work", "eat lunch", "exercise", "go to sleep"],
     "tags": ["aef-starter", "vocabulary", "daily-routine"]
   },
   {
     "skillGraphNodeKey": "vocabulary.descriptive.colors_and_common_adjectives",
     "mediaType": "Image",
-    "sourceText": "A grid of exactly 10 solid color swatches (5 in the top row, 5 in the bottom row): red, blue, green, yellow, black, white, orange, purple, pink, brown — exactly these 10 colors, this order. Give the white swatch a thin light-gray outline so it stays visible against the white page background. No text or words anywhere in the image. Clean flat textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
-    "captionItems": ["red", "blue", "green", "yellow", "black", "white", "orange", "purple", "pink", "brown"],
-    "tags": ["aef-starter", "vocabulary", "colors"]
+    "sourceText": "A row of exactly 5 solid color swatches, side by side, left to right, each with its correctly spelled English color name printed clearly in bold black text directly underneath it: red, blue, green, yellow, black — exactly these 5 colors in this exact order, each appearing only once. Spell each label exactly as given, letter by letter: R-E-D, B-L-U-E, G-R-E-E-N, Y-E-L-L-O-W (six letters: Y, E, L, L, O, W — do not drop any letter), B-L-A-C-K. Before finishing, re-read every label and confirm it matches exactly, especially YELLOW which must have all six letters. Clean flat textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["red", "blue", "green", "yellow", "black"],
+    "tags": ["aef-starter", "vocabulary", "colors"],
+    "part": "1"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.descriptive.colors_and_common_adjectives",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 5 solid color swatches, side by side, left to right, each with its correctly spelled English color name printed clearly in bold black text directly underneath it: white, orange, purple, pink, brown — exactly these 5 colors in this exact order, each appearing only once. Give the white swatch a thin light-gray outline so it stays visible against the white page background. Clean flat textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["white", "orange", "purple", "pink", "brown"],
+    "tags": ["aef-starter", "vocabulary", "colors"],
+    "part": "2"
   },
   {
     "skillGraphNodeKey": "vocabulary.entertainment.kinds_of_movies",
@@ -44,35 +53,44 @@
   {
     "skillGraphNodeKey": "vocabulary.everyday_objects.small_things",
     "mediaType": "Image",
-    "sourceText": "A flat-illustration flat-lay grid of exactly 8 small everyday carry items (4 in the top row, 4 in the bottom row): a phone, keys, a wallet, sunglasses, headphones, a watch, a water bottle, an umbrella — exactly these 8 items, this order. Clean, colorful, minimal textbook-illustration style, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A flat-illustration flat-lay grid of exactly 8 small everyday carry items (4 in the top row, 4 in the bottom row), each with its correctly spelled English name printed clearly in bold black text directly underneath it: a phone, keys, a wallet, sunglasses, headphones, a watch, a water bottle, an umbrella — exactly these 8 items, this order, this exact spelling, no typos. IMPORTANT: keep every item and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
     "captionItems": ["a phone", "keys", "a wallet", "sunglasses", "headphones", "a watch", "a water bottle", "an umbrella"],
     "tags": ["aef-starter", "vocabulary", "everyday-objects"]
   },
   {
     "skillGraphNodeKey": "vocabulary.everyday_objects.souvenirs",
     "mediaType": "Image",
-    "sourceText": "A flat-illustration flat-lay of exactly 6 typical travel souvenirs: a postcard, a magnet, a small statue, a scarf, a mug, a keychain — exactly these 6 items, this order. Clean, colorful, minimal textbook-illustration style, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A flat-illustration flat-lay of EXACTLY 6 typical travel souvenirs, no more, no fewer, each with its correctly spelled English name printed clearly in bold black text directly underneath it: 1) a postcard (a rectangular picture card), 2) a fridge magnet (a small round or square magnet), 3) a small souvenir statue/figurine (a miniature statue of a person or landmark, standing upright, clearly different from a scarf), 4) a folded scarf (a long fabric strip with a pattern), 5) a mug (a cup with a handle), 6) a keychain (a small ring with a charm hanging from it). Before finishing, count the items and confirm there are exactly 6, each one visually distinct and matching its own label. Clean, colorful, minimal textbook-illustration style, white background.",
     "captionItems": ["a postcard", "a magnet", "a small statue", "a scarf", "a mug", "a keychain"],
     "tags": ["aef-starter", "vocabulary", "souvenirs"]
   },
   {
     "skillGraphNodeKey": "vocabulary.food_and_drink.everyday_food_and_drink",
     "mediaType": "Image",
-    "sourceText": "A grid of exactly 10 DIFFERENT everyday foods/drinks (5 in the top row, 5 in the bottom row). Each of these 10 items must appear EXACTLY ONCE — do not repeat any item, especially do not draw cheese twice: 1) a cup of hot coffee with steam, 2) a clear glass of water with ice cubes, 3) a glass of plain white milk (opaque white liquid, no ice), 4) a glass of orange juice (orange liquid), 5) a bowl of green salad with tomatoes, 6) a loaf of brown bread, 7) one whole red apple, 8) a white bowl of cooked white rice, 9) one roasted chicken drumstick on a plate, 10) one wedge of yellow Swiss cheese with holes. Before finishing, verify each of these 10 items appears exactly once, with item 3 (milk) clearly a different picture from item 2 (water) and item 10 (cheese) appearing only once, not twice. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
-    "captionItems": ["coffee", "water", "milk", "orange juice", "a salad", "bread", "an apple", "rice", "chicken", "cheese"],
-    "tags": ["aef-starter", "vocabulary", "food-and-drink"]
+    "sourceText": "A row of exactly 5 everyday food and drink items, side by side, left to right, each a simple flat-illustration icon rendered in solid, fully opaque, vivid colors (no faded, washed-out, or low-contrast icons — every icon must be as bold and saturated as the others), with its correctly spelled English name printed clearly in bold black text directly underneath it, in this exact order, each appearing only once: coffee (a solid brown/white cup with steam lines), water (a solid light-blue glass of water), milk (a solid white carton or glass of milk with a light gray outline so it stays visible), orange juice (a solid orange glass of juice), a salad (a bowl of mixed green salad). Before finishing, confirm all 5 icons are equally bold and vivid, none faded or pale, and every label spelled correctly. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["coffee", "water", "milk", "orange juice", "a salad"],
+    "tags": ["aef-starter", "vocabulary", "food-and-drink"],
+    "part": "1"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.food_and_drink.everyday_food_and_drink",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 5 everyday food items, side by side, left to right, each a simple flat-illustration icon with its correctly spelled English name printed clearly in bold black text directly underneath it, in this exact order, each appearing only once: bread (a loaf of bread), an apple (a single red apple), rice (a bowl of white rice), chicken (a cooked chicken leg/piece), cheese (a wedge of yellow cheese). Before finishing, confirm there are exactly 5 items, none duplicated, none missing, and every label spelled correctly. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["bread", "an apple", "rice", "chicken", "cheese"],
+    "tags": ["aef-starter", "vocabulary", "food-and-drink"],
+    "part": "2"
   },
   {
     "skillGraphNodeKey": "vocabulary.free_time.activities",
     "mediaType": "Image",
-    "sourceText": "A flat-illustration grid of exactly 8 free-time activity icons (4 in the top row, 4 in the bottom row): swimming, reading, playing soccer, cooking, painting, cycling, listening to music, playing video games — exactly these 8 activities, this order. Friendly cartoon style, no realistic faces, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A grid of exactly 8 free-time activity scenes (4 in the top row, 4 in the bottom row), each a small flat-illustration icon of a person doing that activity, with its correctly spelled English phrase printed clearly in bold black text directly underneath it: swimming, reading, playing soccer, cooking, painting, cycling, listening to music, playing video games — exactly these 8 phrases, this order, this exact spelling, no typos, no duplicated or repeated words in any label. Before finishing, re-read every label word by word and confirm no word is duplicated, especially \"listening to music\" (three words only: listening, to, music — not \"listening to to music\"). Keep every icon and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
     "captionItems": ["swimming", "reading", "playing soccer", "cooking", "painting", "cycling", "listening to music", "playing video games"],
     "tags": ["aef-starter", "vocabulary", "free-time"]
   },
   {
     "skillGraphNodeKey": "vocabulary.hotels.hotel_facilities",
     "mediaType": "Image",
-    "sourceText": "A flat-illustration collage of exactly 6 hotel facility icons: reception (front desk bell), swimming pool, restaurant, elevator, gym, room (bed) — exactly these 6, this order. No badges, circles, or symbols containing any character or text. Clean, colorful, minimal textbook-illustration style, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A grid of exactly 6 hotel facility icons (3 in the top row, 3 in the bottom row), each a simple flat-illustration icon, with its correctly spelled English name printed clearly in bold black text directly underneath it: reception (a front desk with a bell), swimming pool (a pool with water), restaurant (a table with plate and cutlery), elevator (an elevator door with up/down arrows), gym (a dumbbell), room (a bed in a room) — exactly these 6 items, this order, this exact spelling, no typos. Keep every icon and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
     "captionItems": ["reception", "swimming pool", "restaurant", "elevator", "gym", "room"],
     "tags": ["aef-starter", "vocabulary", "hotels"]
   },

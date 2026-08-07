@@ -622,3 +622,84 @@ two-part numbers split). Content/data only, no code changed.
 **Remaining known limitation, explicitly accepted rather than fixed**: months icon grid's per-season
 count (5/5/3/... instead of 3/3/3/3) — covered by the "text in lesson" remedy above, not by the image
 itself. No other known limitations remain from Batch 8's list.
+
+## Batch 10: bake text labels directly into vocabulary image pixels (2026-08-07)
+
+User feedback: the `numbers.zero_to_ten` two-part split (Batch 9) was flagged as "breaking" the
+one-image-per-lesson convention, and separately, many vocabulary images were observed with no visible
+number/text annotation baked into the image itself — only an app-rendered `<figcaption>` below it.
+Clarified via AskUserQuestion: (1) bake labels into the image pixels themselves, not just the
+figcaption, and (2) keep the `zero_to_ten` split (recommended, since it was already fixing a real
+digit-dropping defect from Batch 9).
+
+**Scope**: every Batch-8/9 vocabulary flashcard/grid image that was generated caption-only (no
+embedded text) needs the same English word/phrase baked under each item in the image itself, in
+addition to the existing figcaption. `numbers.zero_to_ten` and `numbers.eleven_to_hundred_and_phone_numbers`
+were already digit-only flashcards (the digit itself is the embedded annotation) — verified as already
+satisfying the bar, no rework needed.
+
+Worked in controlled sub-batches, downloading and visually inspecting every image before moving on
+(the exact risk being reintroduced — spelling/count defects — surfaced twice below).
+
+### Sub-batch 1: clothes, countries, colors, small_things, souvenirs
+
+All 5 regenerated with baked-in bold black labels under each item/swatch/flag.
+
+- `clothes.clothing_items`, `countries_and_nationalities.countries`, `everyday_objects.small_things`:
+  correct on first generation, verified visually.
+- `colors_and_common_adjectives`: split into two 5-swatch images (red/blue/green/yellow/black,
+  white/orange/purple/pink/brown) rather than one 10-swatch grid, following the same reliability
+  pattern established in Batch 9 for numbers. First attempt's part 1 had a genuine defect — the
+  yellow swatch's label rendered "YELLW" (missing the second "O"). A retry with an explicit
+  letter-by-letter spelling instruction for YELLOW fixed it; verified visually. Also recovered from a
+  self-inflicted bug: an intermediate SQL cleanup (`regexp_replace` targeting only the old
+  non-split `:v2 -->` marker's figure block) unexpectedly stripped **all three** figure blocks from
+  the Lesson body, including the two already-good new parts — root cause not conclusively isolated.
+  The underlying `GeneratedMediaAsset` rows were unaffected (only the Lesson body's HTML references
+  were lost), so both parts were re-attached from confirmed-good assets/regenerated part1. **Lesson
+  learned**: prefer `left(body, position(marker))` truncation or exact literal-string removal over
+  `regexp_replace` when surgically removing one figure block from a body that has multiple — safer
+  against the escaping/greediness class of bug hit here.
+- `everyday_objects.souvenirs`: regenerated with a more explicit item-by-item visual description
+  (distinguishing the statue/figurine from the scarf, which a caption-only version had previously
+  risked conflating); correct on first generation, all 6 items distinct and correctly labeled.
+
+### Sub-batch 2: daily_routine, food_and_drink, free_time, hotels
+
+- `daily_routine.a_typical_day` (6 phrases), `hotels.hotel_facilities` (6 items): correct on first
+  generation.
+- `food_and_drink.everyday_food_and_drink`: split into two 5-item rows (following Batch 9's precedent
+  for this exact lesson, which had previously suffered duplicated/missing items at 10-in-one-grid).
+  First attempt's part 1 (coffee/water/milk/orange juice/salad) rendered coffee, water, and milk as
+  faded/washed-out/low-contrast icons next to two normal ones — a new defect not seen before. Fixed
+  with an explicit "solid, fully opaque, vivid colors, no faded icons" instruction; retry verified
+  visually, all 5 icons equally bold. Also fixed the two parts' body order (part1/part2 had been
+  appended in swapped order after the retry) via a direct SQL splice so part1 reads before part2.
+- `free_time.activities` (8 phrases): first attempt duplicated a word in one label — "LISTENING TO TO
+  MUSIC" instead of "LISTENING TO MUSIC". Fixed with an explicit no-duplicate-word instruction calling
+  out that exact phrase; retry verified visually, correct.
+
+### Verified as already compliant, no rework needed
+
+- `numbers.zero_to_ten` (2-part digit flashcards) and `numbers.eleven_to_hundred_and_phone_numbers`
+  (digit flashcards): the digit itself is baked-in text; also has full word-form figcaptions and a
+  matching Lesson-body word list. Satisfies the annotation bar on all three criteria already.
+
+### Not yet started (deferred to a follow-up batch)
+
+`nationalities` (shares the countries flag image, not a separate flashcard grid — needs a decision on
+whether the flag-only image needs its own baked nationality-word labels or stays as-is), `people_and_family.family_members`,
+`places_in_town.common_places`, `time_and_feelings.months_and_ordinal_numbers`,
+`time_and_feelings.saying_how_you_feel`, `time_and_feelings.telling_the_time`, `time_expressions.days_of_week`,
+`work.jobs_and_places_of_work`, `entertainment.kinds_of_movies`, and the 3 `spatial_prepositions` scene
+images (`in_on_under`, `in_on_at_time_and_place`, `location_and_directions` — scene-based rather than
+flashcard-grid, needs a decision on whether the same bar applies).
+
+Cost this batch: ~$0.312 (8 image generations: 5 in sub-batch 1 incl. 1 colors retry, 3 successful +
+2 retries in sub-batch 2... see exact seeder cost logs — $0.117 sub-batch-1 initial + $0.039 colors-p1
+retry + $0.195 sub-batch-2 initial + $0.078 sub-batch-2 retries). Final canonical prompts for every
+regenerated lesson updated in `data/seed-json/lesson-media-gaps-vocab-gemini.json`. Content/data only,
+no code changed this batch.
+
+**Next recommended action**: continue the same baked-label rework through the "not yet started" list
+above, in further controlled sub-batches with visual verification before each commit.
