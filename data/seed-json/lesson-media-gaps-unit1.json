@@ -7,38 +7,6 @@
     "tags": ["aef-starter", "file-1", "vocabulary", "classroom"]
   },
   {
-    "skillGraphNodeKey": "vocabulary.numbers.zero_to_ten",
-    "mediaType": "Image",
-    "sourceText": "A row of 6 flashcards in order. Each card shows ONE large bold digit at the top and its correctly spelled English word printed clearly below it: 0 zero, 1 one, 2 two, 3 three, 4 four, 5 five — exactly these 6 cards, this exact spelling, no typos, no extra cards. Clean, colorful, minimal flat-design textbook-illustration style, bold legible sans-serif typography, white background.",
-    "captionItems": ["0 — zero", "1 — one", "2 — two", "3 — three", "4 — four", "5 — five"],
-    "tags": ["aef-starter", "file-1", "vocabulary", "numbers"],
-    "part": "1"
-  },
-  {
-    "skillGraphNodeKey": "vocabulary.numbers.zero_to_ten",
-    "mediaType": "Image",
-    "sourceText": "A row of 5 flashcards in order. Each card shows ONE large bold digit at the top and its correctly spelled English word printed clearly below it: 6 six, 7 seven, 8 eight, 9 nine, 10 ten — exactly these 5 cards, this exact spelling, no typos, no extra cards. Clean, colorful, minimal flat-design textbook-illustration style, bold legible sans-serif typography, white background.",
-    "captionItems": ["6 — six", "7 — seven", "8 — eight", "9 — nine", "10 — ten"],
-    "tags": ["aef-starter", "file-1", "vocabulary", "numbers"],
-    "part": "2"
-  },
-  {
-    "skillGraphNodeKey": "vocabulary.countries_and_nationalities.countries",
-    "mediaType": "Image",
-    "sourceText": "A tidy grid of exactly 4 national flags — the real flags of Brazil, China, Mexico, and the United States, in that order — each with the correct country's English name correctly spelled and clearly printed in bold text directly underneath it. Each flag must be that country's real, correct flag design (no mixing up flags). IMPORTANT: draw Brazil's flag with a completely PLAIN solid dark-blue circle in the center — no banner, no stars, no text or lettering of any kind inside the circle, just a plain blue circle on the yellow diamond. Do not add any other text to any flag itself — only the country name label below each flag. Clean, flat, textbook-illustration style, white background.",
-    "captionItems": ["Brazil", "China", "Mexico", "the United States"],
-    "tags": ["aef-starter", "file-1", "vocabulary", "countries"],
-    "part": "1"
-  },
-  {
-    "skillGraphNodeKey": "vocabulary.countries_and_nationalities.countries",
-    "mediaType": "Image",
-    "sourceText": "A tidy grid of exactly 4 national flags — the real flags of Turkey, Japan, Italy, and Spain, in that order — each with the correct country's English name correctly spelled and clearly printed in bold text directly underneath it. Each flag must be that country's real, correct flag design (no mixing up flags). Do not add any other text to the flags themselves — only the country name label below each flag. Clean, flat, textbook-illustration style, white background.",
-    "captionItems": ["Turkey", "Japan", "Italy", "Spain"],
-    "tags": ["aef-starter", "file-1", "vocabulary", "countries"],
-    "part": "2"
-  },
-  {
     "skillGraphNodeKey": "functional_language.meeting_people.introducing_yourself",
     "mediaType": "Audio",
     "sourceText": "Sara: Hi, I'm Sara. Nice to meet you.\nAlex: Hello, I'm Alex. Nice to meet you too.",

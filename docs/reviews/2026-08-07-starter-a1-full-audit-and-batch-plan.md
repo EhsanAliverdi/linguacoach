@@ -496,3 +496,80 @@ Applied via `data/seed-json/grammar-seed.json`, `pronunciation-seed.json`,
 bands 1-5; speaking maxes out at 4, no more unjustified 5s). Content/data only, no code changed.
 2639 unit tests re-run clean (no test asserts specific `DifficultyBand` values for any of the 15
 recalibrated leaves).
+
+## Batch 8: regenerate all 20 OpenAI vocabulary images via Gemini (2026-08-07, same day)
+
+User-directed: confirmed all remaining vocabulary images were still `gpt-image-1` (OpenAI) from
+before the provider switch, and asked for them to be regenerated via Gemini since they were
+considered poor quality.
+
+**Root cause went deeper than provider**: every one of the 20 OpenAI-era prompts baked labels
+directly into the image ("...printed in bold text directly underneath it"), the exact failure mode
+this app's own domain model already documents (`GeneratedMediaAsset.Content`'s doc comment: "an AI
+image cannot be trusted to accurately render embedded text/counts/order") and the task's own
+instruction ("avoid generating text inside images... render labels using the application instead").
+Fixed both problems together: regenerated all 20 via Gemini **and** rewrote every prompt to describe
+the visual only, moving every label into the existing `<figcaption><ol>` mechanism (already used
+elsewhere, e.g. the Batch 5b preposition images) — reused each lesson's own existing figcaption
+list as the caption source, so no new vocabulary/wording was introduced.
+
+**Process**: stripped the old `<figure>` embed + marker from all 20 Lesson bodies and deleted the 20
+OpenAI asset rows in one pass, then ran the existing `ILessonMediaGapFillService`/`lesson-media`
+pipeline (real Gemini, MinIO-targeted) to generate fresh images. Base cost: $0.78 (20 × $0.039).
+
+**Every image was visually inspected against its target content** (not assumed correct) — this
+surfaced real defects a "just check it built successfully" pass would have missed entirely:
+- **Two content-integrity findings independent of the provider switch**: "Nationalities" and
+  "Telling the time" had a real mismatch between the image concept and the lesson's own existing
+  caption/target content even before this batch (e.g. telling_the_time's prompt described a generic
+  wristwatch/hourglass collage while its caption already listed 6 specific clock times) — fixed by
+  writing a prompt that actually matches what the lesson teaches.
+- **Genuine, repeatable model limitations** (not one-off flukes — confirmed by 2-3 retries each with
+  progressively more explicit prompts): counting/completeness for long sequential item lists (numbers
+  0-10 dropped a digit three times running; food/drink dropped "milk" and duplicated "cheese" twice;
+  clock hand positions for 6 distinct times never came out distinguishable in 2 attempts; months
+  icons undercounted one snowflake). These are flagged as **known limitations needing manual admin
+  correction via the Photopea editor** (`/admin/media-library/:id/edit`), not silently shipped —
+  listed by name below.
+- **One real quality regression caught before shipping**: the first "movies" generation ignored the
+  explicit "no text" instruction and added a genre label with a **spelling error** ("COMEDIY") —
+  exactly the risk this whole exercise exists to eliminate. Retried with a reframed prompt (icons
+  only, not "poster-style," which was implicitly cueing the model toward title-card conventions) —
+  the retry has zero embedded text but only shows 4 of 6 genre icons distinctly; accepted as the
+  lesser defect (no misspelled English shipped) and flagged.
+- **One duplicate-asset fix**: "Nationalities"' flag grid failed twice (mangled/blank flags) while
+  the near-identical "Countries" prompt succeeded cleanly on the first try. Rather than keep
+  re-rolling the dice on a concept two failures had already shown was unreliable, pointed the
+  Nationalities Lesson's `<img>` at the already-correct Countries image (same flags, different
+  figcaption: nationality words instead of country names) — the app's asset model already supports
+  one `GeneratedMediaAsset` being referenced by multiple Lessons (confirmed via the existing
+  storage-key-substring "Used in Lessons" lookup), so this needed no new asset row, just a body edit.
+
+**Final state**: 22 Gemini image assets (was 20 OpenAI + 3 Gemini from Batch 5b); 0 OpenAI images
+remain anywhere in the app. Vocabulary media coverage unchanged at 24/30 (this batch replaced
+existing images, added none new). Gap-fill data persisted at
+`data/seed-json/lesson-media-gaps-vocab-gemini.json` (final prompts, including the retried
+versions) for future fresh installs.
+
+**Known limitations flagged for manual admin correction** (not silently shipped as if perfect):
+- `vocabulary.numbers.zero_to_ten` — number line is missing the digit "4" (3 attempts, persistent).
+- `vocabulary.time_and_feelings.telling_the_time` — 6 clocks don't show 6 clearly distinct hand
+  positions (2 attempts).
+- `vocabulary.food_and_drink.everyday_food_and_drink` — shows 12 tiles with "cheese" duplicated and
+  "milk" effectively missing (2 attempts).
+- `vocabulary.time_and_feelings.months_and_ordinal_numbers` — one winter icon short (not retried;
+  lower priority, decorative seasonal icons rather than a specific 1:1 word-recognition target).
+- `vocabulary.entertainment.kinds_of_movies` — shows 4 distinct icons instead of 6 (accepted after 2
+  attempts, prioritizing "zero embedded text" over "exact icon count").
+
+Content/data only, no code changed this batch. No test asserts specific asset providers or counts.
+
+**Also removed**: the 18 stale, embedded-text, pre-consolidation duplicate entries for these same
+vocabulary nodes from `data/seed-json/lesson-media-gaps-unit1.json` and
+`lesson-media-gaps-remaining.json` (the original two-and-four-part-image-era seed files, superseded
+first by the 2026-08-06 consolidation and now by this batch). Left in place otherwise: kept
+`vocabulary.classroom.objects` in `unit1.json` (not part of the OpenAI list, still valid) and all 15
+audio gap-fill entries in `remaining.json` (unrelated to this batch). Without this cleanup, a fresh
+install running the old files before the new `lesson-media-gaps-vocab-gemini.json` would have
+silently reseeded the flawed embedded-text prompts first, with the improved prompts skipped by the
+gap-fill pipeline's own idempotency check.

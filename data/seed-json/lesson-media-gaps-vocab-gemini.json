@@ -1,0 +1,142 @@
+[
+  {
+    "skillGraphNodeKey": "vocabulary.clothes.clothing_items",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 10 clothing items (5 in the top row, 5 in the bottom row): a hat, a skirt, socks, a sweater, shorts, a T-shirt, jeans, a dress, a jacket, shoes — exactly these 10 items, this order. Clean, colorful, minimal textbook-illustration style, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["a hat", "a skirt", "socks", "a sweater", "shorts", "a T-shirt", "jeans", "a dress", "a jacket", "shoes"],
+    "tags": ["aef-starter", "vocabulary", "clothes"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.countries_and_nationalities.countries",
+    "mediaType": "Image",
+    "sourceText": "A tidy grid of exactly 8 national flags (4 in the top row, 4 in the bottom row) — the real flags of Brazil, China, Mexico, the United States, Turkey, Japan, Italy, and Spain, in that order. Each flag must be that country's real, correct flag design (no mixing up flags). IMPORTANT: draw Brazil's flag with a completely plain solid dark-blue circle in the center — no banner, no stars, no text or lettering of any kind inside the circle, just a plain blue circle on the yellow diamond. No text or words anywhere in the image. Clean, flat, textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["Brazil", "China", "Mexico", "the United States", "Turkey", "Japan", "Italy", "Spain"],
+    "tags": ["aef-starter", "vocabulary", "countries"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.countries_and_nationalities.nationalities",
+    "mediaType": "Image",
+    "sourceText": "A tidy grid of exactly 8 national flags (4 in the top row, 4 in the bottom row), the same real flags of Brazil, China, Mexico, the United States, Turkey, Japan, Italy, and Spain, in that order, matching the countries lesson's image. No text or words anywhere in the image. Clean, flat, textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["Brazilian", "Chinese", "Mexican", "American", "Turkish", "Japanese", "Italian", "Spanish"],
+    "tags": ["aef-starter", "vocabulary", "nationalities"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.daily_routine.a_typical_day",
+    "mediaType": "Image",
+    "sourceText": "A left-to-right sequence of exactly 6 simple flat-illustration icons showing a typical day, connected by a subtle arrow timeline: waking up, eating breakfast, going to work, eating lunch, exercising, going to sleep — exactly these 6 activities, this order. Friendly cartoon style, no realistic faces, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["wake up", "eat breakfast", "go to work", "eat lunch", "exercise", "go to sleep"],
+    "tags": ["aef-starter", "vocabulary", "daily-routine"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.descriptive.colors_and_common_adjectives",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 10 solid color swatches (5 in the top row, 5 in the bottom row): red, blue, green, yellow, black, white, orange, purple, pink, brown — exactly these 10 colors, this order. Give the white swatch a thin light-gray outline so it stays visible against the white page background. No text or words anywhere in the image. Clean flat textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["red", "blue", "green", "yellow", "black", "white", "orange", "purple", "pink", "brown"],
+    "tags": ["aef-starter", "vocabulary", "colors"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.entertainment.kinds_of_movies",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 6 simple flat-illustration icons, pure symbols only with absolutely no lettering, no labels, no logos, no banners, and no title text of any kind anywhere in the image: a comedy/theater mask (smiling face split mask), an explosion/action burst shape, a spooky dark tree with a knife (horror), two overlapping hearts with a rose (romance), a planet with rings in space (science fiction), a paintbrush drawing a cartoon star (animation) — exactly these 6 icons, this order. Clean, colorful, minimal icon style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["comedy", "action", "horror", "romance", "science fiction", "animation"],
+    "tags": ["aef-starter", "vocabulary", "movies"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.everyday_objects.small_things",
+    "mediaType": "Image",
+    "sourceText": "A flat-illustration flat-lay grid of exactly 8 small everyday carry items (4 in the top row, 4 in the bottom row): a phone, keys, a wallet, sunglasses, headphones, a watch, a water bottle, an umbrella — exactly these 8 items, this order. Clean, colorful, minimal textbook-illustration style, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["a phone", "keys", "a wallet", "sunglasses", "headphones", "a watch", "a water bottle", "an umbrella"],
+    "tags": ["aef-starter", "vocabulary", "everyday-objects"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.everyday_objects.souvenirs",
+    "mediaType": "Image",
+    "sourceText": "A flat-illustration flat-lay of exactly 6 typical travel souvenirs: a postcard, a magnet, a small statue, a scarf, a mug, a keychain — exactly these 6 items, this order. Clean, colorful, minimal textbook-illustration style, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["a postcard", "a magnet", "a small statue", "a scarf", "a mug", "a keychain"],
+    "tags": ["aef-starter", "vocabulary", "souvenirs"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.food_and_drink.everyday_food_and_drink",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 10 DIFFERENT everyday foods/drinks (5 in the top row, 5 in the bottom row), no two items may be the same or similar-looking, each drawn as a plain unbranded item (no packaging, labels, or logos): a cup of coffee, a glass of water, a glass of plain white milk, a glass of orange juice, a bowl of green salad, a loaf of bread, a red apple, a bowl of white rice, a piece of roasted chicken, a wedge of yellow cheese — exactly these 10 distinct items, this order, no duplicates, no item repeated twice. Double-check before finishing that all 10 items are visually distinct from each other. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["coffee", "water", "milk", "orange juice", "a salad", "bread", "an apple", "rice", "chicken", "cheese"],
+    "tags": ["aef-starter", "vocabulary", "food-and-drink"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.free_time.activities",
+    "mediaType": "Image",
+    "sourceText": "A flat-illustration grid of exactly 8 free-time activity icons (4 in the top row, 4 in the bottom row): swimming, reading, playing soccer, cooking, painting, cycling, listening to music, playing video games — exactly these 8 activities, this order. Friendly cartoon style, no realistic faces, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["swimming", "reading", "playing soccer", "cooking", "painting", "cycling", "listening to music", "playing video games"],
+    "tags": ["aef-starter", "vocabulary", "free-time"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.hotels.hotel_facilities",
+    "mediaType": "Image",
+    "sourceText": "A flat-illustration collage of exactly 6 hotel facility icons: reception (front desk bell), swimming pool, restaurant, elevator, gym, room (bed) — exactly these 6, this order. No badges, circles, or symbols containing any character or text. Clean, colorful, minimal textbook-illustration style, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["reception", "swimming pool", "restaurant", "elevator", "gym", "room"],
+    "tags": ["aef-starter", "vocabulary", "hotels"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.numbers.eleven_to_hundred_and_phone_numbers",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 7 flashcards (4 in the top row, 3 in the bottom row). Each card shows ONE large bold numeral only, nothing else written on the card: 11, 12, 20, 30, 50, 75, 100 — exactly these 7 numbers, this order, no words or spelled-out text on any card. Clean, colorful, minimal flat-design textbook-illustration style, bold legible numerals, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["11 — eleven", "12 — twelve", "20 — twenty", "30 — thirty", "50 — fifty", "75 — seventy-five", "100 — one hundred"],
+    "tags": ["aef-starter", "vocabulary", "numbers"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.numbers.zero_to_ten",
+    "mediaType": "Image",
+    "sourceText": "A single horizontal number line drawn as a ruler with 11 evenly-spaced tick marks, labeled below each tick with one large bold numeral, in strict left-to-right order: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10. This is a number line, not separate cards — one continuous horizontal line with 11 tick marks and 11 numerals, none skipped, none repeated, none out of order. No other text or words anywhere in the image. Clean, colorful, minimal flat-design textbook-illustration style, bold legible numerals, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["0 — zero", "1 — one", "2 — two", "3 — three", "4 — four", "5 — five", "6 — six", "7 — seven", "8 — eight", "9 — nine", "10 — ten"],
+    "tags": ["aef-starter", "vocabulary", "numbers"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.people_and_family.family_members",
+    "mediaType": "Image",
+    "sourceText": "A simple flat-illustration family tree diagram with exactly 7 figures arranged in 3 generation rows connected by simple lines: top row has 2 figures (a grandmother and a grandfather); middle row has 2 figures (a mother and a father); bottom row has 3 figures (a sister, a brother, and a young child) — exactly 7 figures total, none missing, none duplicated. Friendly cartoon style, no realistic faces, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["grandmother", "grandfather", "mother", "father", "sister", "brother", "child"],
+    "tags": ["aef-starter", "vocabulary", "family"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.places_in_town.common_places",
+    "mediaType": "Image",
+    "sourceText": "A flat-illustration grid of exactly 8 simple symbolic icons (4 in the top row, 4 in the bottom row; no buildings or storefronts — just the symbol, like a map legend), in this order: a dollar-coin symbol (a bank), a shopping cart (a supermarket), a tree and bench (a park), a red cross (a hospital), a graduation cap (a school), a crossed fork and knife (a restaurant), a train silhouette (a train station), a simple bed (a hotel). No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["a bank", "a supermarket", "a park", "a hospital", "a school", "a restaurant", "a train station", "a hotel"],
+    "tags": ["aef-starter", "vocabulary", "places"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.months_and_ordinal_numbers",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 12 simple flat-illustration seasonal icons (4 per row, 3 rows) representing each month in order from December to November: three snowflake icons, three flower/bud icons, three bright-sun icons, three falling-leaves icons. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November"],
+    "tags": ["aef-starter", "vocabulary", "months"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.saying_how_you_feel",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 8 simple flat-illustration emoji-style round faces (4 in the top row, 4 in the bottom row), no more than 8 faces total, each face using only simple eyes/eyebrows/mouth shapes (no extra props like food, clouds, sparkles, or punctuation marks near the faces), each with a clearly distinct expression: happy (big smile), sad (frown, tear), tired (droopy half-closed eyes), angry (furrowed eyebrows, gritted teeth), hungry (open mouth, longing eyes), excited (wide open eyes, big open-mouth smile), worried (raised inner eyebrows, small frown), relaxed (closed eyes, gentle smile) — exactly these 8 expressions, this order, no duplicates. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["happy", "sad", "tired", "angry", "hungry", "excited", "worried", "relaxed"],
+    "tags": ["aef-starter", "vocabulary", "feelings"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.telling_the_time",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 6 simple flat-illustration analog clocks with hour/minute hands (no numerals or numbers on any clock face, just plain tick marks), each set to a different time: one showing 3:00, one showing 7:30, one showing 8:45, one showing 10:15, one showing 12:00 with a small sun icon beside it (for noon), and one showing 12:00 with a small moon-and-stars icon beside it (for midnight) — exactly these 6, this order. Clean, colorful, minimal textbook-illustration style, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["three o'clock", "half past seven", "a quarter to nine", "ten fifteen", "noon", "midnight"],
+    "tags": ["aef-starter", "vocabulary", "time"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_expressions.days_of_week",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 7 simple flat-illustration icons (4 in the top row, 3 in the bottom row) in order Monday through Sunday — an identical briefcase icon for each of the five weekdays, and an identical lounge-chair-in-the-sun icon for each of the two weekend days. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    "tags": ["aef-starter", "vocabulary", "days"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.work.jobs_and_places_of_work",
+    "mediaType": "Image",
+    "sourceText": "A flat-illustration grid of exactly 8 people in different job uniforms (4 in the top row, 4 in the bottom row), each holding one small plain tool where noted, in this order: a doctor holding a stethoscope, a teacher holding a book, a chef holding a spoon, an engineer holding a wrench, a police officer, a shop assistant holding a bag, a pilot, a farmer holding a pitchfork. No buildings or signage in the background. No text or words anywhere in the image. Friendly cartoon style, no realistic faces, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["doctor", "teacher", "chef", "engineer", "police officer", "shop assistant", "pilot", "farmer"],
+    "tags": ["aef-starter", "vocabulary", "jobs"]
+  }
+]
