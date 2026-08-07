@@ -449,3 +449,50 @@ two DTOs' shapes differ enough — parsed arrays vs. raw JSON strings — that f
 right now would have meant touching the admin component's two existing usages and specs for
 marginal gain); the two now share identical markup/tokens but remain separate files. Flagged as a
 follow-up, not a silently dropped requirement.
+
+## Batch 7: difficulty-band review for grammar/pronunciation/speaking (2026-08-07, same day)
+
+Closes the item explicitly deferred from Batch 4 ("38 other Lessons still rated 4-5... needs
+individual pedagogical judgment per lesson rather than one confident rule"). Reviewed all 38
+non-vocabulary A1 Lessons at band 4-5, calibrated against each skill's own already-correct low-band
+lessons (same method as the vocabulary batch: intrinsic complexity, not curriculum position).
+
+**Grammar (9 of 23 recalibrated)**: found the identical curriculum-position pattern as vocabulary —
+e.g. "Present continuous" (mechanically simple be+-ing formation) was rated 5/5, the same as
+genuinely harder irregular-verb/tense-contrast content. Lowered 9 lessons (present continuous
+forms, simple past be/regular-verbs, adverbs of frequency, can/can't, imperatives+object pronouns)
+to bands 2-3; kept irregular-verb lessons and the existential "there is/are" pattern at 4 (genuinely
+harder — unpredictable forms / a new grammatical pattern); kept exactly one lesson at 5 —
+"Present continuous or simple present?" — the one true contrastive-reasoning task in the grammar set,
+reserving the top of the scale for something that actually earns it instead of flattening everything
+to 4.
+
+**Pronunciation (2 of 25 recalibrated)**: left the other 23 untouched — genuine phonetic-difficulty
+variation already existed (spelling-ambiguity/unpredictable-vowel lessons legitimately harder than
+single-sound-production lessons). Fixed 2 lessons whose own body text **explicitly states** they use
+"the exact same pattern" as an already-correctly-rated sibling: "Regular simple past endings" (rated
+5) says it's "the exact same three-way pattern you already learned for plural/third-person -s" (that
+sibling is rated 2) — lowered to match. "Was and were: sentence rhythm" (rated 5) says it's "similar
+to the pattern you already learned for can/can't" (that sibling is rated 4 as of this batch) —
+lowered to match.
+
+**Speaking (4 of 15 recalibrated)**: found near-identical fixed-phrase exchanges rated far apart —
+"Offering food and drink" (rated 5: "Would you like a coffee? — Yes, please.") is structurally the
+same complexity as "Ordering food and drink" (already correct at 2: "Can I have a coffee, please?").
+Lowered 4 direction/invitation lessons to 2-4, reserving 4 (not 5) for "Giving directions" — the one
+lesson in this set that genuinely combines multiple sequenced imperative steps with spatial
+description, not just a single fixed-phrase exchange.
+
+**Left unchanged, with reasoning recorded**: reading (4 lessons at 4-5) — spot-checked the actual
+text content; all are comparably complex short multi-sentence texts with a specific inferential task
+(context-inference, true/false correction, narrative sequencing, percentage interpretation) —
+genuinely the hardest receptive-skill content in the course, not curriculum-position inflation.
+Writing (2 lessons at 5) — free-form email/blog production is legitimately much harder than the one
+form-filling lesson at band 1; the gap is earned, not inflated.
+
+Applied via `data/seed-json/grammar-seed.json`, `pronunciation-seed.json`,
+`functional-language-seed.json` (source of truth) and a direct DB update against
+`linguacoach_dev`, verified live: new distributions are smooth curves (grammar 3/4/9/6/1 across
+bands 1-5; speaking maxes out at 4, no more unjustified 5s). Content/data only, no code changed.
+2639 unit tests re-run clean (no test asserts specific `DifficultyBand` values for any of the 15
+recalibrated leaves).
