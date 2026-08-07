@@ -46,7 +46,7 @@
   {
     "skillGraphNodeKey": "vocabulary.entertainment.kinds_of_movies",
     "mediaType": "Image",
-    "sourceText": "A grid of exactly 6 simple flat-illustration icons, pure symbols only with absolutely no lettering, no labels, no logos, no banners, and no title text of any kind anywhere in the image: a comedy/theater mask (smiling face split mask), an explosion/action burst shape, a spooky dark tree with a knife (horror), two overlapping hearts with a rose (romance), a planet with rings in space (science fiction), a paintbrush drawing a cartoon star (animation) — exactly these 6 icons, this order. Clean, colorful, minimal icon style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A grid of exactly 6 simple flat-illustration icons (3 in the top row, 3 in the bottom row), pure symbols only — no lettering, no logos, no banners, no title text baked into the icon artwork itself — each icon with its correctly spelled English genre name printed clearly in bold black text directly underneath it as the ONLY text in the image: a comedy/theater mask (smiling face split mask) labeled \"comedy\", an explosion/action burst shape labeled \"action\", a spooky dark tree with a knife labeled \"horror\", two overlapping hearts with a rose labeled \"romance\", a planet with rings in space labeled \"science fiction\", a paintbrush drawing a cartoon star labeled \"animation\" — exactly these 6 labels, this order, this exact spelling, no typos. Keep every icon and its label fully inside the canvas with a visible margin. Clean, colorful, minimal icon style, white background.",
     "captionItems": ["comedy", "action", "horror", "romance", "science fiction", "animation"],
     "tags": ["aef-starter", "vocabulary", "movies"]
   },
@@ -134,14 +134,39 @@
   {
     "skillGraphNodeKey": "vocabulary.time_and_feelings.months_and_ordinal_numbers",
     "mediaType": "Image",
-    "sourceText": "A grid of exactly 12 simple flat-illustration seasonal icons (4 per row, 3 rows), grouped strictly into 4 groups of 3 identical-style icons each, in this order: group 1 (December, January, February) = exactly 3 snowflake icons; group 2 (March, April, May) = exactly 3 flower/bud icons; group 3 (June, July, August) = exactly 3 bright-sun icons; group 4 (September, October, November) = exactly 3 falling-leaves icons. Count carefully before finishing: there must be exactly 3 snowflakes, exactly 3 flowers, exactly 3 suns, and exactly 3 leaf-icons — 12 icons total, no more, no fewer. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
-    "captionItems": ["December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November"],
-    "tags": ["aef-starter", "vocabulary", "months"]
+    "sourceText": "A row of exactly 3 identical snowflake icons, side by side, left to right, each with its correctly spelled English month name printed clearly in bold black text directly underneath it, in this exact order: December, January, February — exactly these 3 labels, each appearing only once. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["December", "January", "February"],
+    "tags": ["aef-starter", "vocabulary", "months"],
+    "part": "1"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.months_and_ordinal_numbers",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 3 identical flower/bud icons, side by side, left to right, each with its correctly spelled English month name printed clearly in bold black text directly underneath it, in this exact order: March, April, May — exactly these 3 labels, each appearing only once. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["March", "April", "May"],
+    "tags": ["aef-starter", "vocabulary", "months"],
+    "part": "2"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.months_and_ordinal_numbers",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 3 identical bright-sun icons, side by side, left to right, each with its correctly spelled English month name printed clearly in bold black text directly underneath it, in this exact order: June, July, August — exactly these 3 labels, each appearing only once. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["June", "July", "August"],
+    "tags": ["aef-starter", "vocabulary", "months"],
+    "part": "3"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.months_and_ordinal_numbers",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 3 identical falling-leaf icons, side by side, left to right, each with its correctly spelled English month name printed clearly in bold black text directly underneath it, in this exact order: September, October, November — exactly these 3 labels, each appearing only once. Before finishing, re-check the spelling of SEPTEMBER letter by letter. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["September", "October", "November"],
+    "tags": ["aef-starter", "vocabulary", "months"],
+    "part": "4"
   },
   {
     "skillGraphNodeKey": "vocabulary.time_and_feelings.saying_how_you_feel",
     "mediaType": "Image",
-    "sourceText": "A grid of exactly 8 simple flat-illustration emoji-style round faces (4 in the top row, 4 in the bottom row), no more than 8 faces total, each face using only simple eyes/eyebrows/mouth shapes (no extra props like food, clouds, sparkles, or punctuation marks near the faces), each with a clearly distinct expression: happy (big smile), sad (frown, tear), tired (droopy half-closed eyes), angry (furrowed eyebrows, gritted teeth), hungry (open mouth, longing eyes), excited (wide open eyes, big open-mouth smile), worried (raised inner eyebrows, small frown), relaxed (closed eyes, gentle smile) — exactly these 8 expressions, this order, no duplicates. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A grid of exactly 8 simple flat-illustration emoji-style round faces (4 in the top row, 4 in the bottom row), each with its correctly spelled English feeling word printed clearly in bold black text directly underneath it, each face using only simple eyes/eyebrows/mouth shapes (no extra props like food, clouds, sparkles, or punctuation marks near the faces), each with a clearly distinct expression: happy (big smile), sad (frown, tear), tired (droopy half-closed eyes), angry (furrowed eyebrows, gritted teeth), hungry (open mouth, longing eyes), excited (wide open eyes, big open-mouth smile), worried (raised inner eyebrows, small frown), relaxed (closed eyes, gentle smile) — exactly these 8 labels, this order, this exact spelling, no typos, no duplicates. Keep every face and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
     "captionItems": ["happy", "sad", "tired", "angry", "hungry", "excited", "worried", "relaxed"],
     "tags": ["aef-starter", "vocabulary", "feelings"]
   },

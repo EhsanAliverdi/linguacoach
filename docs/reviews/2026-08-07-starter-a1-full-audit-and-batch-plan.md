@@ -745,3 +745,32 @@ Cost this batch: ~$0.35 (9 image generations across the attempts above). Canonic
 **Remaining not yet started**: `nationalities`, `months_and_ordinal_numbers`, `saying_how_you_feel`,
 `telling_the_time`, `kinds_of_movies`, and the 3 `spatial_prepositions` scene images — same list as
 Batch 10's "not yet started" section, minus the 4 closed here.
+
+## Batch 12: bake text labels into vocabulary images, continued (2026-08-07, same day)
+
+Third sub-batch: `months_and_ordinal_numbers`, `saying_how_you_feel`, `entertainment.kinds_of_movies`.
+`telling_the_time` was checked and found already compliant (Batch 9 already baked digital time labels
+under each clock face) — no rework needed there.
+
+- `months_and_ordinal_numbers`: previously accepted as-is in Batch 9 (icon grid had a per-season
+  miscount, covered only by the lesson-body/figcaption text remedy, no baked labels at all). Now
+  redone with the same 4-groups-of-3 split used for the season icons before, but with the month name
+  baked under each icon this time. All 4 parts (winter/spring/summer/fall) correct on first
+  generation — splitting by season, already proven necessary for count-accuracy in Batch 9, also
+  turned out to make the annotation baking reliable on the first try.
+- `saying_how_you_feel`: correct on first generation, all 8 feeling words baked in and correctly
+  spelled.
+- `entertainment.kinds_of_movies`: correct on first generation. Notable because this exact lesson
+  leaked a misspelled label ("COMEDIY") in Batch 8's first attempt at baked text, which led to
+  reverting to pure symbols with no text at all — this attempt's prompt kept the "pure symbol, no
+  lettering baked into the icon artwork" framing for the icons themselves while explicitly directing
+  the genre name to the caption-style label below, and all 6 genres came out correctly spelled.
+
+Cost this batch: $0.234 (6 image generations, zero retries needed — the first sub-batch with no
+defects). Canonical prompts updated in `data/seed-json/lesson-media-gaps-vocab-gemini.json`.
+Content/data only, no code changed.
+
+**Remaining not yet started**: `nationalities` (shares the countries flag image — needs a decision on
+whether it needs its own labels or stays as-is) and the 3 `spatial_prepositions` scene images
+(`in_on_under`, `in_on_at_time_and_place`, `location_and_directions` — scene-based, not flashcard-grid;
+needs a decision on whether the same bar applies before reworking).
