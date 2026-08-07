@@ -703,3 +703,45 @@ no code changed this batch.
 
 **Next recommended action**: continue the same baked-label rework through the "not yet started" list
 above, in further controlled sub-batches with visual verification before each commit.
+
+## Batch 11: bake text labels into vocabulary images, continued (2026-08-07, same day)
+
+Second sub-batch of the Batch 10 rework, covering `people_and_family.family_members`,
+`places_in_town.common_places`, `time_expressions.days_of_week`, `work.jobs_and_places_of_work`.
+
+- `places_in_town.common_places`: correct on first generation, all 8 icons/labels verified.
+- `work.jobs_and_places_of_work`: also corrected a pre-existing content mismatch while regenerating —
+  the old caption ("doctor, teacher, chef, engineer, police officer, shop assistant, pilot, farmer")
+  never matched the Lesson body's actual job list ("taxi driver, teacher, doctor, nurse, receptionist,
+  journalist, waiter/waitress, salesperson, police officer, factory worker"). Picked 8 depictable jobs
+  that are actually in the body's list instead (taxi driver, teacher, doctor, nurse, waiter, police
+  officer, salesperson, factory worker); correct on first generation.
+- `people_and_family.family_members`: took 3 attempts. Attempt 1 misspelled "grandfather" as
+  "grandafher". Attempt 2 (explicit letter-by-letter instruction) fixed the spelling but introduced a
+  new defect — rendered both compound labels with a hyphen ("GRAND-MOTHER", "GRAND-FATHER") instead of
+  as single words. Attempt 3 (explicit "single word, no hyphen, no space" instruction) fixed both;
+  verified visually, all 7 labels correct.
+- `time_expressions.days_of_week`: took 3 attempts and a strategy change. Attempt 1 (7-in-one-grid,
+  same shape as the original caption-only image) misspelled Wednesday as "WEDNSEDAY". Attempt 2 (same
+  7-in-one-grid, explicit spelling instruction) got measurably worse — 10 icons instead of 7, Friday
+  duplicated, two new misspellings ("WEDENSBAY", "SATNDAY") — a second confirmed defect, not a fluke,
+  consistent with this session's established pattern that ~10-11 items in one grid is unreliable.
+  Switched strategy: split into a 5-weekday row and a 2-weekend-day row (mirroring the numbers and
+  colors precedent). The weekend row was correct immediately; the weekday row still misspelled
+  Wednesday a third time ("WEDONSDAY") even in isolation, confirming this specific word (not the grid
+  size) was the persistent failure point. Fixed with a highly explicit letter-by-letter/letter-count
+  instruction on just that one word; the retry rendered "WEDNESDAY" correctly (and added an
+  unprompted but harmless zoom-in callout bubble on the word). All 7 day labels verified correct
+  across the two final part images.
+
+Both multi-part lessons (`food_and_drink` from Batch 10, `days_of_week` here) needed a manual SQL
+reorder after their retries landed with part2 preceding part1 in the Lesson body (the gap-fill
+service appends each part in whichever order the retry file lists it, not the original order) — noted
+as a minor process gotcha for future multi-part retries, not a defect in the pipeline itself.
+
+Cost this batch: ~$0.35 (9 image generations across the attempts above). Canonical prompts updated in
+`data/seed-json/lesson-media-gaps-vocab-gemini.json`. Content/data only, no code changed.
+
+**Remaining not yet started**: `nationalities`, `months_and_ordinal_numbers`, `saying_how_you_feel`,
+`telling_the_time`, `kinds_of_movies`, and the 3 `spatial_prepositions` scene images — same list as
+Batch 10's "not yet started" section, minus the 4 closed here.

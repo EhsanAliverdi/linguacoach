@@ -120,14 +120,14 @@
   {
     "skillGraphNodeKey": "vocabulary.people_and_family.family_members",
     "mediaType": "Image",
-    "sourceText": "A simple flat-illustration family tree diagram with exactly 7 figures arranged in 3 generation rows connected by simple lines: top row has 2 figures (a grandmother and a grandfather); middle row has 2 figures (a mother and a father); bottom row has 3 figures (a sister, a brother, and a young child) — exactly 7 figures total, none missing, none duplicated. Friendly cartoon style, no realistic faces, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A simple flat-illustration family tree diagram with exactly 7 figures arranged in 3 generation rows connected by simple lines, each figure with its correctly spelled English family-role name printed clearly in bold black text directly underneath it: top row has 2 figures (grandmother, grandfather); middle row has 2 figures (mother, father); bottom row has 3 figures (sister, brother, child) — exactly 7 figures total, none missing, none duplicated. Each label is a SINGLE WORD with NO hyphen and NO space in the middle: print \"GRANDMOTHER\" as one continuous word (not \"GRAND-MOTHER\" or \"GRAND MOTHER\"), and print \"GRANDFATHER\" as one continuous word (not \"GRAND-FATHER\" or \"GRAND FATHER\"). Before finishing, re-read every label and confirm none contains a hyphen or extra space. Friendly cartoon style, no realistic faces. Keep every figure and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
     "captionItems": ["grandmother", "grandfather", "mother", "father", "sister", "brother", "child"],
     "tags": ["aef-starter", "vocabulary", "family"]
   },
   {
     "skillGraphNodeKey": "vocabulary.places_in_town.common_places",
     "mediaType": "Image",
-    "sourceText": "A flat-illustration grid of exactly 8 simple symbolic icons (4 in the top row, 4 in the bottom row; no buildings or storefronts — just the symbol, like a map legend), in this order: a dollar-coin symbol (a bank), a shopping cart (a supermarket), a tree and bench (a park), a red cross (a hospital), a graduation cap (a school), a crossed fork and knife (a restaurant), a train silhouette (a train station), a simple bed (a hotel). No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A grid of exactly 8 simple symbolic icons (4 in the top row, 4 in the bottom row; no buildings or storefronts — just the symbol, like a map legend), each with its correctly spelled English name printed clearly in bold black text directly underneath it, in this order: a dollar-coin symbol (a bank), a shopping cart (a supermarket), a tree and bench (a park), a red cross (a hospital), a graduation cap (a school), a crossed fork and knife (a restaurant), a train silhouette (a train station), a simple bed (a hotel) — exactly these 8 labels, this order, this exact spelling, no typos. Keep every icon and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
     "captionItems": ["a bank", "a supermarket", "a park", "a hospital", "a school", "a restaurant", "a train station", "a hotel"],
     "tags": ["aef-starter", "vocabulary", "places"]
   },
@@ -155,15 +155,24 @@
   {
     "skillGraphNodeKey": "vocabulary.time_expressions.days_of_week",
     "mediaType": "Image",
-    "sourceText": "A grid of exactly 7 simple flat-illustration icons (4 in the top row, 3 in the bottom row) in order Monday through Sunday — an identical briefcase icon for each of the five weekdays, and an identical lounge-chair-in-the-sun icon for each of the two weekend days. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
-    "captionItems": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-    "tags": ["aef-starter", "vocabulary", "days"]
+    "sourceText": "A row of exactly 5 identical briefcase icons, side by side, left to right, each with its correctly spelled English weekday name printed clearly in bold black text directly underneath it, in this exact order: Monday, Tuesday, Wednesday, Thursday, Friday. The third label is the single hardest word to spell in English and must be rendered EXACTLY as this sequence of letters, one at a time: W then E then D then N then E then S then D then A then Y — spelling WEDNESDAY. Do not render it as WEDONSDAY, WEDNSEDAY, WEDENSBAY, or any other variant — only WEDNESDAY, 9 letters: W(1) E(2) D(3) N(4) E(5) S(6) D(7) A(8) Y(9). Before finishing, zoom into the third label and verify it has exactly these 9 letters in exactly this order. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    "tags": ["aef-starter", "vocabulary", "days"],
+    "part": "1"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_expressions.days_of_week",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 2 identical lounge-chair-in-the-sun icons, side by side, left to right, each with its correctly spelled English weekend-day name printed clearly in bold black text directly underneath it, in this exact order: Saturday, Sunday — exactly these 2 labels, each appearing only once. Before finishing, re-read every label letter by letter, especially S-A-T-U-R-D-A-Y. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["Saturday", "Sunday"],
+    "tags": ["aef-starter", "vocabulary", "days"],
+    "part": "2"
   },
   {
     "skillGraphNodeKey": "vocabulary.work.jobs_and_places_of_work",
     "mediaType": "Image",
-    "sourceText": "A flat-illustration grid of exactly 8 people in different job uniforms (4 in the top row, 4 in the bottom row), each holding one small plain tool where noted, in this order: a doctor holding a stethoscope, a teacher holding a book, a chef holding a spoon, an engineer holding a wrench, a police officer, a shop assistant holding a bag, a pilot, a farmer holding a pitchfork. No buildings or signage in the background. No text or words anywhere in the image. Friendly cartoon style, no realistic faces, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
-    "captionItems": ["doctor", "teacher", "chef", "engineer", "police officer", "shop assistant", "pilot", "farmer"],
+    "sourceText": "A grid of exactly 8 people in different job uniforms (4 in the top row, 4 in the bottom row), each holding one small plain tool where noted, each with its correctly spelled English job title printed clearly in bold black text directly underneath it, in this order: a taxi driver (standing by a taxi car), a teacher (holding a book), a doctor (holding a stethoscope), a nurse (wearing a nurse cap, holding a clipboard), a waiter (holding a serving tray), a police officer, a salesperson (holding a shopping bag), a factory worker (wearing a hard hat) — exactly these 8 labels, this order, this exact spelling, no typos. No buildings or signage in the background. Friendly cartoon style, no realistic faces. Keep every figure and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["a taxi driver", "a teacher", "a doctor", "a nurse", "a waiter", "a police officer", "a salesperson", "a factory worker"],
     "tags": ["aef-starter", "vocabulary", "jobs"]
   }
 ]
