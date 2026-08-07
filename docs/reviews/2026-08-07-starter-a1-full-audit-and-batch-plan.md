@@ -573,3 +573,52 @@ audio gap-fill entries in `remaining.json` (unrelated to this batch). Without th
 install running the old files before the new `lesson-media-gaps-vocab-gemini.json` would have
 silently reseeded the flawed embedded-text prompts first, with the improved prompts skipped by the
 gap-fill pipeline's own idempotency check.
+
+## Batch 9: close the known-limitation images from Batch 8 (2026-08-07, same day)
+
+User feedback on the 5 known limitations flagged in Batch 8: every image must satisfy at least one
+of — the image itself reliably shows the number/text, or the Lesson body's own prose explains it, or
+the image carries its own short explanatory text. Addressed each:
+
+- **`vocabulary.numbers.zero_to_ten`** — the single 11-item flashcard row had dropped one digit on
+  three separate attempts (a genuine, repeatable model limit for exactly-11-item sequential counts,
+  confirmed by three different visual framings). Fixed by reverting to two smaller, more reliable
+  6-item and 5-item flashcard rows (the same shape that worked correctly for numbers 11-100
+  throughout) — both parts generated correctly on the first try. `Lesson.AttachGeneratedMedia`
+  already supports appending multiple `<figure>` blocks from separate gap-fill items with distinct
+  `:part1`/`:part2` markers, so this needed no code change.
+- **`vocabulary.time_and_feelings.telling_the_time`** — clock hand positions for 6 distinct times
+  were never reliably distinguishable across 2 attempts. Fixed by adding a short digital-time label
+  ("3:00", "7:30", etc.) beneath each clock — numeric text is exactly the kind of short, simple,
+  reliable content this image-generation approach already handles well (proven throughout this
+  session for numeral-only flashcards), unlike full English words. Every one of the 6 times is now
+  unambiguous regardless of hand-drawing precision.
+- **`vocabulary.food_and_drink.everyday_food_and_drink`** — duplicated "cheese", missing "milk"
+  across 2 attempts. Fixed on a third attempt with an explicit numbered 1-10 list, an item-by-item
+  visual description (avoiding vague terms like "a plain glass of white liquid" that a model could
+  render ambiguously close to "water"), and an explicit self-check instruction. All 10 items came out
+  correct and distinct.
+- **`vocabulary.entertainment.kinds_of_movies`** — the underlying content/text mismatch, not the
+  image, was the real problem: the Lesson body's prose genre list ("...dramas...westerns...") never
+  matched the image/caption's actual 6 genres ("...romance...animation..."). Fixed by editing the
+  Lesson body text to match what the image and caption already correctly show — the "text explained
+  in lesson" remedy, since a third image-generation attempt was judged not worth the cost given the
+  first two attempts' issues (leaked misspelled text, then an undercount) were already a diminishing-
+  returns pattern. Mirrored into `data/seed-json/vocabulary-seed.json`'s `lessonBody` for this leaf.
+- **`vocabulary.time_and_feelings.months_and_ordinal_numbers`** — retried once with an explicit
+  per-season count instruction; the result changed the failure mode (4 rows of 4 instead of 3 rows of
+  4, with 5 flowers and 5 leaves instead of 3 each) rather than fixing it — a second confirmed,
+  different miscount, not a fluke. Not retried a third time. Accepted as-is because the "text
+  explained in lesson" remedy is already fully satisfied here: the Lesson body's prose lists all 12
+  months by name, and the image's own `<figcaption><ol>` also lists all 12 months by name in order —
+  a student reads the correct month names regardless of the decorative icon grid's exact per-season
+  count. This is different in kind from the numbers/food/time cases, where the image itself needed to
+  convey a specific, single, unambiguous fact.
+
+Cost: $0.195 (5 image generations). Final state: 23 Gemini image assets (was 22). Gap-fill data
+updated in `data/seed-json/lesson-media-gaps-vocab-gemini.json` (final prompts, including the
+two-part numbers split). Content/data only, no code changed.
+
+**Remaining known limitation, explicitly accepted rather than fixed**: months icon grid's per-season
+count (5/5/3/... instead of 3/3/3/3) — covered by the "text in lesson" remedy above, not by the image
+itself. No other known limitations remain from Batch 8's list.

@@ -58,7 +58,7 @@
   {
     "skillGraphNodeKey": "vocabulary.food_and_drink.everyday_food_and_drink",
     "mediaType": "Image",
-    "sourceText": "A grid of exactly 10 DIFFERENT everyday foods/drinks (5 in the top row, 5 in the bottom row), no two items may be the same or similar-looking, each drawn as a plain unbranded item (no packaging, labels, or logos): a cup of coffee, a glass of water, a glass of plain white milk, a glass of orange juice, a bowl of green salad, a loaf of bread, a red apple, a bowl of white rice, a piece of roasted chicken, a wedge of yellow cheese — exactly these 10 distinct items, this order, no duplicates, no item repeated twice. Double-check before finishing that all 10 items are visually distinct from each other. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A grid of exactly 10 DIFFERENT everyday foods/drinks (5 in the top row, 5 in the bottom row). Each of these 10 items must appear EXACTLY ONCE — do not repeat any item, especially do not draw cheese twice: 1) a cup of hot coffee with steam, 2) a clear glass of water with ice cubes, 3) a glass of plain white milk (opaque white liquid, no ice), 4) a glass of orange juice (orange liquid), 5) a bowl of green salad with tomatoes, 6) a loaf of brown bread, 7) one whole red apple, 8) a white bowl of cooked white rice, 9) one roasted chicken drumstick on a plate, 10) one wedge of yellow Swiss cheese with holes. Before finishing, verify each of these 10 items appears exactly once, with item 3 (milk) clearly a different picture from item 2 (water) and item 10 (cheese) appearing only once, not twice. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
     "captionItems": ["coffee", "water", "milk", "orange juice", "a salad", "bread", "an apple", "rice", "chicken", "cheese"],
     "tags": ["aef-starter", "vocabulary", "food-and-drink"]
   },
@@ -86,9 +86,18 @@
   {
     "skillGraphNodeKey": "vocabulary.numbers.zero_to_ten",
     "mediaType": "Image",
-    "sourceText": "A single horizontal number line drawn as a ruler with 11 evenly-spaced tick marks, labeled below each tick with one large bold numeral, in strict left-to-right order: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10. This is a number line, not separate cards — one continuous horizontal line with 11 tick marks and 11 numerals, none skipped, none repeated, none out of order. No other text or words anywhere in the image. Clean, colorful, minimal flat-design textbook-illustration style, bold legible numerals, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
-    "captionItems": ["0 — zero", "1 — one", "2 — two", "3 — three", "4 — four", "5 — five", "6 — six", "7 — seven", "8 — eight", "9 — nine", "10 — ten"],
-    "tags": ["aef-starter", "vocabulary", "numbers"]
+    "sourceText": "A row of exactly 6 flashcards, side by side, left to right. Each card shows ONE large bold numeral only, nothing else written on the card: 0, 1, 2, 3, 4, 5 — exactly these 6 numbers in this exact order, none skipped, none repeated. Clean, colorful, minimal flat-design textbook-illustration style, bold legible numerals, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["0 — zero", "1 — one", "2 — two", "3 — three", "4 — four", "5 — five"],
+    "tags": ["aef-starter", "vocabulary", "numbers"],
+    "part": "1"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.numbers.zero_to_ten",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 5 flashcards, side by side, left to right. Each card shows ONE large bold numeral only, nothing else written on the card: 6, 7, 8, 9, 10 — exactly these 5 numbers in this exact order, none skipped, none repeated. Clean, colorful, minimal flat-design textbook-illustration style, bold legible numerals, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["6 — six", "7 — seven", "8 — eight", "9 — nine", "10 — ten"],
+    "tags": ["aef-starter", "vocabulary", "numbers"],
+    "part": "2"
   },
   {
     "skillGraphNodeKey": "vocabulary.people_and_family.family_members",
@@ -107,7 +116,7 @@
   {
     "skillGraphNodeKey": "vocabulary.time_and_feelings.months_and_ordinal_numbers",
     "mediaType": "Image",
-    "sourceText": "A grid of exactly 12 simple flat-illustration seasonal icons (4 per row, 3 rows) representing each month in order from December to November: three snowflake icons, three flower/bud icons, three bright-sun icons, three falling-leaves icons. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "sourceText": "A grid of exactly 12 simple flat-illustration seasonal icons (4 per row, 3 rows), grouped strictly into 4 groups of 3 identical-style icons each, in this order: group 1 (December, January, February) = exactly 3 snowflake icons; group 2 (March, April, May) = exactly 3 flower/bud icons; group 3 (June, July, August) = exactly 3 bright-sun icons; group 4 (September, October, November) = exactly 3 falling-leaves icons. Count carefully before finishing: there must be exactly 3 snowflakes, exactly 3 flowers, exactly 3 suns, and exactly 3 leaf-icons — 12 icons total, no more, no fewer. No text or words anywhere in the image. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
     "captionItems": ["December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November"],
     "tags": ["aef-starter", "vocabulary", "months"]
   },
@@ -121,8 +130,8 @@
   {
     "skillGraphNodeKey": "vocabulary.time_and_feelings.telling_the_time",
     "mediaType": "Image",
-    "sourceText": "A grid of exactly 6 simple flat-illustration analog clocks with hour/minute hands (no numerals or numbers on any clock face, just plain tick marks), each set to a different time: one showing 3:00, one showing 7:30, one showing 8:45, one showing 10:15, one showing 12:00 with a small sun icon beside it (for noon), and one showing 12:00 with a small moon-and-stars icon beside it (for midnight) — exactly these 6, this order. Clean, colorful, minimal textbook-illustration style, white background, no text or words anywhere in the image, keep everything inside the canvas with a visible margin, nothing cut off.",
-    "captionItems": ["three o'clock", "half past seven", "a quarter to nine", "ten fifteen", "noon", "midnight"],
+    "sourceText": "A grid of exactly 6 simple flat-illustration analog clock faces (plain tick marks, no numerals on the clock face itself), each with its digital time printed in small plain text directly underneath it, matching the hands shown: a clock with hands at 3:00 and the text \"3:00\" below it; a clock with hands at 7:30 and the text \"7:30\" below it; a clock with hands at 8:45 and the text \"8:45\" below it; a clock with hands at 10:15 and the text \"10:15\" below it; a clock with hands at 12:00, a small sun icon, and the text \"12:00\" below it; a clock with hands at 12:00, a small moon-and-stars icon, and the text \"12:00\" below it. The small digital time text is the only text allowed anywhere in the image — no other words or labels. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["3:00 — three o'clock", "7:30 — half past seven", "8:45 — a quarter to nine", "10:15 — ten fifteen", "12:00 (sun) — noon", "12:00 (moon) — midnight"],
     "tags": ["aef-starter", "vocabulary", "time"]
   },
   {
