@@ -774,3 +774,43 @@ Content/data only, no code changed.
 whether it needs its own labels or stays as-is) and the 3 `spatial_prepositions` scene images
 (`in_on_under`, `in_on_at_time_and_place`, `location_and_directions` — scene-based, not flashcard-grid;
 needs a decision on whether the same bar applies before reworking).
+
+## Batch 13: bake text labels into vocabulary images, final sub-batch (2026-08-07, same day)
+
+Final sub-batch, closing out Batches 10-13: `nationalities` and the 3 `spatial_prepositions` scene
+images (`in_on_under`, `in_on_at_time_and_place`, `location_and_directions`).
+
+- **`nationalities`**: discovered it had **no image at all** — the old seed entry assumed it shared
+  the `countries` lesson's flag image (Brazil/China/Mexico/US/Turkey/Japan/Italy/Spain), but the
+  Lesson body's actual content teaches a completely different country list (Argentina, Brazil, Chile,
+  Japan, Canada, Korea, Saudi Arabia). Generated a brand-new image matching the Lesson's real content:
+  7 flags with baked nationality-adjective labels (Argentinian, Brazilian, Chilean, Japanese,
+  Canadian, Korean, Saudi). First attempt failed with a generation-layer error (transient, not a data
+  bug) — an unmodified retry succeeded. Second issue found on visual QA: Japan's flag rendered as a
+  bare red circle with no white rectangle backing, unrecognizable as a flag shape next to the other 6
+  proper rectangles. Fixed with an explicit instruction describing Japan's flag as "a white rectangle
+  with a red circle centered on it, not a bare circle"; retry correct, verified visually.
+- **Preposition scenes** (previously scoped as "scene-based, may not need the same bar" pending a
+  decision): decided the same bar applies — these had no baked text either, relying solely on
+  figcaption. All 3 redone with the preposition word(s) baked under each numbered panel (IN/ON/UNDER;
+  IN/ON/AT; ACROSS FROM/BETWEEN/NEXT TO/ON THE CORNER). All 3 correct on first generation.
+
+This closes out every vocabulary flashcard/grid/scene image from the Batch-8/9 caption-only era.
+Every vocabulary image in the Starter/A1 course now has its labels baked into the image pixels
+themselves, not just an app-rendered figcaption.
+
+Cost this batch: ~$0.156 (4 image generations across the attempts above). Canonical prompts updated
+in `data/seed-json/lesson-media-gaps-vocab-gemini.json` (nationalities) and
+`data/seed-json/lesson-media-gaps-prepositions.json` (all 3 scenes). Content/data only, no code
+changed.
+
+**Batches 10-13 summary — full scope now closed:** clothes, countries, colors (2-part), small_things,
+souvenirs, daily_routine, food_and_drink (2-part), free_time, hotels, family_members, common_places,
+days_of_week (2-part), jobs_and_places_of_work, months_and_ordinal_numbers (4-part), saying_how_you_feel,
+kinds_of_movies, nationalities, and 3 preposition scenes — 20 lessons' worth of images reworked or
+newly created, all visually verified. `numbers.zero_to_ten`, `numbers.eleven_to_hundred_and_phone_numbers`,
+and `telling_the_time` were checked and found already compliant from earlier batches, no rework needed.
+
+**Next recommended action**: none outstanding for this image-annotation initiative. Any further work
+returns to the original 25-step task's remaining scope (full per-lesson content audits beyond
+sampling, Steps 11/12 structured content model, full Step 16 test suite).

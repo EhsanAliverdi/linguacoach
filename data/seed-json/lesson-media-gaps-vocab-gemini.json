@@ -16,8 +16,8 @@
   {
     "skillGraphNodeKey": "vocabulary.countries_and_nationalities.nationalities",
     "mediaType": "Image",
-    "sourceText": "A tidy grid of exactly 8 national flags (4 in the top row, 4 in the bottom row), the same real flags of Brazil, China, Mexico, the United States, Turkey, Japan, Italy, and Spain, in that order, matching the countries lesson's image. No text or words anywhere in the image. Clean, flat, textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
-    "captionItems": ["Brazilian", "Chinese", "Mexican", "American", "Turkish", "Japanese", "Italian", "Spanish"],
+    "sourceText": "A tidy grid of exactly 7 national flags (4 in the top row, 3 in the bottom row) — the real flags of Argentina, Brazil, Chile, Japan, Canada, South Korea, and Saudi Arabia, in that order — each with the correct English nationality adjective (not the country name) correctly spelled and clearly printed in bold black text directly underneath it: Argentinian, Brazilian, Chilean, Japanese, Canadian, Korean, Saudi — exactly these 7 labels, this order, this exact spelling, no typos. Every single flag, including Japan's, must be drawn as a solid rectangle with a visible thin gray border outline — Japan's flag is a white rectangle (with that border so it stays visible against the white page) with one solid red circle centered on it, NOT a bare red circle floating with no rectangle. Each flag must be that country's real, correct flag design. Do not add any other text to any flag itself — only the nationality label below each flag. Keep every flag and its label fully inside the canvas with a visible margin. Clean, flat, textbook-illustration style, white background.",
+    "captionItems": ["Argentinian", "Brazilian", "Chilean", "Japanese", "Canadian", "Korean", "Saudi"],
     "tags": ["aef-starter", "vocabulary", "nationalities"]
   },
   {
