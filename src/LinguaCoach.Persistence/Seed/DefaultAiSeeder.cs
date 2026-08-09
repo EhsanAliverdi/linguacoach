@@ -65,6 +65,9 @@ public static class DefaultAiSeeder
     // Phase K8 — one shared "fill this missing field" prompt reused by the admin Resource Bank/
     // Lesson/Exercise/Module "Fix with AI" repair action (see AdminRepairFieldGenerator).
     public const string AdminContentRepairFieldKey = "admin_content_repair_field";
+    // 2026-08-10 — admin-triggered, AI-judged Lesson audit (content/media/structure/style/
+    // pedagogy). See ILessonAiReviewService.
+    public const string LessonAiReviewKey = "lesson_ai_review";
 
     // ── Exercise Pattern Engine — pattern-specific generation prompt keys ─────
     public const string ActivityGeneratePhraseMatchKey        = "activity_generate_phrase_match";
@@ -4637,6 +4640,68 @@ Rules:
 - Do not include any text outside the JSON object. No markdown fences.
 """;
 
+    // 2026-08-10 — Lesson AI Review. Deliberately audits everything in one pass (content, media,
+    // structure, style, pedagogy) rather than one prompt per concern — an admin runs this once per
+    // Lesson and wants one holistic verdict, not five separate calls. {{images}} is a plain marker
+    // substituted with "N image(s) attached below for visual inspection." or "No images embedded."
+    // — the actual image bytes travel out-of-band as AiRequest.ImageAttachments, never as prompt
+    // text, since they can't be represented as a string.
+    private const string LessonAiReviewContent = """
+You are auditing one Lesson on a workplace/general English learning platform (Starter/A1 through
+advanced levels). Review it as a strict but fair curriculum reviewer would — the goal is to make
+sure a real student would actually learn something correct and clear from this Lesson, not just to
+find fault.
+
+Lesson metadata: CEFR level {{cefrLevel}}, skill {{skill}}, subskill {{subskill}}, difficulty band
+{{difficultyBand}}.
+
+Title: {{title}}
+
+Body (plain text, extracted from the Lesson's rich HTML — images described separately below):
+{{bodyText}}
+
+Examples: {{examples}}
+
+Common mistakes: {{commonMistakes}}
+
+Usage notes: {{usageNotes}}
+
+Media: {{images}}
+
+Review across ALL of these dimensions, not just one:
+- Content: Is everything stated factually/grammatically correct for English? Does anything
+  contradict itself (e.g. the body's word list doesn't match the image/example list)?
+- Media: If images were attached, actually look at them — read any text baked into the image
+  pixels. Flag misspellings, wrong item counts, mismatched or ambiguous items, or an image whose
+  content doesn't match what the Lesson claims it shows.
+- Structure: Does the Lesson have enough of the right pieces (explanation, examples, common
+  mistakes where relevant) to actually teach the stated point, appropriate for the stated CEFR level?
+- Style: Is the tone/wording consistent, clear, and appropriate for a language learner at this
+  level (not overly complex, not condescending)?
+- Pedagogy: Stepping back, would a student who reads this Lesson actually come away able to do the
+  thing it claims to teach? Is anything confusing, incomplete, or likely to teach a misconception?
+
+Return ONLY valid JSON (no markdown, no text outside the JSON object):
+
+{
+  "verdict": "Pass" | "NeedsWork" | "Fail",
+  "findings": [
+    { "category": "Content" | "Media" | "Structure" | "Style" | "Pedagogy",
+      "severity": "Critical" | "Warning" | "Suggestion",
+      "summary": "<one sentence>",
+      "detail": "<optional: 1-2 sentences of specifics, or null>" }
+  ]
+}
+
+Rules:
+- "verdict" is "Pass" only if there are no Critical or Warning findings. "Fail" means at least one
+  Critical finding (something actually wrong, not just improvable). "NeedsWork" is everything else.
+- If the Lesson is genuinely solid, return an empty "findings" array rather than inventing issues.
+- Do not include real company names, real person names, phone numbers, or sensitive content in
+  your findings.
+- Do not include any text outside the JSON object. No markdown fences.
+""";
+
     // Phase J2c — AI-assisted "Generate Module" composer, "from resource" entry point only. AI
     // supplies only the module's own descriptive framing — no answer key/scoring at this level.
     private const string ModuleGenerateFromResourceContent = """
@@ -5234,6 +5299,14 @@ Rules:
             AdminContentRepairFieldKey, AdminContentRepairFieldContent,
             maxInputTokens: 1200, maxOutputTokens: 500, ct);
 
+        // 2026-08-10 — Lesson AI Review. Input includes the full body text plus example/mistake
+        // lists (usually well under 1000 tokens even for a longer Lesson); generous headroom for
+        // an unusually long Lesson body. Output allows for a healthy list of findings without
+        // truncating mid-JSON.
+        await SeedOrUpgradePromptAsync(db, logger,
+            LessonAiReviewKey, LessonAiReviewContent,
+            maxInputTokens: 3000, maxOutputTokens: 2000, ct);
+
         // Activity evaluation prompts
         await SeedOrUpgradePromptAsync(db, logger,
             ActivityEvaluateWritingKey, ActivityEvaluateWritingContent,
@@ -5505,6 +5578,12 @@ Rules:
         // so an admin can pick a different provider/voice without affecting bulk exercise audio.
         await SeedAiConfigCategoryAsync(db, logger, "tts.media-generation",   "Media Generation — Audio",  "fake", "fake", null, ct);
         await SeedAiConfigCategoryAsync(db, logger, "image.media-generation", "Media Generation — Images", "fake", "fake", null, ct);
+        // 2026-08-10 — Lesson AI Review (content/media/structure/style/pedagogy audit). Needs a
+        // vision-capable model to actually inspect embedded images (Gemini/OpenAI/Anthropic all
+        // support this — see AiRequest.ImageAttachments); an admin must explicitly configure one
+        // of those here, same as every other category, rather than silently defaulting to a
+        // provider that would ignore the images.
+        await SeedAiConfigCategoryAsync(db, logger, "llm.lesson-review", "Lesson AI Review", "fake", "fake", null, ct);
 
         // Lesson generation settings — single-row install-wide defaults (T9).
         var hasSettings = await db.LessonGenerationSettings.AnyAsync(ct);

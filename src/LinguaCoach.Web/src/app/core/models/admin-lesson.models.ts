@@ -42,6 +42,27 @@ export interface LessonDto {
   updatedAtUtc: string;
   links: LessonResourceLinkDto[];
   isArchived: boolean;
+  aiReviewVerdict: string | null;
+  aiReviewFindingsJson: string | null;
+  aiReviewedAtUtc: string | null;
+  aiReviewProvider: string | null;
+  aiReviewModel: string | null;
+}
+
+export interface LessonAiReviewFinding {
+  category: 'Content' | 'Media' | 'Structure' | 'Style' | 'Pedagogy';
+  severity: 'Critical' | 'Warning' | 'Suggestion';
+  summary: string;
+  detail: string | null;
+}
+
+export interface LessonAiReviewResult {
+  lessonId: string;
+  verdict: 'Pass' | 'NeedsWork' | 'Fail';
+  findings: LessonAiReviewFinding[];
+  provider: string;
+  model: string | null;
+  reviewedAtUtc: string;
 }
 
 export interface LessonMediaUploadResult {

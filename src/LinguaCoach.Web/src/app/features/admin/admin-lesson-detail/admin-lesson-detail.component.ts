@@ -7,7 +7,7 @@ import { AdminLessonService } from '../../../core/services/admin-lesson.service'
 import { LessonPdfExportService } from '../../../core/services/lesson-pdf-export.service';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import { AdminService } from '../../../core/services/admin.service';
-import { LessonDto } from '../../../core/models/admin-lesson.models';
+import { LessonDto, LessonAiReviewResult } from '../../../core/models/admin-lesson.models';
 import { ExerciseTypeDefinition } from '../../../core/models/admin.models';
 import { DiagnosticIssue } from '../../../core/models/admin-repair.models';
 import { SpLessonStudentPreviewComponent } from './lesson-student-preview/sp-lesson-student-preview.component';
@@ -91,6 +91,12 @@ export class AdminLessonDetailComponent implements OnInit {
   archiving = signal(false);
   exportingPdf = signal(false);
 
+  // ── AI Review (2026-08-10) — on-demand audit of content/media/structure/style/pedagogy ──────
+  aiReviewOpen = signal(false);
+  aiReviewing = signal(false);
+  aiReviewError = signal('');
+  aiReviewResult = signal<LessonAiReviewResult | null>(null);
+
   moduleReviewRoute = signal<string | null>(null);
 
   // ── "View as Student" — renders this Lesson with the exact markup a student sees ───────────
@@ -134,6 +140,59 @@ export class AdminLessonDetailComponent implements OnInit {
     } finally {
       this.exportingPdf.set(false);
     }
+  }
+
+  // Runs a fresh review. Shows the freshly-returned result immediately (no need to re-fetch the
+  // Lesson), but also reloads the Lesson so its saved aiReview* fields (used by
+  // openLastAiReview() below) reflect this run without a page refresh.
+  runAiReview(lessonId: string): void {
+    this.aiReviewing.set(true);
+    this.aiReviewError.set('');
+    this.lessonSvc.aiReview(lessonId).subscribe({
+      next: result => {
+        this.aiReviewResult.set(result);
+        this.aiReviewOpen.set(true);
+        this.aiReviewing.set(false);
+        this.load();
+      },
+      error: err => {
+        this.aiReviewing.set(false);
+        this.aiReviewError.set(err?.error?.error ?? 'The AI review failed.');
+      },
+    });
+  }
+
+  // Shows the Lesson's already-saved latest review (no new AI call) — the same shape as a fresh
+  // run, reconstructed from the Lesson's own aiReview* fields.
+  openLastAiReview(lesson: LessonDto): void {
+    if (!lesson.aiReviewVerdict || !lesson.aiReviewFindingsJson) return;
+    let findings: LessonAiReviewResult['findings'] = [];
+    try {
+      findings = JSON.parse(lesson.aiReviewFindingsJson);
+    } catch {
+      findings = [];
+    }
+    this.aiReviewResult.set({
+      lessonId: lesson.id,
+      verdict: lesson.aiReviewVerdict as LessonAiReviewResult['verdict'],
+      findings,
+      provider: lesson.aiReviewProvider ?? 'unknown',
+      model: lesson.aiReviewModel,
+      reviewedAtUtc: lesson.aiReviewedAtUtc ?? '',
+    });
+    this.aiReviewOpen.set(true);
+  }
+
+  closeAiReview(): void {
+    this.aiReviewOpen.set(false);
+  }
+
+  aiReviewVerdictTone(verdict: string): 'success' | 'warning' | 'danger' {
+    return verdict === 'Pass' ? 'success' : verdict === 'Fail' ? 'danger' : 'warning';
+  }
+
+  aiReviewSeverityTone(severity: string): 'danger' | 'warning' | 'neutral' {
+    return severity === 'Critical' ? 'danger' : severity === 'Warning' ? 'warning' : 'neutral';
   }
 
   load(): void {

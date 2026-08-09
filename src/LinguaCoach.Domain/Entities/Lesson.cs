@@ -71,6 +71,19 @@ public sealed class Lesson : BaseEntity
     /// immediately, so every leaf it creates has exactly one Lesson in practice.</summary>
     public Guid? SkillGraphNodeId { get; private set; }
 
+    /// <summary>2026-08-10 — the latest AI Review's outcome ("Pass" / "NeedsWork" / "Fail"), or
+    /// null if this Lesson has never been reviewed. Only ever the *most recent* review — there is
+    /// no history table, matching <see cref="ReviewNotes"/>'s own "latest value only" shape.</summary>
+    public string? AiReviewVerdict { get; private set; }
+
+    /// <summary>JSON array of <c>LessonAiReviewFinding</c> objects (category/severity/summary/
+    /// detail) from the latest AI Review. Null until the first review runs.</summary>
+    public string? AiReviewFindingsJson { get; private set; }
+
+    public DateTimeOffset? AiReviewedAtUtc { get; private set; }
+    public string? AiReviewProvider { get; private set; }
+    public string? AiReviewModel { get; private set; }
+
     private Lesson() { }
 
     /// <summary>Links this Lesson to the leaf it explains. One-way and set-once by convention —
@@ -231,6 +244,30 @@ public sealed class Lesson : BaseEntity
             throw new ArgumentException("Body is required.", nameof(newBody));
         Body = newBody.Trim();
         UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Records the outcome of an AI Review (2026-08-10) — an on-demand audit of this
+    /// Lesson's content, media, structure, and style, run by <c>ILessonAiReviewService</c>.
+    /// Overwrites any previous review (only the latest is kept, mirroring <see cref="ReviewNotes"/>'s
+    /// shape). Allowed at any <see cref="ReviewStatus"/>, including Approved — like
+    /// <see cref="AttachGeneratedMedia"/>/<see cref="ReformatBody"/>, this records metadata *about*
+    /// the Lesson rather than changing its taught content, so it never reopens review.</summary>
+    public void RecordAiReview(string verdict, string findingsJson, string provider, string? model)
+    {
+        if (string.IsNullOrWhiteSpace(verdict))
+            throw new ArgumentException("Verdict is required.", nameof(verdict));
+        if (string.IsNullOrWhiteSpace(findingsJson))
+            throw new ArgumentException("Findings JSON is required.", nameof(findingsJson));
+        if (string.IsNullOrWhiteSpace(provider))
+            throw new ArgumentException("Provider is required.", nameof(provider));
+
+        AiReviewVerdict = verdict.Trim();
+        AiReviewFindingsJson = findingsJson;
+        AiReviewProvider = provider.Trim();
+        AiReviewModel = model?.Trim();
+        AiReviewedAtUtc = DateTimeOffset.UtcNow;
+        // Deliberately does not touch UpdatedAtUtc — that field tracks edits to the taught
+        // content itself (Title/Body/etc.), and an AI Review changes none of that.
     }
 
     public void Archive()

@@ -180,6 +180,7 @@
           A Module linking this Lesson to its Exercises is created (or extended) automatically every
           time you generate Exercises — there is no separate "Generate Module" step.
         </p>
+        @if (aiReviewError()) { <sp-admin-alert variant="error">{{ aiReviewError() }}</sp-admin-alert> }
         <div class="sp-admin-form-actions" style="flex-wrap:wrap;">
           @if (d.reviewStatus !== 'Approved') {
             <sp-admin-button variant="primary" [disabled]="approving()" (clicked)="approveSelected()">
@@ -197,6 +198,14 @@
           <sp-admin-button variant="neutral" appearance="outline" [disabled]="exportingPdf()" (clicked)="exportPdf(d)">
             {{ exportingPdf() ? 'Exporting…' : '⬇ Export as PDF' }}
           </sp-admin-button>
+          <sp-admin-button variant="primary" appearance="outline" [disabled]="aiReviewing()" (clicked)="runAiReview(d.id)">
+            {{ aiReviewing() ? 'Reviewing…' : '🤖 Review with AI' }}
+          </sp-admin-button>
+          @if (d.aiReviewVerdict) {
+            <sp-admin-button variant="neutral" appearance="ghost" (clicked)="openLastAiReview(d)">
+              Last review: {{ d.aiReviewVerdict }} ({{ d.aiReviewedAtUtc | date:'yyyy-MM-dd HH:mm' }})
+            </sp-admin-button>
+          }
           @if (d.isArchived) {
             <sp-admin-button variant="neutral" appearance="outline" [disabled]="archiving()" (clicked)="restoreItem()">
               {{ archiving() ? 'Working…' : 'Restore' }}
@@ -257,5 +266,37 @@
 <sp-admin-modal [open]="studentPreviewOpen()" title="View as Student" subtitle="Exactly what a student sees for this Lesson." size="lg" (closed)="closeStudentPreview()">
   @if (item()) {
     <app-lesson-student-preview [lesson]="item()!" />
+  }
+</sp-admin-modal>
+
+<!-- ── AI Review results — content/media/structure/style/pedagogy audit ─────────────────────── -->
+<sp-admin-modal [open]="aiReviewOpen()" title="AI Review" size="lg" (closed)="closeAiReview()">
+  @if (aiReviewResult(); as r) {
+    <div class="sp-admin-form-stack">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <sp-admin-badge [tone]="aiReviewVerdictTone(r.verdict)" size="md">{{ r.verdict }}</sp-admin-badge>
+        <span class="sp-admin-hint">
+          {{ r.provider }}{{ r.model ? ' · ' + r.model : '' }}
+          @if (r.reviewedAtUtc) { · {{ r.reviewedAtUtc | date:'yyyy-MM-dd HH:mm' }} }
+        </span>
+      </div>
+
+      @if (r.findings.length === 0) {
+        <sp-admin-alert variant="success">No issues found — this Lesson looks solid across content, media, structure, style, and pedagogy.</sp-admin-alert>
+      } @else {
+        @for (f of r.findings; track $index) {
+          <sp-admin-card padding="none" variant="bordered">
+            <div style="padding: 12px 16px;">
+              <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+                <sp-admin-badge [tone]="aiReviewSeverityTone(f.severity)">{{ f.severity }}</sp-admin-badge>
+                <sp-admin-badge tone="neutral" appearance="soft">{{ f.category }}</sp-admin-badge>
+              </div>
+              <p style="margin:0; font-weight:600;">{{ f.summary }}</p>
+              @if (f.detail) { <p class="sp-admin-hint" style="margin:4px 0 0;">{{ f.detail }}</p> }
+            </div>
+          </sp-admin-card>
+        }
+      }
+    </div>
   }
 </sp-admin-modal>

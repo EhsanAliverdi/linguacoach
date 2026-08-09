@@ -3301,6 +3301,29 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AiReviewFindingsJson")
+                        .HasColumnType("text")
+                        .HasColumnName("ai_review_findings_json");
+
+                    b.Property<string>("AiReviewModel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("ai_review_model");
+
+                    b.Property<string>("AiReviewProvider")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("ai_review_provider");
+
+                    b.Property<string>("AiReviewVerdict")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("ai_review_verdict");
+
+                    b.Property<DateTimeOffset?>("AiReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ai_reviewed_at_utc");
+
                     b.Property<DateTimeOffset?>("ApprovedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("approved_at_utc");

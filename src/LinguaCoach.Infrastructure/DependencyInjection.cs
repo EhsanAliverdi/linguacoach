@@ -576,6 +576,9 @@ public static class DependencyInjection
         // Starter/A1 audit (2026-08-07) — deterministic Lesson/media/exercise consistency checks.
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonContentQualityValidator,
             LinguaCoach.Infrastructure.Lessons.LessonContentQualityValidationService>();
+        // 2026-08-10 — on-demand, AI-judged Lesson audit (content/media/structure/style/pedagogy).
+        services.AddScoped<LinguaCoach.Application.Lessons.ILessonAiReviewService,
+            LinguaCoach.Infrastructure.Lessons.LessonAiReviewService>();
 
         // Phase H4 — Activity foundation (reviewable, editable practice task designs generated
         // from published Resource Bank rows or a Lesson).

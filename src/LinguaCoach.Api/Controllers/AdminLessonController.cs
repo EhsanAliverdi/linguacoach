@@ -29,6 +29,7 @@ public sealed class AdminLessonController : ControllerBase
     private readonly ILessonRepairService _repairService;
     private readonly ILessonMediaService _mediaService;
     private readonly ILessonContentQualityValidator _contentQualityValidator;
+    private readonly ILessonAiReviewService _aiReviewService;
 
     public AdminLessonController(
         IAdminLessonListQuery listQuery,
@@ -42,7 +43,8 @@ public sealed class AdminLessonController : ControllerBase
         ILessonArchiveHandler archiveHandler,
         ILessonRepairService repairService,
         ILessonMediaService mediaService,
-        ILessonContentQualityValidator contentQualityValidator)
+        ILessonContentQualityValidator contentQualityValidator,
+        ILessonAiReviewService aiReviewService)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -56,6 +58,7 @@ public sealed class AdminLessonController : ControllerBase
         _repairService = repairService;
         _mediaService = mediaService;
         _contentQualityValidator = contentQualityValidator;
+        _aiReviewService = aiReviewService;
     }
 
     // GET api/admin/lessons?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -240,6 +243,32 @@ public sealed class AdminLessonController : ControllerBase
             return Ok(result);
         }
         catch (LessonValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/lessons/{id}/ai-review
+    // 2026-08-10 — on-demand, AI-judged audit of content/media/structure/style/pedagogy. Persists
+    // as the Lesson's latest review (see Lesson.RecordAiReview) — GET the Lesson itself to see it
+    // again without re-running.
+    [HttpPost("{id:guid}/ai-review")]
+    public async Task<IActionResult> AiReview(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _aiReviewService.ReviewAsync(id, ct);
+            return Ok(new
+            {
+                lessonId = result.LessonId,
+                verdict = result.Verdict,
+                findings = result.Findings.Select(f => new { f.Category, f.Severity, f.Summary, f.Detail }),
+                provider = result.Provider,
+                model = result.Model,
+                reviewedAtUtc = result.ReviewedAtUtc,
+            });
+        }
+        catch (LessonAiReviewException ex)
         {
             return BadRequest(new { error = ex.Message });
         }

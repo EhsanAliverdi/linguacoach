@@ -70,9 +70,16 @@ public sealed class OpenAiProvider : IAiProvider
             MaxOutputTokenCount = request.MaxOutputTokens,
         };
 
+        var contentParts = new List<ChatMessageContentPart> { ChatMessageContentPart.CreateTextPart(request.RenderedPrompt) };
+        if (request.ImageAttachments is { Count: > 0 })
+        {
+            contentParts.AddRange(request.ImageAttachments.Select(
+                a => ChatMessageContentPart.CreateImagePart(BinaryData.FromBytes(a.Bytes), a.MimeType)));
+        }
+
         var messages = new[]
         {
-            new UserChatMessage(request.RenderedPrompt)
+            new UserChatMessage(contentParts)
         };
 
         ClientResult<ChatCompletion> result;

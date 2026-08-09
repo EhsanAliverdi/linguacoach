@@ -45,7 +45,12 @@ public sealed record LessonDto(
     DateTime CreatedAt,
     DateTime UpdatedAtUtc,
     IReadOnlyList<LessonResourceLinkDto> Links,
-    bool IsArchived = false
+    bool IsArchived = false,
+    string? AiReviewVerdict = null,
+    string? AiReviewFindingsJson = null,
+    DateTimeOffset? AiReviewedAtUtc = null,
+    string? AiReviewProvider = null,
+    string? AiReviewModel = null
 );
 
 public sealed record ListLessonsQuery(

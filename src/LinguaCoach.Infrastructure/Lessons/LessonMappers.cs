@@ -12,7 +12,9 @@ internal static class LessonMappers
         item.GenerationModel, item.ReviewStatus.ToString(), item.CreatedByUserId, item.ReviewedByUserId,
         item.ApprovedAtUtc, item.RejectedAtUtc, item.RejectionReason, item.ReviewNotes,
         item.CreatedAt, item.UpdatedAtUtc,
-        links.Select(ToLinkDto).ToList(), item.IsArchived);
+        links.Select(ToLinkDto).ToList(), item.IsArchived,
+        item.AiReviewVerdict, item.AiReviewFindingsJson, item.AiReviewedAtUtc,
+        item.AiReviewProvider, item.AiReviewModel);
 
     public static LessonResourceLinkDto ToLinkDto(LessonResourceLink link) => new(
         link.Id, link.ResourceType.ToString(), link.ResourceId, link.Role.ToString(),

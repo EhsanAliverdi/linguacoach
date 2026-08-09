@@ -13,6 +13,7 @@ import {
   LessonRepairResult,
   LessonMediaUploadResult,
   LessonContentQualityIssuesResult,
+  LessonAiReviewResult,
 } from '../models/admin-lesson.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
 
@@ -87,6 +88,13 @@ export class AdminLessonService {
 
   issuesSummary(): Observable<IssuesSummary> {
     return this.http.get<IssuesSummary>(`${this.base}/issues-summary`);
+  }
+
+  /** Runs a fresh AI Review (content/media/structure/style/pedagogy) and persists it as the
+   *  Lesson's latest — the returned Lesson (re-fetch via get()) carries the same result in its
+   *  aiReview* fields for later display without re-running. */
+  aiReview(id: string): Observable<LessonAiReviewResult> {
+    return this.http.post<LessonAiReviewResult>(`${this.base}/${id}/ai-review`, {});
   }
 
   repairAll(): Observable<BulkRepairResult> {
