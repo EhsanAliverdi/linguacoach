@@ -1,5 +1,12 @@
 import { Node, mergeAttributes } from '@tiptap/core';
-import Image from '@tiptap/extension-image';
+import Image, { ImageOptions } from '@tiptap/extension-image';
+
+export interface AtomImageOptions extends ImageOptions {
+  /** Callback invoked with an embedded image's `src` when its toolbar's "Edit" button is
+   *  clicked — set via `.configure()` by the host (sp-admin-rich-text.component.ts). Null (the
+   *  default) means no Edit button renders at all. */
+  onEditRequest: ((src: string) => void) | null;
+}
 
 // TipTap ships an Image extension but has no stock audio/video node — these two mirror its shape
 // (a void leaf node holding a `src` attribute pointing at `/api/lesson-media/{key}`, the stable
@@ -20,9 +27,20 @@ import Image from '@tiptap/extension-image';
 // promotes the render to a <figure><img>/<figcaption> pair — parsed back by reading the nearest
 // ancestor <figcaption> of whatever <img> element matched, so a plain <img> with no figure still
 // parses fine (caption stays null).
-export const AtomImage = Image.extend({
+export const AtomImage = Image.extend<AtomImageOptions>({
   atom: true,
   draggable: false,
+
+  // 2026-08-07: lets a host page (the admin Lesson editor) open its already-generated image in the
+  // same media editor the Media Library uses (upload-replace / AI-regenerate / Photopea canvas),
+  // instead of just insert-and-remove. A plain callback rather than an Angular EventEmitter — this
+  // extension has no Angular DI, so the host component supplies the wiring via `.configure()`.
+  addOptions(): AtomImageOptions {
+    return {
+      ...this.parent?.(),
+      onEditRequest: null,
+    } as AtomImageOptions;
+  },
 
   addAttributes() {
     return {
@@ -121,6 +139,19 @@ export const AtomImage = Image.extend({
       const toolbar = document.createElement('span');
       toolbar.className = 'sp-rt-img-toolbar';
       toolbar.contentEditable = 'false';
+
+      const onEditRequest = (this as any).options?.onEditRequest as ((src: string) => void) | null; // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (onEditRequest) {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'sp-rt-img-toolbar-btn';
+        editBtn.textContent = '✏️';
+        editBtn.title = 'Edit image';
+        editBtn.addEventListener('mousedown', e => e.preventDefault());
+        editBtn.addEventListener('click', () => onEditRequest(node.attrs['src']));
+        toolbar.appendChild(editBtn);
+      }
+
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
       removeBtn.className = 'sp-rt-img-toolbar-btn';

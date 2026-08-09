@@ -1,5 +1,7 @@
 <sp-admin-page-header title="Edit media" [subtitle]="asset()?.mediaType ?? 'Loading…'">
-  <sp-admin-button variant="neutral" appearance="outline" (clicked)="cancel()">← Back to Media Library</sp-admin-button>
+  <sp-admin-button variant="neutral" appearance="outline" (clicked)="cancel()">
+    {{ embeddedAssetId ? '✕ Close' : '← Back to Media Library' }}
+  </sp-admin-button>
 </sp-admin-page-header>
 
 <sp-admin-page-body>

@@ -61,6 +61,16 @@ public sealed class AdminGeneratedMediaController : ControllerBase
         return result is null ? NotFound() : Ok(result);
     }
 
+    // GET api/admin/generated-media/by-url?url=/api/lesson-media/generated-media/system/abc123.png
+    // Resolves a Lesson-embedded <img>/<audio> src to its asset — used by the Lesson editor's
+    // "Edit" button on an embedded image, which only has the rendered src, never the asset id.
+    [HttpGet("by-url")]
+    public async Task<IActionResult> GetByUrl([FromQuery] string url, CancellationToken ct)
+    {
+        var result = await _mediaService.GetByUrlAsync(url, ct);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     // PUT api/admin/generated-media/{id}
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateMetadata(Guid id, [FromBody] UpdateMediaAssetRequestBody body, CancellationToken ct)

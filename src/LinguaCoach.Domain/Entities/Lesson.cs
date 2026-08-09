@@ -129,10 +129,12 @@ public sealed class Lesson : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
-    /// <summary>Edits draft content/metadata. Blocked once approved — an approved Lesson is a
-    /// reviewed, stable artifact; reject it first (which reopens editing) rather than silently
-    /// mutating already-approved content. Editing a rejected draft resubmits it (moves
-    /// <see cref="ReviewStatus"/> back to <see cref="AdminReviewStatus.PendingReview"/>).</summary>
+    /// <summary>Edits draft content/metadata. Allowed at any <see cref="ReviewStatus"/>, including
+    /// <see cref="AdminReviewStatus.Approved"/> (2026-08-07: admins may correct an approved Lesson's
+    /// content directly — e.g. fixing a typo or content mismatch found after approval — without
+    /// having to reject and resubmit it first). Approval status is left untouched by a direct edit;
+    /// editing a rejected draft still resubmits it (moves <see cref="ReviewStatus"/> back to
+    /// <see cref="AdminReviewStatus.PendingReview"/>).</summary>
     public void UpdateDraft(
         string title,
         string body,
@@ -147,10 +149,6 @@ public sealed class Lesson : BaseEntity
         int? difficultyBand,
         int? estimatedMinutes)
     {
-        if (ReviewStatus == AdminReviewStatus.Approved)
-            throw new InvalidOperationException(
-                $"Cannot edit Lesson '{Title}': it is already approved. Reject it first to reopen editing.");
-
         ValidateAuthorableFields(title, body, cefrLevel, difficultyBand, estimatedMinutes);
 
         Title = title.Trim();

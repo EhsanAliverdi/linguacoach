@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, signal } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnDestroy, OnInit, Output, ViewChild, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -42,6 +42,12 @@ import { GeneratedMediaAssetDto, MediaUsageDto } from '../../../core/models/gene
 })
 export class AdminMediaEditorComponent implements OnInit, OnDestroy {
   @ViewChild('photopeaFrame') photopeaFrame?: ElementRef<HTMLIFrameElement>;
+
+  /** Set when embedded inline (e.g. inside a modal on the Lesson editor) instead of routed to
+   *  directly — overrides the `:id` route param, and switches `cancel()` to emit
+   *  `closeRequested` instead of navigating back to the Media Library. */
+  @Input() embeddedAssetId?: string;
+  @Output() closeRequested = new EventEmitter<void>();
 
   id = '';
   loading = signal(true);
@@ -96,7 +102,7 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.id = this.route.snapshot.paramMap.get('id') ?? '';
+    this.id = this.embeddedAssetId ?? this.route.snapshot.paramMap.get('id') ?? '';
     this.load();
   }
 
@@ -139,6 +145,10 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
   }
 
   cancel(): void {
+    if (this.embeddedAssetId) {
+      this.closeRequested.emit();
+      return;
+    }
     this.router.navigate(['/admin/media-library']);
   }
 

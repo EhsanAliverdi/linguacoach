@@ -1,5 +1,5 @@
 import {
-  AfterViewInit, Component, ElementRef, forwardRef, Input, OnDestroy, ViewChild,
+  AfterViewInit, Component, ElementRef, EventEmitter, forwardRef, Input, OnDestroy, Output, ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
@@ -339,6 +339,10 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
   @Input() compact = false;
   @Input() placeholder = '';
   @Input() uploadMedia?: (file: File) => Observable<SpAdminRichTextUploadResult>;
+  /** Emits an embedded image's src when its toolbar's "Edit" button is clicked — wired
+   *  unconditionally onto every image node (see AtomImage.addOptions in
+   *  rich-text-media-nodes.ts); a host with no listener simply never observes the emission. */
+  @Output() editImage = new EventEmitter<string>();
 
   @ViewChild('editorHost', { static: true }) private editorHost!: ElementRef<HTMLDivElement>;
 
@@ -370,7 +374,7 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
       extensions: [
         StarterKit.configure({ link: { openOnClick: false }, codeBlock: false }),
         CodeBlockLowlight.configure({ lowlight: createLowlight(common) }),
-        AtomImage, AudioEmbed, VideoEmbed,
+        AtomImage.configure({ onEditRequest: (src: string) => this.editImage.emit(src) }), AudioEmbed, VideoEmbed,
         Table.configure({ resizable: true }), TableRow, TableHeader, TableCell,
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
         TextStyle, Color, Highlight.configure({ multicolor: true }),

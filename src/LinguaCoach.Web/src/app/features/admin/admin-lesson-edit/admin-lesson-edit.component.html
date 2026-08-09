@@ -54,8 +54,9 @@
         <sp-admin-form-field label="Title" [required]="true">
           <sp-admin-input [(ngModel)]="title" name="title" />
         </sp-admin-form-field>
-        <sp-admin-form-field label="Body" [required]="true" hint="Use the Image button in the toolbar to add photos, diagrams, or a cover image inline.">
-          <sp-admin-rich-text [(ngModel)]="body" [uploadMedia]="uploadMedia" />
+        <sp-admin-form-field label="Body" [required]="true" hint="Use the Image button in the toolbar to add photos, diagrams, or a cover image inline. Hover an inserted image and click ✏️ to open the full image editor.">
+          @if (imageEditorLoadError()) { <sp-admin-alert variant="error">{{ imageEditorLoadError() }}</sp-admin-alert> }
+          <sp-admin-rich-text [(ngModel)]="body" [uploadMedia]="uploadMedia" (editImage)="onEditImage($event)" />
         </sp-admin-form-field>
       </div>
     </sp-admin-card>
@@ -124,5 +125,12 @@
 <sp-admin-modal [open]="studentPreviewOpen()" title="View as Student" subtitle="Exactly what a student sees for this Lesson (including unsaved changes)." size="lg" (closed)="closeStudentPreview()">
   @if (previewLesson; as preview) {
     <app-lesson-student-preview [lesson]="preview" />
+  }
+</sp-admin-modal>
+
+<!-- ── Edit embedded image: same editor as the Media Library (replace/regenerate/Photopea) ──── -->
+<sp-admin-modal [open]="!!editingImageAssetId()" size="full" [showCloseButton]="false" (closed)="closeImageEditor()">
+  @if (editingImageAssetId(); as assetId) {
+    <app-admin-media-editor [embeddedAssetId]="assetId" (closeRequested)="closeImageEditor()" />
   }
 </sp-admin-modal>

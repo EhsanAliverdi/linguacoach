@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
+import { AdminGeneratedMediaService } from '../../../core/services/admin-generated-media.service';
 import { LessonDto } from '../../../core/models/admin-lesson.models';
 import {
   SpAdminAlertComponent,
@@ -22,6 +23,7 @@ import {
   SpAdminSectionHeaderComponent,
 } from '../../../design-system/admin';
 import { SpLessonStudentPreviewComponent } from '../admin-lesson-detail/lesson-student-preview/sp-lesson-student-preview.component';
+import { AdminMediaEditorComponent } from '../admin-media-editor/admin-media-editor.component';
 
 function parseJsonArray(json: string | null | undefined): string[] {
   if (!json) return [];
@@ -57,6 +59,7 @@ function parseJsonArray(json: string | null | undefined): string[] {
     SpAdminRichTextComponent,
     SpAdminSectionHeaderComponent,
     SpLessonStudentPreviewComponent,
+    AdminMediaEditorComponent,
   ],
   templateUrl: './admin-lesson-edit.component.html',
 })
@@ -111,8 +114,29 @@ export class AdminLessonEditComponent implements OnInit {
   }
   closeStudentPreview(): void { this.studentPreviewOpen.set(false); }
 
+  // ── Edit embedded image (2026-08-07) — the rich-text editor's per-image toolbar emits the
+  // clicked image's src; resolve it to a GeneratedMediaAsset id and open the same editor the
+  // Media Library uses (upload-replace / AI regenerate / Photopea canvas), in a modal so the
+  // admin never leaves the Lesson draft. Replace/regenerate keep the same URL, so the embedded
+  // <img> picks up the new bytes with no change to this Lesson's body at all.
+  editingImageAssetId = signal<string | null>(null);
+  imageEditorLoadError = signal('');
+
+  onEditImage(src: string): void {
+    this.imageEditorLoadError.set('');
+    this.mediaSvc.getByUrl(src).subscribe({
+      next: asset => this.editingImageAssetId.set(asset.id),
+      error: err => this.imageEditorLoadError.set(
+        err?.status === 404
+          ? 'This image was not generated through the Media Library, so it has no editor entry.'
+          : (err?.error?.error ?? 'Failed to open the image editor.')),
+    });
+  }
+  closeImageEditor(): void { this.editingImageAssetId.set(null); }
+
   constructor(
     private lessonSvc: AdminLessonService,
+    private mediaSvc: AdminGeneratedMediaService,
     private route: ActivatedRoute,
     private router: Router,
   ) {}

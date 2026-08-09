@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
+import { LessonPdfExportService } from '../../../core/services/lesson-pdf-export.service';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { LessonDto } from '../../../core/models/admin-lesson.models';
@@ -88,6 +89,7 @@ export class AdminLessonDetailComponent implements OnInit {
   approving = signal(false);
   rejecting = signal(false);
   archiving = signal(false);
+  exportingPdf = signal(false);
 
   moduleReviewRoute = signal<string | null>(null);
 
@@ -109,12 +111,29 @@ export class AdminLessonDetailComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private sanitizer: DomSanitizer,
+    private pdfExportSvc: LessonPdfExportService,
   ) {}
 
   ngOnInit(): void {
     this.itemId = this.route.snapshot.paramMap.get('id') ?? '';
     if (!this.itemId) return;
     this.load();
+  }
+
+  // Client-side export (pdf-lib) — no backend endpoint, since the browser already has everything
+  // needed: the Lesson's own fields plus its embedded images/audio (fetched from their existing
+  // /api/lesson-media URLs). See LessonPdfExportService for the audio-embedding approach (a real
+  // PDF file attachment, since no viewer plays audio inline on a page).
+  async exportPdf(lesson: LessonDto): Promise<void> {
+    this.exportingPdf.set(true);
+    this.actionError.set('');
+    try {
+      await this.pdfExportSvc.exportLesson(lesson);
+    } catch (err) {
+      this.actionError.set('Failed to export this Lesson as a PDF. ' + (err instanceof Error ? err.message : ''));
+    } finally {
+      this.exportingPdf.set(false);
+    }
   }
 
   load(): void {

@@ -311,6 +311,26 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         return asset is null ? null : ToDto(asset);
     }
 
+    private const string LessonMediaUrlPrefix = "/api/lesson-media/";
+
+    public async Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return null;
+
+        // Strip a leading origin (e.g. "http://localhost:8080/api/lesson-media/…") down to the
+        // path, then the "/api/lesson-media/" prefix, leaving the bare storage key ToDto built the
+        // URL from — the only thing worth matching on, since it's the one stable identity across
+        // replace/regenerate.
+        var path = Uri.TryCreate(url, UriKind.Absolute, out var absolute) ? absolute.AbsolutePath : url;
+        var index = path.IndexOf(LessonMediaUrlPrefix, StringComparison.Ordinal);
+        if (index < 0) return null;
+        var storageKey = path[(index + LessonMediaUrlPrefix.Length)..];
+
+        var asset = await _db.GeneratedMediaAssets.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.StorageKey == storageKey, ct);
+        return asset is null ? null : ToDto(asset);
+    }
+
     public async Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(
         string? mediaType = null, CancellationToken ct = default)
     {

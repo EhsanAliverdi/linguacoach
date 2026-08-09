@@ -1,0 +1,104 @@
+import { TestBed } from '@angular/core/testing';
+import { LessonPdfExportService } from './lesson-pdf-export.service';
+import { LessonDto } from '../models/admin-lesson.models';
+
+// A minimal valid 1x1 transparent PNG — small enough to inline, real enough for pdf-lib's
+// embedPng to accept without throwing.
+const ONE_PIXEL_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function baseLesson(overrides: Partial<LessonDto> = {}): LessonDto {
+  return {
+    id: 'lesson-1',
+    title: 'Test Lesson',
+    body: '<p>Hello world.</p><ul><li>Item one</li><li>Item two</li></ul>',
+    examplesJson: '["An example sentence."]',
+    commonMistakesJson: '["A common mistake."]',
+    usageNotes: 'Use this in context.',
+    cefrLevel: 'A1',
+    skill: 'Vocabulary',
+    subskill: null,
+    contextTagsJson: '[]',
+    focusTagsJson: '[]',
+    difficultyBand: 1,
+    estimatedMinutes: 5,
+    sourceMode: 'Manual',
+    generationProvider: null,
+    generationModel: null,
+    reviewStatus: 'Approved',
+    createdByUserId: null,
+    reviewedByUserId: null,
+    approvedAtUtc: null,
+    rejectedAtUtc: null,
+    rejectionReason: null,
+    reviewNotes: null,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAtUtc: '2026-01-01T00:00:00Z',
+    isArchived: false,
+    ...overrides,
+  } as LessonDto;
+}
+
+describe('LessonPdfExportService', () => {
+  let service: LessonPdfExportService;
+  let createObjectURLSpy: jasmine.Spy;
+  let revokeObjectURLSpy: jasmine.Spy;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(LessonPdfExportService);
+    createObjectURLSpy = spyOn(URL, 'createObjectURL').and.returnValue('blob:mock-url');
+    revokeObjectURLSpy = spyOn(URL, 'revokeObjectURL');
+    spyOn(document.body, 'appendChild').and.callThrough();
+  });
+
+  it('exports a text-only lesson (no images/audio) without throwing', async () => {
+    await service.exportLesson(baseLesson());
+    expect(createObjectURLSpy).toHaveBeenCalled();
+    expect(revokeObjectURLSpy).toHaveBeenCalled();
+  });
+
+  it('embeds an image block when the fetch succeeds', async () => {
+    spyOn(window, 'fetch').and.resolveTo({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(base64ToArrayBuffer(ONE_PIXEL_PNG_BASE64)),
+    } as Response);
+
+    const lesson = baseLesson({
+      body: '<p>Some text.</p><figure class="lesson-media"><img src="/api/lesson-media/x.png" alt="" /><figcaption><ol><li>a thing</li></ol></figcaption></figure>',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+    expect(createObjectURLSpy).toHaveBeenCalled();
+  });
+
+  it('does not throw when an image fetch fails — falls back to a text placeholder', async () => {
+    spyOn(window, 'fetch').and.resolveTo({ ok: false, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) } as Response);
+
+    const lesson = baseLesson({
+      body: '<p>Some text.</p><figure class="lesson-media"><img src="/api/lesson-media/missing.png" alt="" /></figure>',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+  });
+
+  it('embeds audio as a PDF attachment and prints its transcript as text', async () => {
+    spyOn(window, 'fetch').and.resolveTo({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(10)),
+    } as Response);
+
+    const lesson = baseLesson({
+      body: '<figure class="lesson-media"><audio controls src="/api/lesson-media/clip.mp3"></audio><figcaption><details><summary>Show transcript</summary>Hello, this is the transcript.</details></figcaption></figure>',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+  });
+});

@@ -39,6 +39,12 @@ export class AdminGeneratedMediaService {
     return this.http.get<GeneratedMediaAssetDto>(`${this.base}/${id}`);
   }
 
+  /** Resolves a Lesson-embedded <img>/<audio> src URL to its asset — used by the Lesson editor's
+   *  "Edit" button on an embedded image, which only has the rendered src, never the asset id. */
+  getByUrl(url: string): Observable<GeneratedMediaAssetDto> {
+    return this.http.get<GeneratedMediaAssetDto>(`${this.base}/by-url`, { params: { url } });
+  }
+
   replaceFile(id: string, file: File): Observable<GeneratedMediaAssetDto> {
     const form = new FormData();
     form.append('file', file, file.name);

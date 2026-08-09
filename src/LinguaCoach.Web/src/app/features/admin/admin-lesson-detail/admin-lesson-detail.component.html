@@ -194,6 +194,9 @@
           <sp-admin-button variant="primary" appearance="outline" (clicked)="openGenerate()">
             Generate Exercises
           </sp-admin-button>
+          <sp-admin-button variant="neutral" appearance="outline" [disabled]="exportingPdf()" (clicked)="exportPdf(d)">
+            {{ exportingPdf() ? 'Exporting…' : '⬇ Export as PDF' }}
+          </sp-admin-button>
           @if (d.isArchived) {
             <sp-admin-button variant="neutral" appearance="outline" [disabled]="archiving()" (clicked)="restoreItem()">
               {{ archiving() ? 'Working…' : 'Restore' }}

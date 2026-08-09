@@ -27,6 +27,14 @@ public interface IGeneratedMediaAssetService
     /// asset does not exist.</summary>
     Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Resolves the asset backing a Lesson-embedded &lt;img&gt;/&lt;audio&gt; src URL
+    /// (e.g. <c>/api/lesson-media/generated-media/system/abc123.png</c>) — backs the "Edit" button
+    /// on an embedded Lesson image, which only has the rendered src, never the asset's id. Matches
+    /// by storage key (the URL's path after <c>/api/lesson-media/</c>), the same identity every
+    /// embed's src is built from. Returns null if the URL doesn't resolve to a known asset (e.g. a
+    /// manually-uploaded image with no <see cref="GeneratedMediaAsset"/> row).</summary>
+    Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default);
+
     /// <summary>Updates an asset's prompt/script text and tags. Never touches the generated file
     /// itself. Returns null if the asset does not exist.</summary>
     Task<GeneratedMediaAssetDto?> UpdateMetadataAsync(

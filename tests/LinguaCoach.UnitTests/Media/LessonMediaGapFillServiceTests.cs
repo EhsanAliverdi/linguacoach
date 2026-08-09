@@ -177,6 +177,9 @@ public sealed class LessonMediaGapFillServiceTests : IDisposable
         public Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
             Task.FromResult<GeneratedMediaAssetDto?>(null);
 
+        public Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default) =>
+            Task.FromResult<GeneratedMediaAssetDto?>(null);
+
         public Task<GeneratedMediaAssetDto?> UpdateMetadataAsync(
             Guid id, UpdateMediaAssetRequest request, CancellationToken ct = default) =>
             Task.FromResult<GeneratedMediaAssetDto?>(null);

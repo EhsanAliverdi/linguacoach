@@ -127,6 +127,33 @@ public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTes
     }
 
     [Fact]
+    public async Task GetByUrl_resolves_the_asset_backing_a_lesson_embedded_src()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A grid of colors for the by-url test." });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+        var url = generated.GetProperty("url").GetString();
+
+        var response = await client.GetAsync($"/api/admin/generated-media/by-url?url={Uri.EscapeDataString(url!)}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(id, body.GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task GetByUrl_returns_404_for_a_url_with_no_matching_asset()
+    {
+        var client = await AdminClientAsync();
+
+        var response = await client.GetAsync("/api/admin/generated-media/by-url?url=/api/lesson-media/generated-media/system/does-not-exist.png");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
     public async Task List_returns_previously_generated_assets_unattached_or_not()
     {
         var client = await AdminClientAsync();
