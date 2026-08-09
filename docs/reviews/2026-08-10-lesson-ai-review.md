@@ -142,3 +142,66 @@ a Lesson's content/media/structure/style/pedagogy, with the result persisted and
 Configure a real provider (Gemini recommended, matching this session's established image-generation
 provider choice) for the `llm.lesson-review` category in AI Config before relying on this in
 production. No other follow-up required for this feature as scoped.
+
+## Addendum (same day): "Fix with AI" per finding
+
+User follow-up: "there should be a way to select review and fix that issue if the admin wants.
+after review it will show the adjusted lesson, and if admin approves it will be applied."
+
+### Design
+
+Added `ILessonAiFixService.ProposeFixAsync(lessonId, finding)` — a **preview-only** call. It never
+writes to the Lesson. An admin clicks "✨ Fix with AI" on any non-Media finding in the AI Review
+results modal, and the proposal (revised title/body/examples/commonMistakes/usageNotes plus an
+explanation of what changed) renders inline under that finding. "Apply this fix" then calls the
+**existing** `PUT /api/admin/lessons/{id}` update endpoint with the proposed fields merged onto the
+Lesson's current CEFR/skill/tags/etc. — no new "apply" endpoint was needed, since the 2026-08-10
+"allow direct edits on Approved Lessons" change earlier the same day already made that endpoint
+usable at any review status. "Discard" just clears the preview.
+
+Media findings don't get a "Fix with AI" button — the underlying issue is pixels in an image, not
+text, so a text-rewrite prompt can't address it; those still route to the existing "✏️ Edit image"
+modal from earlier in the day.
+
+**Media never reaches the AI for this call**: `LessonAiFixService.SplitBodyForFix` finds the first
+`<!-- lesson-media-gap` marker or `<figure` tag in the Lesson body (every media embed in this app —
+`LessonMediaGapFillService`, the rich-text editor's insert — always appends to the end of Body, so
+this is reliably "everything from here to the end is media") and only sends the prose before it to
+the AI. The media suffix is spliced back onto the proposal's body byte-for-byte afterward — the AI
+never sees or has a chance to corrupt an image/audio embed. Verified by a dedicated test
+(`ProposeFixAsync_strips_embedded_media_before_the_ai_call_and_splices_it_back_unchanged`) asserting
+the captured prompt contains neither `lesson-media-gap` nor `<figure`, while the returned proposal
+still has the original media block intact.
+
+Routed through the existing `llm.generation` category (Content Generation) rather than a new
+category — this is a text-rewrite task like Lesson generation, not a vision task like the review
+itself, so it reuses whatever provider is already configured there.
+
+### Files changed (delta from the base AI Review feature above)
+
+- `src/LinguaCoach.Application/Lessons/LessonAiReviewContracts.cs` — `ILessonAiFixService`,
+  `LessonAiFixProposal`, `LessonAiFixException`.
+- `src/LinguaCoach.Infrastructure/Lessons/LessonAiFixService.cs` (new).
+- `src/LinguaCoach.Persistence/Seed/DefaultAiSeeder.cs` — new prompt (`lesson_ai_fix`), routed to
+  `llm.generation` in `AiExecutionService`.
+- `src/LinguaCoach.Infrastructure/DependencyInjection.cs` — DI registration.
+- `src/LinguaCoach.Api/Controllers/AdminLessonController.cs` — `POST {id}/ai-review/fix`.
+- `src/LinguaCoach.Web/src/app/core/models/admin-lesson.models.ts`,
+  `core/services/admin-lesson.service.ts` — `LessonAiFixProposal`, `proposeAiFix()`.
+- `.../admin-lesson-detail/admin-lesson-detail.component.ts`/`.html` — per-finding "Fix with AI",
+  inline proposal preview (title/body/examples/commonMistakes diff-ish view), Apply/Discard.
+- `tests/LinguaCoach.UnitTests/Lessons/LessonAiFixServiceTests.cs` (new, 4 tests).
+
+### Verification
+
+- Backend: full suite green — 30 Architecture / 1440 Integration / 2648 Unit, 0 failures (4 new
+  unit tests, including the media-stripping/splice-back regression test above).
+- Frontend: `tsc --noEmit` and production build clean.
+- API container rebuilt and redeployed; confirmed the new `lesson_ai_fix` prompt seeded correctly
+  on the running dev database.
+- Not run: Playwright (per standing instruction).
+
+### Final verdict
+
+Implemented, tested, and live. An admin can now: run an AI Review → pick a finding → get an AI-
+proposed fix previewed in place → apply it via the normal Lesson update path, or discard it.

@@ -579,6 +579,9 @@ public static class DependencyInjection
         // 2026-08-10 — on-demand, AI-judged Lesson audit (content/media/structure/style/pedagogy).
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonAiReviewService,
             LinguaCoach.Infrastructure.Lessons.LessonAiReviewService>();
+        // 2026-08-10 — targeted single-finding fix proposal following an AI Review.
+        services.AddScoped<LinguaCoach.Application.Lessons.ILessonAiFixService,
+            LinguaCoach.Infrastructure.Lessons.LessonAiFixService>();
 
         // Phase H4 — Activity foundation (reviewable, editable practice task designs generated
         // from published Resource Bank rows or a Lesson).

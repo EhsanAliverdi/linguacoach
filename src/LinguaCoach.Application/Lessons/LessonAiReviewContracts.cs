@@ -36,3 +36,36 @@ public sealed record LessonAiReviewResult(
     DateTimeOffset ReviewedAtUtc);
 
 public sealed class LessonAiReviewException(string message) : Exception(message);
+
+/// <summary>
+/// Proposes a targeted fix for one AI Review finding (2026-08-10) — an admin picks a finding from
+/// a completed review and asks the AI to correct just that issue. Deliberately preview-only: this
+/// never writes to the Lesson itself. Applying a proposal reuses the existing Lesson update path
+/// (<c>PUT /api/admin/lessons/{id}</c>, already allowed at any ReviewStatus per the 2026-08-10
+/// "allow direct edits on Approved Lessons" change) — an admin reviews the proposal, optionally
+/// tweaks it, and saves it exactly like any other manual edit. No separate "apply" endpoint exists.
+/// </summary>
+public interface ILessonAiFixService
+{
+    /// <summary>Throws <see cref="LessonAiFixException"/> if the Lesson doesn't exist or the
+    /// underlying AI call/response fails. Embedded media (images/audio) is stripped from what the
+    /// AI sees and spliced back onto the proposal unchanged — this fixes text content, never
+    /// media.</summary>
+    Task<LessonAiFixProposal> ProposeFixAsync(
+        Guid lessonId, LessonAiReviewFinding finding, CancellationToken ct = default);
+}
+
+public sealed record LessonAiFixProposal(
+    Guid LessonId,
+    /// <summary>What changed and why, in the AI's own words — shown to the admin alongside the
+    /// proposed fields so they can judge the fix before applying it.</summary>
+    string Explanation,
+    string Title,
+    string Body,
+    IReadOnlyList<string> Examples,
+    IReadOnlyList<string> CommonMistakes,
+    string? UsageNotes,
+    string Provider,
+    string? Model);
+
+public sealed class LessonAiFixException(string message) : Exception(message);

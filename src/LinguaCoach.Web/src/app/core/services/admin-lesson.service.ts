@@ -14,6 +14,8 @@ import {
   LessonMediaUploadResult,
   LessonContentQualityIssuesResult,
   LessonAiReviewResult,
+  LessonAiReviewFinding,
+  LessonAiFixProposal,
 } from '../models/admin-lesson.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
 
@@ -95,6 +97,12 @@ export class AdminLessonService {
    *  aiReview* fields for later display without re-running. */
   aiReview(id: string): Observable<LessonAiReviewResult> {
     return this.http.post<LessonAiReviewResult>(`${this.base}/${id}/ai-review`, {});
+  }
+
+  /** Preview-only — proposes a fix for one finding. Apply it (or a tweaked version) via the
+   *  existing update() method below, exactly like any other manual edit. */
+  proposeAiFix(id: string, finding: LessonAiReviewFinding): Observable<LessonAiFixProposal> {
+    return this.http.post<LessonAiFixProposal>(`${this.base}/${id}/ai-review/fix`, finding);
   }
 
   repairAll(): Observable<BulkRepairResult> {

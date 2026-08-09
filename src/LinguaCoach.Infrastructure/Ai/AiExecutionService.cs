@@ -262,6 +262,7 @@ public sealed class AiExecutionService
             "activity_generate_speaking_roleplay" => "llm.generation",
             "activity_template_generate_instance" => "llm.generation",
             "lesson_ai_review" => "llm.lesson-review",
+            "lesson_ai_fix" => "llm.generation",
             "resource_candidate_analyze" => "llm.evaluation",
             "resource_import_propose_column_mapping" => "llm.evaluation",
             "activity_generate_phrase_match" => "llm.generation",

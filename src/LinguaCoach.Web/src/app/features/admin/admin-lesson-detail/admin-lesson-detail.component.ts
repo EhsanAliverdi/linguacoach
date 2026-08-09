@@ -7,7 +7,7 @@ import { AdminLessonService } from '../../../core/services/admin-lesson.service'
 import { LessonPdfExportService } from '../../../core/services/lesson-pdf-export.service';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import { AdminService } from '../../../core/services/admin.service';
-import { LessonDto, LessonAiReviewResult } from '../../../core/models/admin-lesson.models';
+import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal } from '../../../core/models/admin-lesson.models';
 import { ExerciseTypeDefinition } from '../../../core/models/admin.models';
 import { DiagnosticIssue } from '../../../core/models/admin-repair.models';
 import { SpLessonStudentPreviewComponent } from './lesson-student-preview/sp-lesson-student-preview.component';
@@ -97,6 +97,14 @@ export class AdminLessonDetailComponent implements OnInit {
   aiReviewError = signal('');
   aiReviewResult = signal<LessonAiReviewResult | null>(null);
 
+  // "Fix with AI" — proposes a targeted fix for one finding (preview-only), lets the admin review
+  // it, and applies it via the existing Lesson update path on approval.
+  aiFixTargetFinding = signal<LessonAiReviewFinding | null>(null);
+  aiFixProposal = signal<LessonAiFixProposal | null>(null);
+  proposingFix = signal(false);
+  applyingFix = signal(false);
+  aiFixError = signal('');
+
   moduleReviewRoute = signal<string | null>(null);
 
   // ── "View as Student" — renders this Lesson with the exact markup a student sees ───────────
@@ -185,6 +193,69 @@ export class AdminLessonDetailComponent implements OnInit {
 
   closeAiReview(): void {
     this.aiReviewOpen.set(false);
+    this.discardFix();
+  }
+
+  proposeFix(finding: LessonAiReviewFinding): void {
+    const lessonId = this.item()?.id;
+    if (!lessonId) return;
+    this.proposingFix.set(true);
+    this.aiFixError.set('');
+    this.aiFixTargetFinding.set(finding);
+    this.lessonSvc.proposeAiFix(lessonId, finding).subscribe({
+      next: proposal => {
+        this.aiFixProposal.set(proposal);
+        this.proposingFix.set(false);
+      },
+      error: err => {
+        this.proposingFix.set(false);
+        this.aiFixTargetFinding.set(null);
+        this.aiFixError.set(err?.error?.error ?? 'Could not propose a fix for this finding.');
+      },
+    });
+  }
+
+  discardFix(): void {
+    this.aiFixTargetFinding.set(null);
+    this.aiFixProposal.set(null);
+    this.aiFixError.set('');
+  }
+
+  // Applies the proposal via the normal Lesson update path — every field the fix didn't touch
+  // (CEFR/skill/tags/etc.) is carried over unchanged from the current Lesson.
+  applyFix(): void {
+    const current = this.item();
+    const proposal = this.aiFixProposal();
+    if (!current || !proposal) return;
+
+    this.applyingFix.set(true);
+    this.aiFixError.set('');
+    this.lessonSvc.update(current.id, {
+      title: proposal.title,
+      body: proposal.body,
+      examples: proposal.examples,
+      commonMistakes: proposal.commonMistakes,
+      usageNotes: proposal.usageNotes,
+      cefrLevel: current.cefrLevel,
+      skill: current.skill,
+      subskill: current.subskill,
+      contextTags: this.contextTagsFor(current),
+      focusTags: this.focusTagsFor(current),
+      difficultyBand: current.difficultyBand,
+      estimatedMinutes: current.estimatedMinutes,
+    }).subscribe({
+      next: () => {
+        this.applyingFix.set(false);
+        this.discardFix();
+        this.closeAiReview();
+        this.actionSuccess.set('Fix applied. Consider re-running the AI review to confirm it resolved the issue.');
+        this.load();
+      },
+      error: err => {
+        this.applyingFix.set(false);
+        this.aiFixError.set(err?.error?.error ?? 'Failed to apply this fix.');
+      },
+    });
   }
 
   aiReviewVerdictTone(verdict: string): 'success' | 'warning' | 'danger' {

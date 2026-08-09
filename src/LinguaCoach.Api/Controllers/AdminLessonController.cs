@@ -30,6 +30,7 @@ public sealed class AdminLessonController : ControllerBase
     private readonly ILessonMediaService _mediaService;
     private readonly ILessonContentQualityValidator _contentQualityValidator;
     private readonly ILessonAiReviewService _aiReviewService;
+    private readonly ILessonAiFixService _aiFixService;
 
     public AdminLessonController(
         IAdminLessonListQuery listQuery,
@@ -44,7 +45,8 @@ public sealed class AdminLessonController : ControllerBase
         ILessonRepairService repairService,
         ILessonMediaService mediaService,
         ILessonContentQualityValidator contentQualityValidator,
-        ILessonAiReviewService aiReviewService)
+        ILessonAiReviewService aiReviewService,
+        ILessonAiFixService aiFixService)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -59,6 +61,7 @@ public sealed class AdminLessonController : ControllerBase
         _mediaService = mediaService;
         _contentQualityValidator = contentQualityValidator;
         _aiReviewService = aiReviewService;
+        _aiFixService = aiFixService;
     }
 
     // GET api/admin/lessons?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -274,6 +277,36 @@ public sealed class AdminLessonController : ControllerBase
         }
     }
 
+    // POST api/admin/lessons/{id}/ai-review/fix  { category, severity, summary, detail }
+    // 2026-08-10 — proposes a fix for one AI Review finding. Preview-only: never writes to the
+    // Lesson. The admin reviews/tweaks the proposal client-side and applies it via the existing
+    // PUT /api/admin/lessons/{id} update endpoint, same as any other manual edit.
+    [HttpPost("{id:guid}/ai-review/fix")]
+    public async Task<IActionResult> ProposeAiFix(Guid id, [FromBody] LessonAiFixRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var finding = new LessonAiReviewFinding(body.Category, body.Severity, body.Summary, body.Detail);
+            var proposal = await _aiFixService.ProposeFixAsync(id, finding, ct);
+            return Ok(new
+            {
+                lessonId = proposal.LessonId,
+                explanation = proposal.Explanation,
+                title = proposal.Title,
+                body = proposal.Body,
+                examples = proposal.Examples,
+                commonMistakes = proposal.CommonMistakes,
+                usageNotes = proposal.UsageNotes,
+                provider = proposal.Provider,
+                model = proposal.Model,
+            });
+        }
+        catch (LessonAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     // POST api/admin/lessons/archive  { ids: [...] }
     // Phase K6 — soft-delete: hides the row(s) from the default list without breaking any
     // Exercise/Module that already references them.
@@ -360,4 +393,5 @@ public sealed class AdminLessonController : ControllerBase
 
     public sealed record ApproveLessonRequestBody(string? Notes = null);
     public sealed record RejectLessonRequestBody(string Reason);
+    public sealed record LessonAiFixRequestBody(string Category, string Severity, string Summary, string? Detail);
 }

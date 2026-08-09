@@ -68,6 +68,9 @@ public static class DefaultAiSeeder
     // 2026-08-10 — admin-triggered, AI-judged Lesson audit (content/media/structure/style/
     // pedagogy). See ILessonAiReviewService.
     public const string LessonAiReviewKey = "lesson_ai_review";
+    // 2026-08-10 — targeted single-finding fix proposal following an AI Review. See
+    // ILessonAiFixService. Text-only (media is stripped before this prompt is built).
+    public const string LessonAiFixKey = "lesson_ai_fix";
 
     // ── Exercise Pattern Engine — pattern-specific generation prompt keys ─────
     public const string ActivityGeneratePhraseMatchKey        = "activity_generate_phrase_match";
@@ -4702,6 +4705,55 @@ Rules:
 - Do not include any text outside the JSON object. No markdown fences.
 """;
 
+    // 2026-08-10 — targeted single-finding fix, run after an AI Review flags an issue. Text-only:
+    // {{bodyHtml}} has already had any <figure>/media-gap markers stripped by the caller before
+    // this prompt is built, and is spliced back on unchanged after — the AI never sees or touches
+    // embedded images/audio here.
+    private const string LessonAiFixContent = """
+You are fixing ONE specific issue found during an AI review of a Lesson on a workplace/general
+English learning platform. Make the MINIMAL change needed to fix exactly this issue — do not
+rewrite unrelated parts, do not change formatting or wording that isn't part of the problem, and
+do not remove information that isn't part of the problem.
+
+Lesson metadata: CEFR level {{cefrLevel}}, skill {{skill}}, subskill {{subskill}}.
+
+Current title: {{title}}
+
+Current body (HTML — preserve existing tags/structure except where the fix requires a change):
+{{bodyHtml}}
+
+Current examples: {{examples}}
+Current common mistakes: {{commonMistakes}}
+Current usage notes: {{usageNotes}}
+
+The issue to fix:
+Category: {{issueCategory}}
+Severity: {{issueSeverity}}
+Summary: {{issueSummary}}
+Detail: {{issueDetail}}
+
+Return ONLY valid JSON (no markdown, no text outside the JSON object):
+
+{
+  "explanation": "<one or two sentences: what you changed and why>",
+  "title": "<revised title, or the same title unchanged>",
+  "body": "<revised body HTML, or the same body unchanged>",
+  "examples": ["<revised example strings, or the same list unchanged>"],
+  "commonMistakes": ["<revised common-mistake strings, or the same list unchanged>"],
+  "usageNotes": "<revised usage notes, or the same text unchanged, or null>"
+}
+
+Rules:
+- Only change what is necessary to resolve the stated issue. If the issue is about something not
+  reflected in the fields above (e.g. an image), say so in "explanation" and return the fields
+  unchanged.
+- Body must be simple HTML matching the existing markup style: p, ul, ol, li, strong, em,
+  blockquote only. No scripts, no images, no audio, no <figure> elements — media is handled
+  separately and must never appear in your output.
+- Do not include real company names, real person names, phone numbers, or sensitive content.
+- Do not include any text outside the JSON object. No markdown fences.
+""";
+
     // Phase J2c — AI-assisted "Generate Module" composer, "from resource" entry point only. AI
     // supplies only the module's own descriptive framing — no answer key/scoring at this level.
     private const string ModuleGenerateFromResourceContent = """
@@ -5306,6 +5358,12 @@ Rules:
         await SeedOrUpgradePromptAsync(db, logger,
             LessonAiReviewKey, LessonAiReviewContent,
             maxInputTokens: 3000, maxOutputTokens: 2000, ct);
+
+        // 2026-08-10 — targeted single-finding fix proposal. Body text can be as large as the
+        // review's own input; output needs headroom for a revised body plus explanation.
+        await SeedOrUpgradePromptAsync(db, logger,
+            LessonAiFixKey, LessonAiFixContent,
+            maxInputTokens: 3200, maxOutputTokens: 2200, ct);
 
         // Activity evaluation prompts
         await SeedOrUpgradePromptAsync(db, logger,

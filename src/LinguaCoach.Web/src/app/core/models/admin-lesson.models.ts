@@ -65,6 +65,18 @@ export interface LessonAiReviewResult {
   reviewedAtUtc: string;
 }
 
+export interface LessonAiFixProposal {
+  lessonId: string;
+  explanation: string;
+  title: string;
+  body: string;
+  examples: string[];
+  commonMistakes: string[];
+  usageNotes: string | null;
+  provider: string;
+  model: string | null;
+}
+
 export interface LessonMediaUploadResult {
   storageKey: string;
   url: string;
