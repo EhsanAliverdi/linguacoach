@@ -108,6 +108,31 @@ public sealed class LessonAiReviewServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ReviewAsync_includes_linked_exercises_in_the_prompt_for_practice_alignment_review()
+    {
+        var lesson = new Lesson("Simple Past", "<p>Used for finished past actions.</p>", LessonSourceMode.Manual);
+        _db.Lessons.Add(lesson);
+        await _db.SaveChangesAsync();
+
+        var exercise = new Exercise(
+            "Simple Past Gap Fill", "Fill in the correct past tense form.", "gap_fill",
+            ExerciseRendererType.Custom, ExerciseSourceMode.Manual,
+            description: "Practice conjugating regular and irregular verbs in the simple past.",
+            lessonId: lesson.Id);
+        _db.Exercises.Add(exercise);
+        await _db.SaveChangesAsync();
+
+        var capturingProvider = new StubAiProvider("""{ "verdict": "Pass", "findings": [] }""");
+        var sut = CreateSut(capturingProvider);
+
+        await sut.ReviewAsync(lesson.Id);
+
+        capturingProvider.LastPrompt.Should().Contain("Simple Past Gap Fill");
+        capturingProvider.LastPrompt.Should().Contain("gap_fill");
+        capturingProvider.LastPrompt.Should().Contain("conjugating regular and irregular verbs");
+    }
+
+    [Fact]
     public async Task ReviewAsync_reflects_the_lesson_body_examples_and_common_mistakes_in_the_prompt()
     {
         var lesson = new Lesson(

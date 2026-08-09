@@ -66,6 +66,40 @@ public sealed class AdminLessonEndpointTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
+    public async Task Admin_can_see_exercises_linked_to_a_lesson()
+    {
+        var token = await _factory.CreateAdminAndGetTokenAsync();
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var createResp = await client.PostAsJsonAsync("/api/admin/lessons", new
+        {
+            title = $"Linked Exercises Test {Guid.NewGuid():N}",
+            body = "<p>Body.</p>",
+        });
+        Assert.Equal(HttpStatusCode.OK, createResp.StatusCode);
+        var lessonId = (await createResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LinguaCoachDbContext>();
+            db.Exercises.Add(new Exercise(
+                "Practice for Linked Lesson", "Do the thing.", "gap_fill",
+                ExerciseRendererType.Custom, ExerciseSourceMode.Manual, lessonId: lessonId));
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.GetAsync($"/api/admin/lessons/{lessonId}/linked-exercises");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Single(body.EnumerateArray());
+        var first = body.EnumerateArray().First();
+        Assert.Equal("Practice for Linked Lesson", first.GetProperty("title").GetString());
+        Assert.Equal("gap_fill", first.GetProperty("activityType").GetString());
+    }
+
+    [Fact]
     public async Task Admin_can_generate_lesson_from_resource_bank_row()
     {
         var vocabId = await SeedVocabularyAsync($"word-{Guid.NewGuid():N}");

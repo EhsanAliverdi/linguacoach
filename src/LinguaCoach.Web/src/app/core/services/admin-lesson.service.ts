@@ -16,6 +16,7 @@ import {
   LessonAiReviewResult,
   LessonAiReviewFinding,
   LessonAiFixProposal,
+  LessonLinkedExerciseDto,
 } from '../models/admin-lesson.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
 
@@ -97,6 +98,12 @@ export class AdminLessonService {
    *  aiReview* fields for later display without re-running. */
   aiReview(id: string): Observable<LessonAiReviewResult> {
     return this.http.post<LessonAiReviewResult>(`${this.base}/${id}/ai-review`, {});
+  }
+
+  /** Exercises directly linked to this Lesson (Exercise.LessonId) — the practice already built
+   *  from it, shown on the Lesson detail page and folded into the AI Review/PDF export. */
+  getLinkedExercises(id: string): Observable<LessonLinkedExerciseDto[]> {
+    return this.http.get<LessonLinkedExerciseDto[]>(`${this.base}/${id}/linked-exercises`);
   }
 
   /** Preview-only — proposes a fix for one finding. Apply it (or a tweaked version) via the

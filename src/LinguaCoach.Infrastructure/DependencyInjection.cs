@@ -552,6 +552,10 @@ public static class DependencyInjection
             LinguaCoach.Infrastructure.Lessons.AdminLessonListQueryHandler>();
         services.AddScoped<LinguaCoach.Application.Lessons.IAdminLessonGetQuery,
             LinguaCoach.Infrastructure.Lessons.AdminLessonGetQueryHandler>();
+        // 2026-08-10 — Exercises directly linked to a Lesson (Exercise.LessonId), shown on the
+        // Lesson detail page and folded into the AI Review/PDF export contexts.
+        services.AddScoped<LinguaCoach.Application.Lessons.ILessonLinkedExercisesQuery,
+            LinguaCoach.Infrastructure.Lessons.LessonLinkedExercisesQueryHandler>();
         services.AddScoped<LinguaCoach.Application.Lessons.IAdminCreateLessonHandler,
             LinguaCoach.Infrastructure.Lessons.AdminCreateLessonHandler>();
         services.AddScoped<LinguaCoach.Application.Lessons.IAdminUpdateLessonHandler,

@@ -219,6 +219,27 @@
       </div>
     </sp-admin-card>
 
+    <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+      <sp-admin-section-header slot="header" title="Linked Exercises"
+        description="Every Exercise generated from (mandatorily linked to) this Lesson." />
+      <div style="padding: 20px;">
+        @if (linkedExercises().length === 0) {
+          <p class="sp-admin-hint" style="font-style:italic; margin:0;">No Exercises generated from this Lesson yet.</p>
+        } @else {
+          <ul style="margin:0; padding-left:0; list-style:none; display:flex; flex-direction:column; gap:8px;">
+            @for (ex of linkedExercises(); track ex.id) {
+              <li style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <a [routerLink]="['/admin/exercises', ex.id]">{{ ex.title }}</a>
+                <sp-admin-badge tone="neutral" appearance="soft">{{ ex.activityType }}</sp-admin-badge>
+                <sp-admin-badge [tone]="statusTone(ex.reviewStatus)">{{ ex.reviewStatus }}</sp-admin-badge>
+                @if (ex.isArchived) { <sp-admin-badge tone="neutral">Archived</sp-admin-badge> }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </sp-admin-card>
+
   }
 
 </sp-admin-page-body>

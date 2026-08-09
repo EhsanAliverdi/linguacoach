@@ -1,13 +1,13 @@
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { LessonPdfExportService } from '../../../core/services/lesson-pdf-export.service';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import { AdminService } from '../../../core/services/admin.service';
-import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal } from '../../../core/models/admin-lesson.models';
+import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal, LessonLinkedExerciseDto } from '../../../core/models/admin-lesson.models';
 import { ExerciseTypeDefinition } from '../../../core/models/admin.models';
 import { DiagnosticIssue } from '../../../core/models/admin-repair.models';
 import { SpLessonStudentPreviewComponent } from './lesson-student-preview/sp-lesson-student-preview.component';
@@ -61,6 +61,7 @@ interface ExerciseTypeCount {
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     SpAdminAlertComponent,
     SpAdminBadgeComponent,
     SpAdminButtonComponent,
@@ -142,7 +143,7 @@ export class AdminLessonDetailComponent implements OnInit {
     this.exportingPdf.set(true);
     this.actionError.set('');
     try {
-      await this.pdfExportSvc.exportLesson(lesson);
+      await this.pdfExportSvc.exportLesson(lesson, this.linkedExercises());
     } catch (err) {
       this.actionError.set('Failed to export this Lesson as a PDF. ' + (err instanceof Error ? err.message : ''));
     } finally {
@@ -277,7 +278,14 @@ export class AdminLessonDetailComponent implements OnInit {
       next: issues => this.issues.set(issues),
       error: () => this.issues.set([]),
     });
+    this.lessonSvc.getLinkedExercises(this.itemId).subscribe({
+      next: exercises => this.linkedExercises.set(exercises),
+      error: () => this.linkedExercises.set([]),
+    });
   }
+
+  // Exercises generated from (mandatorily linked via Exercise.LessonId) this Lesson.
+  linkedExercises = signal<LessonLinkedExerciseDto[]>([]);
 
   get autoFixableIssues(): DiagnosticIssue[] {
     return this.issues().filter(i => i.autoFixable);

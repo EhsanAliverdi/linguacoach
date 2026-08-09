@@ -205,3 +205,86 @@ itself, so it reuses whatever provider is already configured there.
 
 Implemented, tested, and live. An admin can now: run an AI Review → pick a finding → get an AI-
 proposed fix previewed in place → apply it via the normal Lesson update path, or discard it.
+
+## Addendum 2 (same day): hide duplicate image captions, surface linked Exercises, fold Exercises into AI Review + PDF export
+
+Three follow-ups from the user in one message:
+
+### 1. Image captions no longer visibly rendered
+
+Every vocabulary image generated since the "bake labels into images" rework (2026-08-07 batches,
+see that day's review docs) already has its labels drawn directly into the pixels — the
+app-rendered `<figcaption><ol>…</ol></figcaption>` list below each image had become a duplicate of
+what the image itself already shows. Hid it via CSS (`src/styles.css`):
+`.lesson-media figcaption:has(> ol) { display: none; }` — scoped specifically to figcaptions
+containing an `<ol>` (the image-caption shape) so the *audio* transcript figcaption (a `<details>`
+disclosure, a completely different shape) is untouched and still works. The underlying
+`<figcaption>` markup is left in `Lesson.Body` untouched — the AI Review, PDF export, and the
+content-quality validator all still read it; only normal rendering changed.
+
+### 2. Exercises linked to a Lesson (via Module) are now visible on the Lesson detail page
+
+`Exercise.LessonId` is already a mandatory direct link — every Exercise is generated from exactly
+one Lesson (a Module bundling them for delivery is a separate, later concept) — so no
+Module/ModuleLessonLink/ModuleExerciseLink traversal was needed. New
+`ILessonLinkedExercisesQuery` → `GET /api/admin/lessons/{id}/linked-exercises` returns every
+Exercise with that `LessonId` (title, activity type, review status, archived flag, plus
+description/instructions text so the same response also feeds the PDF export below without a
+second round-trip). New "Linked Exercises" card on the Lesson detail page lists them with a link to
+each Exercise's own detail page.
+
+### 3. AI Review and PDF export now both include the linked Exercises
+
+- **AI Review**: `LessonAiReviewService` now loads the Lesson's linked, non-archived Exercises and
+  adds them to the prompt (`{{exercises}}`) as "the practice a student does immediately after
+  learning this content." The Pedagogy dimension's instructions were extended to explicitly check
+  **practice alignment** — do the Exercises actually practice what the Lesson teaches, at a
+  matching difficulty, or do they drift onto unrelated content? Bumped `maxInputTokens` from 3000
+  to 3600 for the added context. Covered by a new test
+  (`ReviewAsync_includes_linked_exercises_in_the_prompt_for_practice_alignment_review`).
+- **PDF export**: `LessonPdfExportService.exportLesson()` gained an optional `exercises` parameter;
+  the Lesson detail page passes its already-loaded `linkedExercises()` signal (no extra fetch).
+  Each non-archived Exercise renders its own section (title, activity type, description/
+  instructions) after the Lesson's own content. Archived Exercises are excluded. Covered by 2 new
+  tests.
+
+### Files changed (delta from the base feature + Fix-with-AI addendum above)
+
+- `src/LinguaCoach.Web/src/styles.css` — figcaption hide rule.
+- `src/LinguaCoach.Application/Lessons/LessonContracts.cs` — `LessonLinkedExerciseDto`,
+  `ILessonLinkedExercisesQuery`.
+- `src/LinguaCoach.Infrastructure/Lessons/LessonQueryHandlers.cs` — `LessonLinkedExercisesQueryHandler`.
+- `src/LinguaCoach.Infrastructure/DependencyInjection.cs` — DI registration.
+- `src/LinguaCoach.Api/Controllers/AdminLessonController.cs` — `GET {id}/linked-exercises`.
+- `src/LinguaCoach.Infrastructure/Lessons/LessonAiReviewService.cs` — exercises folded into the
+  review prompt.
+- `src/LinguaCoach.Persistence/Seed/DefaultAiSeeder.cs` — review prompt updated with `{{exercises}}`
+  and practice-alignment instruction; `maxInputTokens` 3000 → 3600.
+- `src/LinguaCoach.Web/src/app/core/models/admin-lesson.models.ts`,
+  `core/services/admin-lesson.service.ts` — `LessonLinkedExerciseDto`, `getLinkedExercises()`.
+- `.../admin-lesson-detail/admin-lesson-detail.component.ts`/`.html` — Linked Exercises card,
+  `exportPdf` passes `linkedExercises()` through.
+- `.../core/services/lesson-pdf-export.service.ts` — `exercises` parameter, Exercises PDF section.
+- `tests/LinguaCoach.UnitTests/Lessons/LessonAiReviewServiceTests.cs` — 1 new test.
+- `tests/LinguaCoach.IntegrationTests/Api/AdminLessonEndpointTests.cs` — 1 new test.
+- `src/LinguaCoach.Web/src/app/core/services/lesson-pdf-export.service.spec.ts` — 2 new tests.
+- Fixed 2 pre-existing spec fixtures (`admin-lesson-edit.component.spec.ts`,
+  `sp-lesson-student-preview.component.spec.ts`) that built a fully-typed `LessonDto` object
+  literal and were missing the AI-review fields added earlier the same day — a real gap `tsc
+  --noEmit` didn't catch (it doesn't type-check spec files under this project's tsconfig) but
+  Karma's own compilation did.
+
+### Verification
+
+- Backend: full suite green — 30 Architecture / 1441 Integration / 2649 Unit, 0 failures.
+- Frontend: `tsc --noEmit` clean, production build clean, and the full Karma run for the touched
+  spec files (`lesson-pdf-export.service.spec.ts`, 6/6) green after fixing the 2 pre-existing
+  fixtures above.
+- API container rebuilt and redeployed — live.
+- Not run: Playwright (per standing instruction).
+
+### Final verdict
+
+All three follow-ups implemented, tested, and live: no more duplicate image captions, Exercises
+are visible from their source Lesson, and both the AI Review and the PDF export now treat the
+Lesson and its Exercises as one unit.

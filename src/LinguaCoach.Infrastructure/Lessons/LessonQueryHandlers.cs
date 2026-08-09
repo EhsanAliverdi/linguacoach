@@ -96,3 +96,21 @@ public sealed class AdminLessonGetQueryHandler : IAdminLessonGetQuery
         return LessonMappers.ToDto(item, links);
     }
 }
+
+public sealed class LessonLinkedExercisesQueryHandler : ILessonLinkedExercisesQuery
+{
+    private readonly LinguaCoachDbContext _db;
+
+    public LessonLinkedExercisesQueryHandler(LinguaCoachDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<LessonLinkedExerciseDto>> HandleAsync(Guid lessonId, CancellationToken ct = default)
+    {
+        return await _db.Exercises
+            .Where(e => e.LessonId == lessonId)
+            .OrderBy(e => e.IsArchived).ThenByDescending(e => e.CreatedAt)
+            .Select(e => new LessonLinkedExerciseDto(
+                e.Id, e.Title, e.ActivityType, e.ReviewStatus.ToString(), e.IsArchived,
+                e.Description, e.Instructions))
+            .ToListAsync(ct);
+    }
+}

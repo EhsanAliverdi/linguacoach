@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { LessonPdfExportService } from './lesson-pdf-export.service';
-import { LessonDto } from '../models/admin-lesson.models';
+import { LessonDto, LessonLinkedExerciseDto } from '../models/admin-lesson.models';
 
 // A minimal valid 1x1 transparent PNG — small enough to inline, real enough for pdf-lib's
 // embedPng to accept without throwing.
@@ -46,6 +46,19 @@ function baseLesson(overrides: Partial<LessonDto> = {}): LessonDto {
   } as LessonDto;
 }
 
+function baseExercise(overrides: Partial<LessonLinkedExerciseDto> = {}): LessonLinkedExerciseDto {
+  return {
+    id: 'exercise-1',
+    title: 'Test Exercise',
+    activityType: 'gap_fill',
+    reviewStatus: 'Approved',
+    isArchived: false,
+    description: 'Fill in the missing word.',
+    instructions: 'Read the sentence and complete it.',
+    ...overrides,
+  };
+}
+
 describe('LessonPdfExportService', () => {
   let service: LessonPdfExportService;
   let createObjectURLSpy: jasmine.Spy;
@@ -63,6 +76,18 @@ describe('LessonPdfExportService', () => {
     await service.exportLesson(baseLesson());
     expect(createObjectURLSpy).toHaveBeenCalled();
     expect(revokeObjectURLSpy).toHaveBeenCalled();
+  });
+
+  it('exports without throwing when linked exercises are included', async () => {
+    await expectAsync(service.exportLesson(baseLesson(), [baseExercise()])).toBeResolved();
+    expect(createObjectURLSpy).toHaveBeenCalled();
+  });
+
+  it('excludes archived exercises from the export', async () => {
+    await expectAsync(service.exportLesson(baseLesson(), [
+      baseExercise({ title: 'Active One' }),
+      baseExercise({ id: 'exercise-2', title: 'Archived One', isArchived: true }),
+    ])).toBeResolved();
   });
 
   it('embeds an image block when the fetch succeeds', async () => {

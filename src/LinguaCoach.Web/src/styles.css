@@ -1244,6 +1244,16 @@ li.active .wizard-page-label,
   font-size: 0.85em;
   color: var(--sp-admin-text-muted, #6b7280);
 }
+/* 2026-08-10 — the image-caption <figcaption><ol>…item list is no longer shown: every vocabulary
+   image generated since the "bake labels into images" rework (see the 2026-08-07 batch docs) has
+   its labels drawn directly into the pixels, so the app-rendered list duplicated what's already
+   visible in the image. The underlying <figcaption> markup stays in Lesson.Body untouched — the
+   AI Review/PDF export/content-quality validator all still read it — this only hides it from
+   normal rendering. Scoped to figcaptions containing an <ol> specifically (the image-caption
+   shape) so the audio transcript figcaption (a <details> disclosure, not a list) is unaffected. */
+.lesson-media figcaption:has(> ol) {
+  display: none;
+}
 /* Audio transcript disclosure (2026-08-06) — hidden by default, only the "Show transcript" toggle
    is visible until a student clicks it. */
 .lesson-media figcaption summary {

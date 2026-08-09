@@ -4671,6 +4671,10 @@ Usage notes: {{usageNotes}}
 
 Media: {{images}}
 
+Exercises already linked to this Lesson (the practice a student does immediately after learning
+this content):
+{{exercises}}
+
 Review across ALL of these dimensions, not just one:
 - Content: Is everything stated factually/grammatically correct for English? Does anything
   contradict itself (e.g. the body's word list doesn't match the image/example list)?
@@ -4683,6 +4687,9 @@ Review across ALL of these dimensions, not just one:
   level (not overly complex, not condescending)?
 - Pedagogy: Stepping back, would a student who reads this Lesson actually come away able to do the
   thing it claims to teach? Is anything confusing, incomplete, or likely to teach a misconception?
+  Also check practice alignment: do the linked Exercises above actually practice what this Lesson
+  teaches, at a matching difficulty — or do they drift onto unrelated content, skip the point
+  entirely, or assume something the Lesson never explained?
 
 Return ONLY valid JSON (no markdown, no text outside the JSON object):
 
@@ -5352,12 +5359,12 @@ Rules:
             maxInputTokens: 1200, maxOutputTokens: 500, ct);
 
         // 2026-08-10 — Lesson AI Review. Input includes the full body text plus example/mistake
-        // lists (usually well under 1000 tokens even for a longer Lesson); generous headroom for
-        // an unusually long Lesson body. Output allows for a healthy list of findings without
-        // truncating mid-JSON.
+        // lists and now linked Exercise summaries too (usually well under 1500 tokens even for a
+        // longer Lesson with several Exercises); generous headroom above that. Output allows for a
+        // healthy list of findings without truncating mid-JSON.
         await SeedOrUpgradePromptAsync(db, logger,
             LessonAiReviewKey, LessonAiReviewContent,
-            maxInputTokens: 3000, maxOutputTokens: 2000, ct);
+            maxInputTokens: 3600, maxOutputTokens: 2000, ct);
 
         // 2026-08-10 — targeted single-finding fix proposal. Body text can be as large as the
         // review's own input; output needs headroom for a revised body plus explanation.

@@ -56,6 +56,10 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
 
         var blocks = await ParseBodyAsync(lesson.Body, ct);
         var images = await LoadImageAttachmentsAsync(blocks, ct);
+        var exercises = await _db.Exercises
+            .Where(e => e.LessonId == lessonId && !e.IsArchived)
+            .Select(e => new { e.Title, e.ActivityType, e.Description, e.Instructions })
+            .ToListAsync(ct);
 
         var variables = new Dictionary<string, string>
         {
@@ -71,6 +75,10 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
             ["images"] = images.Count > 0
                 ? $"{images.Count} image(s) attached below for visual inspection."
                 : "No images embedded in this Lesson.",
+            ["exercises"] = exercises.Count > 0
+                ? string.Join("\n", exercises.Select(e =>
+                    $"- [{e.ActivityType}] {e.Title}: {Truncate(e.Description ?? e.Instructions, 300)}"))
+                : "(no Exercises linked to this Lesson yet)",
         };
 
         var correlationId = Guid.NewGuid().ToString("N")[..16];
@@ -211,6 +219,9 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
         var k when k.EndsWith(".webp") => "image/webp",
         _ => "image/png",
     };
+
+    private static string Truncate(string text, int maxLength) =>
+        text.Length <= maxLength ? text : text[..maxLength] + "…";
 
     private static string JoinOrNone(IReadOnlyList<string> items) =>
         items.Count > 0 ? string.Join("; ", items) : "(none)";

@@ -31,6 +31,7 @@ public sealed class AdminLessonController : ControllerBase
     private readonly ILessonContentQualityValidator _contentQualityValidator;
     private readonly ILessonAiReviewService _aiReviewService;
     private readonly ILessonAiFixService _aiFixService;
+    private readonly ILessonLinkedExercisesQuery _linkedExercisesQuery;
 
     public AdminLessonController(
         IAdminLessonListQuery listQuery,
@@ -46,7 +47,8 @@ public sealed class AdminLessonController : ControllerBase
         ILessonMediaService mediaService,
         ILessonContentQualityValidator contentQualityValidator,
         ILessonAiReviewService aiReviewService,
-        ILessonAiFixService aiFixService)
+        ILessonAiFixService aiFixService,
+        ILessonLinkedExercisesQuery linkedExercisesQuery)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -62,6 +64,7 @@ public sealed class AdminLessonController : ControllerBase
         _contentQualityValidator = contentQualityValidator;
         _aiReviewService = aiReviewService;
         _aiFixService = aiFixService;
+        _linkedExercisesQuery = linkedExercisesQuery;
     }
 
     // GET api/admin/lessons?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -276,6 +279,13 @@ public sealed class AdminLessonController : ControllerBase
             return BadRequest(new { error = ex.Message });
         }
     }
+
+    // GET api/admin/lessons/{id}/linked-exercises
+    // 2026-08-10 — Exercises generated from (mandatorily linked to via Exercise.LessonId) this
+    // Lesson, so an admin can see what practice already exists for it.
+    [HttpGet("{id:guid}/linked-exercises")]
+    public async Task<IActionResult> LinkedExercises(Guid id, CancellationToken ct)
+        => Ok(await _linkedExercisesQuery.HandleAsync(id, ct));
 
     // POST api/admin/lessons/{id}/ai-review/fix  { category, severity, summary, detail }
     // 2026-08-10 — proposes a fix for one AI Review finding. Preview-only: never writes to the

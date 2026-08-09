@@ -65,6 +65,16 @@ export interface LessonAiReviewResult {
   reviewedAtUtc: string;
 }
 
+export interface LessonLinkedExerciseDto {
+  id: string;
+  title: string;
+  activityType: string;
+  reviewStatus: string;
+  isArchived: boolean;
+  description: string | null;
+  instructions: string | null;
+}
+
 export interface LessonAiFixProposal {
   lessonId: string;
   explanation: string;

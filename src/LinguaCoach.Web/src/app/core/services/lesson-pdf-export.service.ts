@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from 'pdf-lib';
-import { LessonDto } from '../models/admin-lesson.models';
+import { LessonDto, LessonLinkedExerciseDto } from '../models/admin-lesson.models';
 
 /** One block extracted from a Lesson's rendered HTML body, in document order. Deliberately a
  *  small, closed set matching the actual shapes `LessonHtmlSanitizer`/`LessonBodyFormatter`/
@@ -21,17 +21,18 @@ const MARGIN = 50;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
 /**
- * Exports a Lesson (title, body, examples, common mistakes, usage notes) to a downloadable PDF —
- * fully client-side via pdf-lib, no backend endpoint needed. Images embed as real drawn page
- * content. Audio can't play inside a PDF page (no viewer renders that reliably across platforms),
- * so it embeds as a genuine PDF file attachment (the same "paperclip" mechanism Acrobat/Preview/
- * most viewers support for extracting an embedded file) — the transcript already stored in the
- * Lesson body's `<details>` block prints as real page text right where the audio was, so the
- * lesson content is never silently dropped even if the reader doesn't surface attachments.
+ * Exports a Lesson (title, body, examples, common mistakes, usage notes) — and, since 2026-08-10,
+ * every Exercise generated from it — to a downloadable PDF, fully client-side via pdf-lib, no
+ * backend endpoint needed. Images embed as real drawn page content. Audio can't play inside a PDF
+ * page (no viewer renders that reliably across platforms), so it embeds as a genuine PDF file
+ * attachment (the same "paperclip" mechanism Acrobat/Preview/most viewers support for extracting
+ * an embedded file) — the transcript already stored in the Lesson body's `<details>` block prints
+ * as real page text right where the audio was, so the lesson content is never silently dropped
+ * even if the reader doesn't surface attachments.
  */
 @Injectable({ providedIn: 'root' })
 export class LessonPdfExportService {
-  async exportLesson(lesson: LessonDto): Promise<void> {
+  async exportLesson(lesson: LessonDto, exercises: LessonLinkedExerciseDto[] = []): Promise<void> {
     const doc = await PDFDocument.create();
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -66,6 +67,21 @@ export class LessonPdfExportService {
       writer.spacer(14);
       writer.heading('Usage notes', 14);
       writer.text(stripHtml(lesson.usageNotes), { size: 11 });
+    }
+
+    const activeExercises = exercises.filter(e => !e.isArchived);
+    if (activeExercises.length > 0) {
+      writer.spacer(20);
+      writer.heading('Exercises', 18);
+      writer.text(`${activeExercises.length} Exercise(s) generated from this Lesson.`, { size: 10, color: rgb(0.45, 0.45, 0.45) });
+      for (const exercise of activeExercises) {
+        writer.spacer(10);
+        writer.heading(exercise.title, 13);
+        writer.text(exercise.activityType, { size: 9, color: rgb(0.45, 0.45, 0.45) });
+        writer.spacer(4);
+        if (exercise.description) writer.text(stripHtml(exercise.description), { size: 11 });
+        if (exercise.instructions) writer.text(stripHtml(exercise.instructions), { size: 11 });
+      }
     }
 
     if (writer.attachmentNotes.length > 0) {

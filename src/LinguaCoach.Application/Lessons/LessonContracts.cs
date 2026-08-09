@@ -82,6 +82,23 @@ public interface IAdminLessonGetQuery
     Task<LessonDto?> HandleAsync(GetLessonQuery query, CancellationToken ct = default);
 }
 
+/// <summary>2026-08-10 — every Exercise is generated from (and mandatorily linked to via
+/// <c>Exercise.LessonId</c>) exactly one Lesson; a Module bundling them for delivery is a separate,
+/// later concept. Surfaces that direct link on the Lesson detail page so an admin can see and
+/// navigate to what practice already exists for this Lesson.</summary>
+public sealed record LessonLinkedExerciseDto(
+    Guid Id, string Title, string ActivityType, string ReviewStatus, bool IsArchived,
+    /// <summary>Carried alongside the summary fields so both the Lesson detail page's list and
+    /// the PDF export (2026-08-10 — "lesson and exercises are part of the PDF too") can use one
+    /// already-loaded response, rather than a summary list plus N per-exercise detail fetches.</summary>
+    string? Description = null,
+    string? Instructions = null);
+
+public interface ILessonLinkedExercisesQuery
+{
+    Task<IReadOnlyList<LessonLinkedExerciseDto>> HandleAsync(Guid lessonId, CancellationToken ct = default);
+}
+
 /// <summary>One resource to link a Lesson to. <paramref name="ResourceType"/> is one of
 /// "Vocabulary"/"Grammar"/"ReadingReference"/"ReadingPassage" (matches
 /// <c>UnifiedResourceBankItemType</c>'s member names 1:1).</summary>
