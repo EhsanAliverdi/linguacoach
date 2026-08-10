@@ -619,3 +619,59 @@ The Lesson Library list page is clean again. Every audit finding (AI Review, mis
 content-quality mismatches) plus every batch fix/batch review action now lives on one dedicated
 Lesson Audit page, mirroring the Skill Graph's own audit page exactly — the same correction the
 user had already asked for there previously.
+
+## Addendum 9 (2026-08-11): AI Review/Fix modal — text wasn't wrapping, forced a horizontal scrollbar
+
+User feedback, verbatim: "the modal for Ai review is messy, the text is not wrapp and there is
+horizontal scroller, this is wrong."
+
+### Root cause
+
+The "Body (proposed)" preview box inside the Fix-with-AI proposal card — the div that renders
+`proposal.body` (the AI-revised Lesson body HTML) via `[innerHTML]` — used `overflow:auto` (both
+axes) with no `word-break`/`overflow-wrap` set. `overflow:auto` on both axes lets the browser open
+a horizontal scrollbar instead of wrapping whenever the injected HTML contains an unbroken run of
+text (a long URL, a run-on word, or inline content without natural break points), which is exactly
+what "text is not wrapp[ed] and there is horizontal scroller" describes.
+
+The identical div (byte-for-byte except for one `max-height` value) existed independently in three
+files — this codebase's established per-page duplication convention (same pattern noted in earlier
+addenda for `parseJsonArray`/`normalizeAiReviewFinding`) — so the bug was present in all three:
+
+- `admin-lesson-detail.component.html:343` (Lesson detail page)
+- `admin-lesson-edit.component.html:199` (Lesson edit page)
+- `admin-lesson-audit.component.html:100` (Lesson Audit page, Addendum 8)
+
+### Fix
+
+All three changed from:
+
+```html
+overflow:auto;
+```
+
+to:
+
+```html
+overflow-y:auto; overflow-x:hidden; word-break:break-word; overflow-wrap:anywhere;
+```
+
+`overflow-x:hidden` removes the horizontal scrollbar outright; `word-break`/`overflow-wrap` are
+inherited CSS properties, so they reach the injected `[innerHTML]` content even though it isn't
+part of the component's own template. Checked for a second source of the same symptom: the shared
+`sp-admin-modal` component itself only ever sets `overflow-y:auto` on its content pane (no
+horizontal overflow there), and the modal's `max-width` is already bounded — so this one div was
+the sole cause on all three pages.
+
+### Verification
+
+- Frontend: `tsc --noEmit` clean. Production build clean (same pre-existing SCSS `&` warnings only,
+  unrelated). Affected specs green: `admin-lesson-audit.component.spec.ts` (7),
+  `admin-lesson-edit.component.spec.ts` (9), `admin-lessons.component.spec.ts` (6) — 22/22.
+- No backend changes — CSS-only fix, no API rebuild/redeploy needed.
+- Not run: Playwright (per standing instruction).
+
+### Final verdict
+
+Horizontal scroll in the AI Review/Fix "Body (proposed)" preview is gone; long content wraps inside
+the fixed-height box on all three pages that render it.

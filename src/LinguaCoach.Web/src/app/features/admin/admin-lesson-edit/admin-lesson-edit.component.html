@@ -196,7 +196,7 @@
 
                   <div>
                     <p class="sp-admin-hint" style="margin:0 0 2px;">Body (proposed)</p>
-                    <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:10px; max-height:220px; overflow:auto;" [innerHTML]="proposal.body"></div>
+                    <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:10px; max-height:220px; overflow-y:auto; overflow-x:hidden; word-break:break-word; overflow-wrap:anywhere;" [innerHTML]="proposal.body"></div>
                   </div>
 
                   @if (proposal.examples.length > 0) {
