@@ -4,19 +4,17 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   EMPTY, Observable, Subject, catchError, concatMap, debounceTime, distinctUntilChanged,
-  from, map, of, switchMap, tap, toArray,
+  from, map, of, switchMap, toArray,
 } from 'rxjs';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import {
   LessonDto,
   LESSON_REVIEW_STATUSES,
-  LessonContentQualityIssuesResult,
   LessonAiReviewFinding,
 } from '../../../core/models/admin-lesson.models';
 import { RESOURCE_BANK_CEFR_LEVELS } from '../../../core/models/admin-resource-import.models';
 import { IssuesSummary } from '../../../core/models/admin-repair.models';
-import { AdminBulkRepairService } from '../../../core/services/admin-bulk-repair.service';
 import {
   SpAdminAlertComponent,
   SpAdminBadgeComponent,
@@ -161,20 +159,25 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
 
   readonly selectedCount = computed(() => this.selectedIds().size);
 
-  // ── Phase K9/K11 — top-level issue count + bulk "Fix All with AI" (runs in a root service so
-  // its progress toast survives navigating away from this page). ────────────────────────────
+  // ── Audit summary (2026-08-11) — a single lightweight count driving a "N issues — Lesson Audit →"
+  // link in the header. User correction: repair-issue banner, content-quality-issue banner (with
+  // its own expandable detail list), and "Review All with AI" used to all live directly on this
+  // page, stacked on top of an already-long Lesson table — moved to a dedicated
+  // /admin/lesson-library/audit page (mirrors the same correction already made for the Skill Graph
+  // — see admin-skill-graph-audit.component.ts). Only the two summary *counts* stay here (cheap
+  // calls, already existed) so there's still a visible signal something needs attention; every
+  // finding, explanation, and fix/review action lives on the Audit page now. AI Review issues are
+  // NOT counted here (that would need the expensive fetch-every-Lesson call this page shouldn't
+  // pay for) — the per-row hover icon already surfaces those for whatever's on the current page,
+  // and the Audit page covers the full picture.
   issuesSummary = signal<IssuesSummary | null>(null);
-
-  // ── 2026-08-07 Starter/A1 audit — Lesson body/media/exercise consistency issues (the "Daniel
-  // Cole" phone-number lesson's exact class of bug). Advisory only — no auto-fix action exists,
-  // since a content mismatch needs a human to decide which side (body/audio/exercise) is wrong.
-  contentQualityIssues = signal<LessonContentQualityIssuesResult | null>(null);
-  showContentQualityIssues = signal(false);
+  contentQualityIssueCount = signal(0);
+  readonly totalAuditIssueCount = computed(() =>
+    (this.issuesSummary()?.itemsWithIssues ?? 0) + this.contentQualityIssueCount());
 
   constructor(
     private lessonSvc: AdminLessonService,
     private exerciseSvc: AdminExerciseService,
-    public bulkRepair: AdminBulkRepairService,
     private router: Router,
   ) {}
 
@@ -218,7 +221,7 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
 
     this.loadAll();
     this.loadIssuesSummary();
-    this.loadContentQualityIssues();
+    this.loadContentQualityIssueCount();
   }
 
   loadIssuesSummary(): void {
@@ -228,28 +231,15 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
     });
   }
 
-  loadContentQualityIssues(): void {
+  loadContentQualityIssueCount(): void {
     this.lessonSvc.contentQualityIssues().subscribe({
-      next: result => this.contentQualityIssues.set(result),
-      error: () => this.contentQualityIssues.set(null),
+      next: result => this.contentQualityIssueCount.set(result.totalCount),
+      error: () => this.contentQualityIssueCount.set(0),
     });
   }
 
-  toggleContentQualityIssues(): void {
-    this.showContentQualityIssues.update(v => !v);
-  }
-
-  openLesson(lessonId: string): void {
-    this.router.navigate(['/admin/lesson-library', lessonId, 'edit']);
-  }
-
-  fixAllWithAi(): void {
-    this.bulkRepair.run({
-      entityLabel: 'Lesson',
-      listWithIssues: () => this.lessonSvc.listWithIssues(),
-      repairOne: id => this.lessonSvc.repair(id),
-      onDone: () => { this.loadAll(); this.loadIssuesSummary(); },
-    });
+  openAudit(): void {
+    this.router.navigate(['/admin/lesson-library/audit']);
   }
 
   loadAll(): void {
@@ -410,88 +400,5 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
   // AI Review column immediately reflects.
   bulkAiReview(): void {
     this.runBulk('AI reviews', item => this.lessonSvc.aiReview(item.id));
-  }
-
-  // ── Review All with AI (2026-08-11) — walks every non-archived Lesson in the system (not just
-  // the current page/filter/selection — a separate, broader action from bulkAiReview above),
-  // one at a time, with an option to skip Lessons that already carry a review (so a re-run after
-  // fixing a few Lessons doesn't re-spend AI calls on everything else). ────────────────────────
-  reviewAllModalOpen = signal(false);
-  reviewAllSkipReviewed = true;
-  reviewAllRunning = signal(false);
-  reviewAllProgress = signal<{ done: number; total: number } | null>(null);
-  reviewAllResultSummary = signal('');
-
-  openReviewAllModal(): void {
-    this.reviewAllSkipReviewed = true;
-    this.reviewAllResultSummary.set('');
-    this.actionError.set('');
-    this.reviewAllModalOpen.set(true);
-  }
-
-  closeReviewAllModal(): void {
-    this.reviewAllModalOpen.set(false);
-  }
-
-  startReviewAll(): void {
-    this.reviewAllModalOpen.set(false);
-    this.reviewAllRunning.set(true);
-    this.reviewAllResultSummary.set('');
-    this.actionError.set('');
-    const skipReviewed = this.reviewAllSkipReviewed;
-
-    this.fetchAllLessons().subscribe({
-      next: all => {
-        const targets = skipReviewed ? all.filter(l => !l.aiReviewVerdict) : all;
-        if (targets.length === 0) {
-          this.reviewAllRunning.set(false);
-          this.reviewAllResultSummary.set(
-            skipReviewed ? 'Nothing to review — every Lesson already has a review.' : 'No Lessons found.');
-          return;
-        }
-
-        this.reviewAllProgress.set({ done: 0, total: targets.length });
-        from(targets).pipe(
-          concatMap(item => this.lessonSvc.aiReview(item.id).pipe(
-            map((): BulkItemResult => ({ success: true, title: item.title, error: null })),
-            catchError((err: { error?: { error?: string } }) =>
-              of<BulkItemResult>({ success: false, title: item.title, error: err.error?.error ?? 'failed' })),
-            tap(() => this.reviewAllProgress.update(p => p ? { ...p, done: p.done + 1 } : p)),
-          )),
-          toArray(),
-        ).subscribe(results => {
-          this.reviewAllRunning.set(false);
-          this.reviewAllProgress.set(null);
-          const succeeded = results.filter(r => r.success).length;
-          const failed = results.length - succeeded;
-          this.reviewAllResultSummary.set(
-            `${succeeded} of ${results.length} Lesson(s) reviewed` +
-            (failed > 0 ? ` — ${failed} failed: ${results.filter(r => !r.success).map(r => r.title + ' (' + r.error + ')').join('; ')}` : '.'));
-          this.loadAll();
-          this.loadIssuesSummary();
-        });
-      },
-      error: err => {
-        this.reviewAllRunning.set(false);
-        this.actionError.set(err.error?.error ?? 'Could not load the full Lesson list.');
-      },
-    });
-  }
-
-  // Pages through the list endpoint (server-clamped to 200/page) until every non-archived Lesson
-  // is collected, ignoring the table's current search/status/level filters — "Review All" means
-  // every Lesson in the system, not just what's currently displayed.
-  private fetchAllLessons(): Observable<LessonDto[]> {
-    const pageSize = 200;
-    const fetchPage = (page: number, acc: LessonDto[]): Observable<LessonDto[]> =>
-      this.lessonSvc.list(page, pageSize).pipe(
-        concatMap(result => {
-          const combined = [...acc, ...result.items];
-          return result.items.length === 0 || combined.length >= result.totalCount
-            ? of(combined)
-            : fetchPage(page + 1, combined);
-        }),
-      );
-    return fetchPage(1, []);
   }
 }

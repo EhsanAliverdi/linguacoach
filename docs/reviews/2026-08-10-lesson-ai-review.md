@@ -540,3 +540,82 @@ everything else again).
 
 Admins can now audit the entire Lesson library in one action, with a built-in way to avoid
 re-reviewing (and re-spending AI calls on) Lessons that already have a recent review.
+
+## Addendum 8 (2026-08-11): dedicated Lesson Audit page — user correction
+
+User feedback, verbatim points addressed:
+1. "the modal for review all with ai is messy"
+2. "now there are so [many] Lessons" — the list page had accumulated a repair-issue banner, a
+   content-quality-issue banner with an expandable bullet list, an AI Review hover-icon column, and
+   a "Review All with AI" button+modal, all stacked above an already-long table.
+3. "the review should have an audit page and show the issues in one page, same as the nodes" — a
+   direct reference to `admin-skill-graph-audit.component.ts`, which already went through this exact
+   same correction on 2026-07-24 (per that file's own doc comment: "moved to a dedicated page
+   instead... so the main list isn't cluttered with audit findings and actions").
+4. "all the audit and batch fix and batch review should be there."
+5. (mid-turn) "if any issue it should be well explained and how it will be fixed if there is fix
+   button for it."
+
+### What changed
+
+New `AdminLessonAuditComponent` at `/admin/lesson-library/audit`, structured identically to the
+Skill Graph Audit page (searchable/paginated table per finding type, count badges, per-card
+refresh, everything runs automatically on load). Three sections, each with a `description` line
+under its header explaining what the issue type means and — where a fix exists — what the fix
+action actually does (point 5 above):
+
+1. **AI Review findings** — every Lesson whose latest review found something. Rows expand in place
+   (same convention as the Skill Graph audit's near-duplicate rows) to show every finding in full
+   (category, severity, summary, detail — the finding's own text already is "well explained"), each
+   with an inline "✨ Fix with AI" (Media findings route to "Edit image →" instead — pixels aren't
+   text-fixable). "🤖 Review All with AI" moved here in full, including the skip-already-reviewed
+   checkbox — its confirmation modal is no longer "messy" because it's the only thing on an
+   otherwise-empty page, not squeezed above a 100+-row table.
+2. **Missing core fields** — the pre-existing repair-issue system, moved here verbatim (Fix All +
+   per-row Fix with AI), now with a section description explaining what "Fix with AI" actually does
+   here (writes a concise, grounded replacement for the one empty field).
+3. **Content-quality mismatches** — the pre-existing advisory-only validator, moved here as a proper
+   searchable table instead of a raw bullet list. Section description explicitly explains *why*
+   there's no fix button: a mismatch needs a human to judge which side is wrong.
+
+New `AdminBulkAiReviewService` (root-provided, toast-based) mirrors the existing
+`AdminBulkRepairService` exactly — the progress toast (rendered once in `AdminAppLayoutComponent`)
+survives navigating away mid-run, and `running` blocks a second concurrent sweep. Both the
+selection-based "Review with AI (selected)" action on the list page and "Review All with AI" on the
+new Audit page now go through this one service, replacing the earlier ad-hoc component-local
+signals/inline-progress-label implementation (part of what made the old modal feel messy — the
+"Reviewing X/Y…" label baked into the button text itself, competing with the same button for
+attention).
+
+The Lesson Library list page is back to just: Refresh, a single "🔍 Lesson Audit (N)" link (N =
+combined repair + content-quality issue count — cheap counts only, not the expensive full-Lesson
+fetch AI Review issues would need), the table with its existing per-row AI Review hover icon
+(kept — compact, doesn't clutter), and the selection-based bulk actions bar (unchanged).
+
+### Files changed
+
+- `src/LinguaCoach.Web/src/app/core/services/admin-bulk-ai-review.service.ts` (new).
+- `src/LinguaCoach.Web/src/app/features/admin/admin-lesson-audit/admin-lesson-audit.component.ts`
+  + `.html` + `.spec.ts` (new, 7 tests).
+- `src/LinguaCoach.Web/src/app/app.routes.ts` — `lesson-library/audit` route (declared before the
+  `lesson-library/:id` param route, so it isn't swallowed as `id: 'audit'`).
+- `src/LinguaCoach.Web/src/app/features/admin/admin-lessons/admin-lessons.component.ts`/`.html`/
+  `.spec.ts` — removed the repair banner, content-quality banner+details, "Review All with AI"
+  button/modal/state; added `totalAuditIssueCount`/`openAudit()`; replaced the 4 obsolete
+  "startReviewAll" tests with 2 new ones for the simplified header link.
+
+### Verification
+
+- Frontend: `tsc --noEmit` and production build clean. Full lesson-related spec run: 35/35 green
+  (`admin-lesson-audit.component.spec.ts` 7, `admin-lessons.component.spec.ts` 6,
+  `admin-lesson-edit.component.spec.ts` 9, `lesson-pdf-export.service.spec.ts` 9,
+  `sp-lesson-student-preview.component.spec.ts` 4).
+- No backend changes — every endpoint this page calls already existed.
+- Not run: Playwright (per standing instruction).
+
+### Final verdict
+
+The Lesson Library list page is clean again. Every audit finding (AI Review, missing fields,
+content-quality mismatches) plus every batch fix/batch review action now lives on one dedicated
+Lesson Audit page, mirroring the Skill Graph's own audit page exactly — the same correction the
+user had already asked for there previously.

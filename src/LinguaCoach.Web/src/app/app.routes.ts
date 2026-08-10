@@ -216,6 +216,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/admin-lessons/admin-lessons.component').then(m => m.AdminLessonsComponent),
       },
       {
+        path: 'lesson-library/audit',
+        loadComponent: () => import('./features/admin/admin-lesson-audit/admin-lesson-audit.component').then(m => m.AdminLessonAuditComponent),
+      },
+      {
         path: 'lesson-library/:id/edit',
         loadComponent: () => import('./features/admin/admin-lesson-edit/admin-lesson-edit.component').then(m => m.AdminLessonEditComponent),
       },
