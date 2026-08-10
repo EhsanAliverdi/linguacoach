@@ -9,6 +9,9 @@
       {{ bulkRepair.running() ? 'Fixing…' : 'Fix All with AI (' + issuesSummary()!.itemsWithIssues + ')' }}
     </sp-admin-button>
   }
+  <sp-admin-button variant="primary" appearance="outline" size="sm" [disabled]="reviewAllRunning()" (clicked)="openReviewAllModal()">
+    {{ reviewAllRunning() ? (reviewAllProgress() ? 'Reviewing ' + reviewAllProgress()!.done + ' / ' + reviewAllProgress()!.total + '…' : 'Starting…') : '🤖 Review All with AI' }}
+  </sp-admin-button>
 </sp-admin-page-header>
 
 <sp-admin-page-body>
@@ -43,6 +46,10 @@
 
   @if (error()) {
     <sp-admin-error-state title="Could not load Lessons" [message]="error()" />
+  }
+
+  @if (reviewAllResultSummary()) {
+    <sp-admin-alert [variant]="reviewAllResultSummary().includes('failed') ? 'warning' : 'success'">{{ reviewAllResultSummary() }}</sp-admin-alert>
   }
 
   @if (loading()) {
@@ -140,6 +147,33 @@
   <div slot="footer">
     <sp-admin-button variant="neutral" appearance="outline" (clicked)="closeBulkReject()">Cancel</sp-admin-button>
     <sp-admin-button variant="danger" (clicked)="confirmBulkReject()">Reject selected</sp-admin-button>
+  </div>
+
+</sp-admin-modal>
+
+<!-- ── Review All with AI — walks every non-archived Lesson in the system, not just what's
+     currently filtered/selected/on this page. ─────────────────────────────────────────────── -->
+<sp-admin-modal
+  [open]="reviewAllModalOpen()"
+  title="Review All with AI"
+  variant="form"
+  (closed)="closeReviewAllModal()">
+
+  <div class="sp-admin-form-stack">
+    <p class="sp-admin-hint" style="margin:0;">
+      Runs the same content/media/structure/style/pedagogy audit as "Review with AI" on every
+      Lesson in the system, one at a time. This ignores the current search/filters — it always
+      covers every non-archived Lesson.
+    </p>
+    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+      <input type="checkbox" [(ngModel)]="reviewAllSkipReviewed" />
+      Skip Lessons that already have a review
+    </label>
+  </div>
+
+  <div slot="footer">
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="closeReviewAllModal()">Cancel</sp-admin-button>
+    <sp-admin-button variant="primary" (clicked)="startReviewAll()">Start</sp-admin-button>
   </div>
 
 </sp-admin-modal>

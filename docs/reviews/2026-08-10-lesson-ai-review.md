@@ -493,3 +493,50 @@ too.
 
 Admins can now run AI Review across a whole selection at once from the Lesson Library, and spot
 which Lessons have open issues (and what they are) directly from the list without opening each one.
+
+## Addendum 7 (2026-08-11): "Review All with AI" — every Lesson, with a skip-already-reviewed option
+
+User follow-up: a "Review All with AI" action distinct from the selection-based bulk review just
+added — goes through every Lesson one by one, with the option to skip Lessons that already have a
+review (so a re-run after fixing a handful of Lessons doesn't re-spend AI calls reviewing
+everything else again).
+
+### Design
+
+- New "🤖 Review All with AI" button in the page header (no selection required — distinct from
+  `bulkAiReview()`, which only covers the checked rows). Opens a confirmation modal explaining scope
+  ("ignores the current search/filters — always covers every non-archived Lesson") with a "Skip
+  Lessons that already have a review" checkbox, checked by default.
+- `fetchAllLessons()` pages through the existing `GET /api/admin/lessons` list endpoint
+  (server-clamped to 200/page) until every non-archived Lesson is collected — deliberately ignores
+  the table's current search/status/level filters, since "Review All" is a distinct, broader action
+  from reviewing a filtered/selected subset.
+- `startReviewAll()` filters to unreviewed Lessons when the checkbox is on, then runs the same
+  sequential continue-on-error pattern as every other bulk action here, with a live
+  "Reviewing X / Y…" label on the button itself (no separate progress bar component needed) and a
+  final summary alert. Reloads the list afterward so the new "AI Review" column (added in the
+  previous addendum) reflects every result immediately.
+
+### Files changed
+
+- `src/LinguaCoach.Web/src/app/features/admin/admin-lessons/admin-lessons.component.ts` —
+  `fetchAllLessons()`, `openReviewAllModal`/`closeReviewAllModal`/`startReviewAll`, progress/result
+  signals.
+- `.../admin-lessons.component.html` — header button with live progress label, confirmation modal
+  with the skip-reviewed checkbox, result summary alert.
+- `.../admin-lessons.component.spec.ts` — 4 new tests (skip already-reviewed; review everything
+  when unchecked; friendly "nothing to review" message when all are already reviewed and skip is
+  on; pages through more than one page of results rather than only reviewing page 1).
+
+### Verification
+
+- Frontend: `tsc --noEmit` and production build clean; `admin-lessons.component.spec.ts` 8/8 green
+  (4 from the previous addendum + 4 new).
+- No backend changes — reuses the existing `GET /api/admin/lessons` (list) and
+  `POST .../ai-review` endpoints.
+- Not run: Playwright (per standing instruction).
+
+### Final verdict
+
+Admins can now audit the entire Lesson library in one action, with a built-in way to avoid
+re-reviewing (and re-spending AI calls on) Lessons that already have a recent review.

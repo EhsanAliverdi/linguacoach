@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   EMPTY, Observable, Subject, catchError, concatMap, debounceTime, distinctUntilChanged,
-  from, map, of, switchMap, toArray,
+  from, map, of, switchMap, tap, toArray,
 } from 'rxjs';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
@@ -410,5 +410,88 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
   // AI Review column immediately reflects.
   bulkAiReview(): void {
     this.runBulk('AI reviews', item => this.lessonSvc.aiReview(item.id));
+  }
+
+  // ── Review All with AI (2026-08-11) — walks every non-archived Lesson in the system (not just
+  // the current page/filter/selection — a separate, broader action from bulkAiReview above),
+  // one at a time, with an option to skip Lessons that already carry a review (so a re-run after
+  // fixing a few Lessons doesn't re-spend AI calls on everything else). ────────────────────────
+  reviewAllModalOpen = signal(false);
+  reviewAllSkipReviewed = true;
+  reviewAllRunning = signal(false);
+  reviewAllProgress = signal<{ done: number; total: number } | null>(null);
+  reviewAllResultSummary = signal('');
+
+  openReviewAllModal(): void {
+    this.reviewAllSkipReviewed = true;
+    this.reviewAllResultSummary.set('');
+    this.actionError.set('');
+    this.reviewAllModalOpen.set(true);
+  }
+
+  closeReviewAllModal(): void {
+    this.reviewAllModalOpen.set(false);
+  }
+
+  startReviewAll(): void {
+    this.reviewAllModalOpen.set(false);
+    this.reviewAllRunning.set(true);
+    this.reviewAllResultSummary.set('');
+    this.actionError.set('');
+    const skipReviewed = this.reviewAllSkipReviewed;
+
+    this.fetchAllLessons().subscribe({
+      next: all => {
+        const targets = skipReviewed ? all.filter(l => !l.aiReviewVerdict) : all;
+        if (targets.length === 0) {
+          this.reviewAllRunning.set(false);
+          this.reviewAllResultSummary.set(
+            skipReviewed ? 'Nothing to review — every Lesson already has a review.' : 'No Lessons found.');
+          return;
+        }
+
+        this.reviewAllProgress.set({ done: 0, total: targets.length });
+        from(targets).pipe(
+          concatMap(item => this.lessonSvc.aiReview(item.id).pipe(
+            map((): BulkItemResult => ({ success: true, title: item.title, error: null })),
+            catchError((err: { error?: { error?: string } }) =>
+              of<BulkItemResult>({ success: false, title: item.title, error: err.error?.error ?? 'failed' })),
+            tap(() => this.reviewAllProgress.update(p => p ? { ...p, done: p.done + 1 } : p)),
+          )),
+          toArray(),
+        ).subscribe(results => {
+          this.reviewAllRunning.set(false);
+          this.reviewAllProgress.set(null);
+          const succeeded = results.filter(r => r.success).length;
+          const failed = results.length - succeeded;
+          this.reviewAllResultSummary.set(
+            `${succeeded} of ${results.length} Lesson(s) reviewed` +
+            (failed > 0 ? ` — ${failed} failed: ${results.filter(r => !r.success).map(r => r.title + ' (' + r.error + ')').join('; ')}` : '.'));
+          this.loadAll();
+          this.loadIssuesSummary();
+        });
+      },
+      error: err => {
+        this.reviewAllRunning.set(false);
+        this.actionError.set(err.error?.error ?? 'Could not load the full Lesson list.');
+      },
+    });
+  }
+
+  // Pages through the list endpoint (server-clamped to 200/page) until every non-archived Lesson
+  // is collected, ignoring the table's current search/status/level filters — "Review All" means
+  // every Lesson in the system, not just what's currently displayed.
+  private fetchAllLessons(): Observable<LessonDto[]> {
+    const pageSize = 200;
+    const fetchPage = (page: number, acc: LessonDto[]): Observable<LessonDto[]> =>
+      this.lessonSvc.list(page, pageSize).pipe(
+        concatMap(result => {
+          const combined = [...acc, ...result.items];
+          return result.items.length === 0 || combined.length >= result.totalCount
+            ? of(combined)
+            : fetchPage(page + 1, combined);
+        }),
+      );
+    return fetchPage(1, []);
   }
 }

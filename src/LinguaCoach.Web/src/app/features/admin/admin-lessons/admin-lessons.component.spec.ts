@@ -95,4 +95,60 @@ describe('AdminLessonsComponent', () => {
     expect(lessonSvc.aiReview).toHaveBeenCalledWith('lesson-1');
     expect(lessonSvc.aiReview).toHaveBeenCalledWith('lesson-2');
   });
+
+  it('startReviewAll skips already-reviewed Lessons when the option is checked', async () => {
+    const reviewed = makeLesson({ id: 'lesson-1', title: 'Reviewed', aiReviewVerdict: 'Pass' });
+    const unreviewed = makeLesson({ id: 'lesson-2', title: 'Unreviewed' });
+    await setup({ items: [reviewed, unreviewed], totalCount: 2 });
+    component.reviewAllSkipReviewed = true;
+
+    component.startReviewAll();
+
+    expect(lessonSvc.aiReview).not.toHaveBeenCalledWith('lesson-1');
+    expect(lessonSvc.aiReview).toHaveBeenCalledWith('lesson-2');
+    expect(component.reviewAllRunning()).toBeFalse();
+    expect(component.reviewAllResultSummary()).toContain('1 of 1');
+  });
+
+  it('startReviewAll reviews every Lesson, including already-reviewed ones, when the option is unchecked', async () => {
+    const reviewed = makeLesson({ id: 'lesson-1', title: 'Reviewed', aiReviewVerdict: 'Pass' });
+    const unreviewed = makeLesson({ id: 'lesson-2', title: 'Unreviewed' });
+    await setup({ items: [reviewed, unreviewed], totalCount: 2 });
+    component.reviewAllSkipReviewed = false;
+
+    component.startReviewAll();
+
+    expect(lessonSvc.aiReview).toHaveBeenCalledWith('lesson-1');
+    expect(lessonSvc.aiReview).toHaveBeenCalledWith('lesson-2');
+    expect(component.reviewAllResultSummary()).toContain('2 of 2');
+  });
+
+  it('startReviewAll reports a friendly message when every Lesson is already reviewed and skip is on', async () => {
+    const reviewed = makeLesson({ id: 'lesson-1', title: 'Reviewed', aiReviewVerdict: 'Pass' });
+    await setup({ items: [reviewed], totalCount: 1 });
+    component.reviewAllSkipReviewed = true;
+
+    component.startReviewAll();
+
+    expect(lessonSvc.aiReview).not.toHaveBeenCalled();
+    expect(component.reviewAllResultSummary()).toContain('already has a review');
+  });
+
+  it('startReviewAll pages through the full Lesson list, not just one page', async () => {
+    const page1 = Array.from({ length: 2 }, (_, i) => makeLesson({ id: `p1-${i}`, title: `P1-${i}` }));
+    const page2 = Array.from({ length: 1 }, (_, i) => makeLesson({ id: `p2-${i}`, title: `P2-${i}` }));
+    await setup({ items: page1, totalCount: 3 }); // ngOnInit's own list() call — unused by this test
+    (lessonSvc.list as jasmine.Spy).calls.reset();
+    // 2 calls to page through fetchAllLessons, plus a 3rd from the loadAll() refresh startReviewAll
+    // triggers once the run completes.
+    (lessonSvc.list as jasmine.Spy).and.returnValues(
+      of({ items: page1, totalCount: 3 }), of({ items: page2, totalCount: 3 }), of({ items: [...page1, ...page2], totalCount: 3 }));
+
+    component.startReviewAll();
+
+    expect(lessonSvc.list).toHaveBeenCalledTimes(3);
+    expect(lessonSvc.aiReview).toHaveBeenCalledWith('p1-0');
+    expect(lessonSvc.aiReview).toHaveBeenCalledWith('p1-1');
+    expect(lessonSvc.aiReview).toHaveBeenCalledWith('p2-0');
+  });
 });
