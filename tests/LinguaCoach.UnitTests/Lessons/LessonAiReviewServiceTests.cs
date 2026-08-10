@@ -64,6 +64,13 @@ public sealed class LessonAiReviewServiceTests : IDisposable
         var reloaded = await _db.Lessons.AsNoTracking().FirstAsync(l => l.Id == lesson.Id);
         reloaded.AiReviewVerdict.Should().Be("NeedsWork");
         reloaded.AiReviewFindingsJson.Should().Contain("Could use a real example.");
+        // Regression (2026-08-10): must be camelCase, matching what a fresh review's HTTP response
+        // already returns and what the frontend's openLastAiReview() re-parses this JSON as —
+        // PascalCase here silently broke every re-opened "Last review" (verdict/timestamp still
+        // showed via their own columns, but every finding bound to nothing and rendered blank).
+        reloaded.AiReviewFindingsJson.Should().Contain("\"category\"").And.NotContain("\"Category\"");
+        reloaded.AiReviewFindingsJson.Should().Contain("\"severity\"").And.NotContain("\"Severity\"");
+        reloaded.AiReviewFindingsJson.Should().Contain("\"summary\"").And.NotContain("\"Summary\"");
         reloaded.AiReviewProvider.Should().Be("stub-provider");
         reloaded.AiReviewedAtUtc.Should().NotBeNull();
     }

@@ -337,3 +337,57 @@ the same small set of Form.io component types:
 The exported PDF's Exercise section now shows the actual practice content (passages, questions,
 answer choices, free-response prompts) reconstructed from each Exercise's real Form.io schema —
 not just its title and summary text.
+
+## Addendum 4 (same day): "Last review" showed nothing for the findings — real bug, fixed
+
+User report: "the last review doesn't show the actual review points." Confirmed a real casing bug,
+not a UI display choice.
+
+### Root cause
+
+`LessonAiReviewService.ReviewAsync` persisted findings via a bare `JsonSerializer.Serialize(findings)`
+call — no options — which emits **PascalCase** property names (`Category`, `Severity`, `Summary`,
+`Detail`), matching the C# record's property names exactly. But the frontend's `openLastAiReview()`
+`JSON.parse()`s that same stored string directly into the `LessonAiReviewFinding` TypeScript shape,
+which expects **camelCase** (`category`, `severity`, `summary`, `detail`) — the same casing a
+*fresh* review's HTTP response already has, because that path goes through ASP.NET Core's
+controller JSON serialization, which defaults to camelCase. Net effect: running a review and
+viewing it immediately worked (the in-memory `LessonAiReviewResult` from the HTTP response was
+already correctly cased); closing and reopening "Last review" — reconstructed from the stored,
+wrongly-cased JSON — rendered the verdict/timestamp badges fine (separate DB columns) but every
+finding's category/severity/summary/detail bound to `undefined` and the finding cards rendered
+blank.
+
+Confirmed on the one Lesson in the running dev DB that had already been reviewed ("Countries") —
+its stored JSON was indeed PascalCase. Its findings turned out to be a genuine, useful catch once
+visible: a Media finding that the countries image's caption text reads as a jumbled
+run-on concatenation ("BrazilChinaMexicothe United StatesTurkeyJapanItalySpain") with no separators,
+even though the image itself is correct — a real pre-existing figcaption-generation defect worth a
+follow-up, not something this session fixed (out of scope for a serialization bug fix).
+
+### Fix
+
+- `LessonAiReviewService.ReviewAsync` now serializes with an explicit
+  `JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }` — matches what a
+  fresh review's HTTP response already returns, so both paths agree going forward.
+- Defense in depth on the read side: `admin-lesson-detail.component.ts`'s `openLastAiReview()` now
+  runs parsed findings through a new `normalizeAiReviewFinding()` that accepts either casing
+  (`raw.category ?? raw.Category`, etc.) — so a Lesson reviewed *before* this fix still displays
+  correctly without needing to be re-reviewed.
+- Fixed the one already-broken row in the running dev database directly via SQL (`replace()` on the
+  4 known key names) so the fix is visible immediately, not just for future reviews.
+
+### Verification
+
+- New assertions on the existing `ReviewAsync_persists_the_verdict_and_findings_on_the_lesson` unit
+  test lock in camelCase output going forward (would have failed against the pre-fix code).
+- Backend: full suite green — 30 Architecture / 1441 Integration / 2649 Unit, 0 failures.
+- Frontend: `tsc --noEmit` and production build clean.
+- API container rebuilt, redeployed, confirmed healthy; the dev DB's one existing affected row
+  fixed directly and re-verified as camelCase.
+- Not run: Playwright (per standing instruction).
+
+### Final verdict
+
+Fixed at the source (write path) and made resilient on the read path for anything already stored
+before the fix. "Last review" now shows the actual findings, not blank cards.

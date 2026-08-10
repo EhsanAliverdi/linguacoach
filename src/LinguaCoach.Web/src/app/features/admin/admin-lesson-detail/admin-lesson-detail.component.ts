@@ -37,6 +37,23 @@ function parseJsonArray(json: string | null | undefined): string[] {
   }
 }
 
+/** Normalizes one AI Review finding parsed from `Lesson.aiReviewFindingsJson` to the canonical
+ *  camelCase shape the template binds to. Defensive against a real bug (fixed 2026-08-10):
+ *  findings saved before that fix were serialized PascalCase server-side (matching the C# record's
+ *  property names, since that write path didn't go through ASP.NET Core's camelCase output
+ *  formatter the way a fresh review's HTTP response does) — re-opening one of those "Last review"
+ *  entries rendered every finding blank. Accepts either casing so already-stored reviews display
+ *  correctly without needing to be re-run. */
+function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewFinding {
+  const get = (camel: string, pascal: string) => (raw[camel] ?? raw[pascal]) as string | undefined;
+  return {
+    category: (get('category', 'Category') ?? 'Content') as LessonAiReviewFinding['category'],
+    severity: (get('severity', 'Severity') ?? 'Suggestion') as LessonAiReviewFinding['severity'],
+    summary: get('summary', 'Summary') ?? '',
+    detail: get('detail', 'Detail') ?? null,
+  };
+}
+
 interface ExerciseTypeCount {
   activityType: string;
   displayName: string;
@@ -177,7 +194,7 @@ export class AdminLessonDetailComponent implements OnInit {
     if (!lesson.aiReviewVerdict || !lesson.aiReviewFindingsJson) return;
     let findings: LessonAiReviewResult['findings'] = [];
     try {
-      findings = JSON.parse(lesson.aiReviewFindingsJson);
+      findings = JSON.parse(lesson.aiReviewFindingsJson).map(normalizeAiReviewFinding);
     } catch {
       findings = [];
     }

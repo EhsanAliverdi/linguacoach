@@ -25,6 +25,8 @@ namespace LinguaCoach.Infrastructure.Lessons;
 public sealed class LessonAiReviewService : ILessonAiReviewService
 {
     private const string FeatureKey = "lesson_ai_review";
+    private static readonly JsonSerializerOptions CamelCaseJsonOptions =
+        new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private static readonly string[] KnownVerdicts = ["Pass", "NeedsWork", "Fail"];
     private static readonly string[] KnownCategories = ["Content", "Media", "Structure", "Style", "Pedagogy"];
     private static readonly string[] KnownSeverities = ["Critical", "Warning", "Suggestion"];
@@ -105,7 +107,14 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
         }
 
         var (verdict, findings) = ParseResponse(executed.ResponseJson);
-        var findingsJson = JsonSerializer.Serialize(findings);
+        // camelCase explicitly — this JSON is re-parsed client-side by openLastAiReview() against
+        // the same LessonAiReviewFinding shape the fresh-review HTTP response already returns
+        // camelCased (ASP.NET Core's default output-formatter naming policy). Serialize() with no
+        // options here would instead emit PascalCase (matching the C# record's property names
+        // exactly), silently breaking every re-opened "Last review" — the verdict/timestamp still
+        // showed (separate columns), but every finding's category/severity/summary/detail bound to
+        // nothing and rendered blank.
+        var findingsJson = JsonSerializer.Serialize(findings, CamelCaseJsonOptions);
 
         lesson.RecordAiReview(verdict, findingsJson, executed.ProviderName, executed.ModelName);
         await _db.SaveChangesAsync(ct);
