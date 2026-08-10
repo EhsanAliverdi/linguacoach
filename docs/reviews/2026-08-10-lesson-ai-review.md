@@ -391,3 +391,58 @@ follow-up, not something this session fixed (out of scope for a serialization bu
 
 Fixed at the source (write path) and made resilient on the read path for anything already stored
 before the fix. "Last review" now shows the actual findings, not blank cards.
+
+## Addendum 5 (2026-08-11): AI Review + Fix with AI on the Lesson edit page too
+
+User: "Edit Lesson should also have review with AI, same as view."
+
+### What changed
+
+Added the same "🤖 Review with AI" button, "Last review: …" shortcut, results modal, and per-
+finding "✨ Fix with AI" flow to `AdminLessonEditComponent` — previously only on
+`AdminLessonDetailComponent`. Logic is duplicated (not shared via import) between the two sibling
+page components, matching this codebase's existing convention for these two files (e.g.
+`parseJsonArray` is already independently duplicated between them).
+
+### One deliberate behavioral difference from the view page
+
+The edit page is an in-progress draft form (`title`/`body`/`examples`/`commonMistakes`/`usageNotes`
+are local component fields, not saved until the admin clicks Save). Two adjustments follow from
+that:
+
+- **`runAiReview()`** patches `item`'s own `aiReview*` fields directly with the fresh result instead
+  of calling `load()` (which would overwrite every form field with the last-*saved* values and
+  silently discard any unsaved edits the admin is mid-way through).
+- **`applyFixToForm()`** (the edit-page equivalent of the view page's `applyFix()`) writes the
+  proposal into the form's own fields — it does *not* call the update endpoint. The admin reviews/
+  tweaks the applied fix in the form like any other edit, then clicks the page's own Save when
+  ready, rather than a fix silently persisting underneath unsaved work.
+
+Both Review and Fix-proposal calls still run against the Lesson's last *saved* content server-side
+(the backend endpoints take a Lesson id, not draft text) — documented as a known limitation in the
+new code's own comment, not silently glossed over. An admin with significant unsaved edits should
+save first for a review to reflect them.
+
+### Files changed
+
+- `src/LinguaCoach.Web/src/app/features/admin/admin-lesson-edit/admin-lesson-edit.component.ts` —
+  `normalizeAiReviewFinding`, AI Review + Fix state/methods (`runAiReview`, `openLastAiReview`,
+  `closeAiReview`, `proposeFix`, `discardFix`, `applyFixToForm`, tone helpers).
+- `.../admin-lesson-edit.component.html` — header buttons, results modal (mirrors the detail
+  page's, with "Apply to form" instead of "Apply this fix").
+- `.../admin-lesson-edit.component.spec.ts` — 3 new tests (review patches `item` without touching
+  unsaved form fields; "Last review" accepts legacy PascalCase JSON; applying a fix writes the form
+  fields without calling `update`).
+
+### Verification
+
+- Frontend: `tsc --noEmit` and production build clean; `admin-lesson-edit.component.spec.ts` 9/9
+  green (6 pre-existing + 3 new).
+- No backend changes this addendum — the existing `POST .../ai-review` and
+  `POST .../ai-review/fix` endpoints are reused as-is.
+- Not run: Playwright (per standing instruction).
+
+### Final verdict
+
+Review with AI and Fix with AI are now available from both the Lesson view and edit pages, with the
+edit page's "Apply" adapted to the draft-form context instead of saving directly.

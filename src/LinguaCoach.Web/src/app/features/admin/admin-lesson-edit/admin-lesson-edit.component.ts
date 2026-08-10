@@ -5,9 +5,10 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { AdminGeneratedMediaService } from '../../../core/services/admin-generated-media.service';
-import { LessonDto } from '../../../core/models/admin-lesson.models';
+import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal } from '../../../core/models/admin-lesson.models';
 import {
   SpAdminAlertComponent,
+  SpAdminBadgeComponent,
   SpAdminButtonComponent,
   SpAdminCardComponent,
   SpAdminErrorStateComponent,
@@ -35,6 +36,19 @@ function parseJsonArray(json: string | null | undefined): string[] {
   }
 }
 
+/** Mirrors admin-lesson-detail.component.ts's own copy — see that file's doc comment for why
+ *  either casing must be accepted (a real bug, fixed 2026-08-10: findings saved before that fix
+ *  were PascalCase). */
+function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewFinding {
+  const get = (camel: string, pascal: string) => (raw[camel] ?? raw[pascal]) as string | undefined;
+  return {
+    category: (get('category', 'Category') ?? 'Content') as LessonAiReviewFinding['category'],
+    severity: (get('severity', 'Severity') ?? 'Suggestion') as LessonAiReviewFinding['severity'],
+    summary: get('summary', 'Summary') ?? '',
+    detail: get('detail', 'Detail') ?? null,
+  };
+}
+
 /**
  * Phase K5 — Lesson edit as its own routed page (/admin/lesson-library/:id/edit), replacing the
  * earlier in-place modal.
@@ -46,6 +60,7 @@ function parseJsonArray(json: string | null | undefined): string[] {
     CommonModule,
     FormsModule,
     SpAdminAlertComponent,
+    SpAdminBadgeComponent,
     SpAdminButtonComponent,
     SpAdminCardComponent,
     SpAdminErrorStateComponent,
@@ -133,6 +148,126 @@ export class AdminLessonEditComponent implements OnInit {
     });
   }
   closeImageEditor(): void { this.editingImageAssetId.set(null); }
+
+  // ── AI Review + Fix with AI (2026-08-11) — same feature as the Lesson detail page, added here
+  // so an admin can audit and apply fixes without leaving the edit form. One behavioral
+  // difference from the detail page: Review runs against the last *saved* Lesson (the backend
+  // loads it from the DB by id, not from this form's in-progress edits), and "Apply this fix"
+  // writes into this form's own fields rather than calling the update endpoint directly — the
+  // admin still reviews/tweaks in the form and clicks Save when ready, exactly like any other
+  // edit, instead of a fix silently overwriting unsaved changes underneath them.
+  aiReviewOpen = signal(false);
+  aiReviewing = signal(false);
+  aiReviewError = signal('');
+  aiReviewResult = signal<LessonAiReviewResult | null>(null);
+
+  aiFixTargetFinding = signal<LessonAiReviewFinding | null>(null);
+  aiFixProposal = signal<LessonAiFixProposal | null>(null);
+  proposingFix = signal(false);
+  aiFixError = signal('');
+  fixApplied = signal(false);
+
+  runAiReview(): void {
+    if (!this.itemId) return;
+    this.aiReviewing.set(true);
+    this.aiReviewError.set('');
+    this.lessonSvc.aiReview(this.itemId).subscribe({
+      next: result => {
+        this.aiReviewResult.set(result);
+        this.aiReviewOpen.set(true);
+        this.aiReviewing.set(false);
+        // Patch item's own aiReview* fields for the "Last review" shortcut — deliberately not
+        // this.load(), which would overwrite this form's title/body/etc. with the saved values
+        // and silently discard any unsaved edits the admin has made.
+        if (this.item) {
+          this.item = {
+            ...this.item,
+            aiReviewVerdict: result.verdict,
+            aiReviewFindingsJson: JSON.stringify(result.findings),
+            aiReviewedAtUtc: result.reviewedAtUtc,
+            aiReviewProvider: result.provider,
+            aiReviewModel: result.model,
+          };
+        }
+      },
+      error: err => {
+        this.aiReviewing.set(false);
+        this.aiReviewError.set(err?.error?.error ?? 'The AI review failed.');
+      },
+    });
+  }
+
+  openLastAiReview(): void {
+    const item = this.item;
+    if (!item?.aiReviewVerdict || !item.aiReviewFindingsJson) return;
+    let findings: LessonAiReviewResult['findings'] = [];
+    try {
+      findings = JSON.parse(item.aiReviewFindingsJson).map(normalizeAiReviewFinding);
+    } catch {
+      findings = [];
+    }
+    this.aiReviewResult.set({
+      lessonId: item.id,
+      verdict: item.aiReviewVerdict as LessonAiReviewResult['verdict'],
+      findings,
+      provider: item.aiReviewProvider ?? 'unknown',
+      model: item.aiReviewModel,
+      reviewedAtUtc: item.aiReviewedAtUtc ?? '',
+    });
+    this.aiReviewOpen.set(true);
+  }
+
+  closeAiReview(): void {
+    this.aiReviewOpen.set(false);
+    this.discardFix();
+  }
+
+  proposeFix(finding: LessonAiReviewFinding): void {
+    if (!this.itemId) return;
+    this.proposingFix.set(true);
+    this.aiFixError.set('');
+    this.aiFixTargetFinding.set(finding);
+    this.fixApplied.set(false);
+    this.lessonSvc.proposeAiFix(this.itemId, finding).subscribe({
+      next: proposal => {
+        this.aiFixProposal.set(proposal);
+        this.proposingFix.set(false);
+      },
+      error: err => {
+        this.proposingFix.set(false);
+        this.aiFixTargetFinding.set(null);
+        this.aiFixError.set(err?.error?.error ?? 'Could not propose a fix for this finding.');
+      },
+    });
+  }
+
+  discardFix(): void {
+    this.aiFixTargetFinding.set(null);
+    this.aiFixProposal.set(null);
+    this.aiFixError.set('');
+    this.fixApplied.set(false);
+  }
+
+  // Writes the proposal into this form's own fields — not saved until the admin clicks Save,
+  // same as any other edit made in this form.
+  applyFixToForm(): void {
+    const proposal = this.aiFixProposal();
+    if (!proposal) return;
+    this.title = proposal.title;
+    this.body = proposal.body;
+    this.examples = proposal.examples;
+    this.commonMistakes = proposal.commonMistakes;
+    this.usageNotes = proposal.usageNotes ?? '';
+    this.fixApplied.set(true);
+  }
+
+  aiReviewVerdictTone(verdict: string): 'success' | 'warning' | 'danger' {
+    return verdict === 'Pass' ? 'success' : verdict === 'Fail' ? 'danger' : 'warning';
+  }
+
+  aiReviewSeverityTone(severity: string): 'danger' | 'warning' | 'neutral' {
+    return severity === 'Critical' ? 'danger' : severity === 'Warning' ? 'warning' : 'neutral';
+  }
 
   constructor(
     private lessonSvc: AdminLessonService,

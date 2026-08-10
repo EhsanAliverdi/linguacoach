@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
 import { AdminLessonEditComponent } from './admin-lesson-edit.component';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
-import { LessonDto, LessonMediaUploadResult, UpdateLessonRequestBody } from '../../../core/models/admin-lesson.models';
+import { LessonDto, LessonMediaUploadResult, UpdateLessonRequestBody, LessonAiReviewResult, LessonAiFixProposal } from '../../../core/models/admin-lesson.models';
 
 const LESSON: LessonDto = {
   id: 'lesson-1', title: 'Present Perfect', body: '<p>Used for past actions.</p>',
@@ -25,6 +25,16 @@ function makeLessonService(overrides: Partial<Record<string, unknown>> = {}) {
     update: jasmine.createSpy('update').and.returnValue(of({ ...LESSON, id: 'lesson-1' })),
     uploadMedia: jasmine.createSpy('uploadMedia').and.returnValue(
       of<LessonMediaUploadResult>({ storageKey: 'lesson-media/a/1.png', url: '/api/lesson-media/lesson-media/a/1.png', mimeType: 'image/png' })),
+    aiReview: jasmine.createSpy('aiReview').and.returnValue(of<LessonAiReviewResult>({
+      lessonId: 'lesson-1', verdict: 'NeedsWork',
+      findings: [{ category: 'Content', severity: 'Warning', summary: 'Something is off.', detail: null }],
+      provider: 'gemini', model: 'gemini-2.5-flash', reviewedAtUtc: '2026-08-11T00:00:00Z',
+    })),
+    proposeAiFix: jasmine.createSpy('proposeAiFix').and.returnValue(of<LessonAiFixProposal>({
+      lessonId: 'lesson-1', explanation: 'Fixed the issue.', title: 'Present Perfect (fixed)',
+      body: '<p>Corrected body.</p>', examples: ['<p>New example.</p>'], commonMistakes: [], usageNotes: null,
+      provider: 'gemini', model: 'gemini-2.5-flash',
+    })),
     ...overrides,
   };
 }
@@ -125,5 +135,51 @@ describe('AdminLessonEditComponent', () => {
     expect(preview.body).toBe('<p>Edited body</p>');
     expect(JSON.parse(preview.examplesJson)).toEqual(['<p>New example</p>']);
     expect(preview.id).toBe('lesson-1');
+  });
+
+  it('runAiReview shows the result and does not overwrite unsaved form edits', async () => {
+    await setup();
+    component.title = 'Unsaved edited title';
+
+    component.runAiReview();
+
+    expect(lessonSvc.aiReview).toHaveBeenCalledWith('lesson-1');
+    expect(component.aiReviewOpen()).toBeTrue();
+    expect(component.aiReviewResult()?.verdict).toBe('NeedsWork');
+    // The point of patching `item` directly instead of calling load(): unsaved form edits survive.
+    expect(component.title).toBe('Unsaved edited title');
+    expect(component.item?.aiReviewVerdict).toBe('NeedsWork');
+  });
+
+  it('openLastAiReview reconstructs the result from the Lesson\'s saved fields, accepting either casing', async () => {
+    await setup({
+      get: jasmine.createSpy('get').and.returnValue(of({
+        ...LESSON,
+        aiReviewVerdict: 'Fail',
+        aiReviewFindingsJson: JSON.stringify([{ Category: 'Content', Severity: 'Critical', Summary: 'Old PascalCase finding.', Detail: null }]),
+        aiReviewedAtUtc: '2026-08-10T00:00:00Z',
+        aiReviewProvider: 'gemini',
+        aiReviewModel: null,
+      })),
+    });
+
+    component.openLastAiReview();
+
+    expect(component.aiReviewOpen()).toBeTrue();
+    expect(component.aiReviewResult()?.findings[0].summary).toBe('Old PascalCase finding.');
+    expect(component.aiReviewResult()?.findings[0].severity).toBe('Critical');
+  });
+
+  it('applyFixToForm writes the proposal into the form fields without saving', async () => {
+    await setup();
+    component.proposeFix({ category: 'Content', severity: 'Warning', summary: 'Something is off.', detail: null });
+
+    component.applyFixToForm();
+
+    expect(component.title).toBe('Present Perfect (fixed)');
+    expect(component.body).toBe('<p>Corrected body.</p>');
+    expect(component.examples).toEqual(['<p>New example.</p>']);
+    expect(component.fixApplied()).toBeTrue();
+    expect(lessonSvc.update).not.toHaveBeenCalled();
   });
 });
