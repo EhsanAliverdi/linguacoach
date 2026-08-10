@@ -110,7 +110,7 @@ public sealed class LessonLinkedExercisesQueryHandler : ILessonLinkedExercisesQu
             .OrderBy(e => e.IsArchived).ThenByDescending(e => e.CreatedAt)
             .Select(e => new LessonLinkedExerciseDto(
                 e.Id, e.Title, e.ActivityType, e.ReviewStatus.ToString(), e.IsArchived,
-                e.Description, e.Instructions))
+                e.Description, e.Instructions, e.FormSchemaJson))
             .ToListAsync(ct);
     }
 }

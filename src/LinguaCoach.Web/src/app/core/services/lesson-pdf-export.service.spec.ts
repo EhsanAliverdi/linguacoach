@@ -55,6 +55,7 @@ function baseExercise(overrides: Partial<LessonLinkedExerciseDto> = {}): LessonL
     isArchived: false,
     description: 'Fill in the missing word.',
     instructions: 'Read the sentence and complete it.',
+    formSchemaJson: null,
     ...overrides,
   };
 }
@@ -87,6 +88,35 @@ describe('LessonPdfExportService', () => {
     await expectAsync(service.exportLesson(baseLesson(), [
       baseExercise({ title: 'Active One' }),
       baseExercise({ id: 'exercise-2', title: 'Archived One', isArchived: true }),
+    ])).toBeResolved();
+  });
+
+  it('renders the full Form.io schema (passage, choice question, free-response prompt), not just the summary text', async () => {
+    const formSchemaJson = JSON.stringify({
+      components: [
+        { type: 'content', key: 'passage', html: '<p>Read this short passage about the weather.</p>' },
+        {
+          type: 'radio', key: 'q1', label: 'What is the weather like?',
+          values: [{ label: 'Sunny' }, { label: 'Rainy' }, { label: 'Snowy' }],
+        },
+        { type: 'textarea', key: 'q2', label: 'Describe your favorite season.' },
+      ],
+    });
+
+    await expectAsync(service.exportLesson(baseLesson(), [
+      baseExercise({ description: null, instructions: null, formSchemaJson }),
+    ])).toBeResolved();
+  });
+
+  it('does not throw when formSchemaJson is malformed', async () => {
+    await expectAsync(service.exportLesson(baseLesson(), [
+      baseExercise({ formSchemaJson: 'not valid json' }),
+    ])).toBeResolved();
+  });
+
+  it('does not throw when formSchemaJson is null', async () => {
+    await expectAsync(service.exportLesson(baseLesson(), [
+      baseExercise({ formSchemaJson: null }),
     ])).toBeResolved();
   });
 

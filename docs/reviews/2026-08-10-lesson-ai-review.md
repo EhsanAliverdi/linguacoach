@@ -288,3 +288,52 @@ each Exercise's own detail page.
 All three follow-ups implemented, tested, and live: no more duplicate image captions, Exercises
 are visible from their source Lesson, and both the AI Review and the PDF export now treat the
 Lesson and its Exercises as one unit.
+
+## Addendum 3 (same day): PDF export renders the full Exercise, not just its summary text
+
+User follow-up: the PDF's Exercise section only showed title/description/instructions — not the
+actual practice content (passages, questions, answer choices) a student would see.
+
+### Approach
+
+Every Exercise's real content lives in `Exercise.FormSchemaJson` — the same raw Form.io schema
+`FormioRendererComponent` renders live for a student/admin preview
+(`{ components: [{ type, label, html, values, ... }] }`, confirmed against
+`ExerciseGenerationService.cs`'s actual generation code, not guessed). Added `FormSchemaJson` to
+`LessonLinkedExerciseDto` (already returned by `GET .../linked-exercises`, so no extra fetch) and
+wrote a generic Form.io-schema walker in `lesson-pdf-export.service.ts` (`parseFormioSchema`/
+`walkFormioComponent`) — not a per-exercise-pattern renderer, since this app's pattern engine emits
+many distinct activity types (gap-fill, multiple choice, reading comprehension, etc.) all through
+the same small set of Form.io component types:
+- `content`/`htmlelement` → a reading/listening passage, printed as prose.
+- `radio`/`select`/`selectboxes` → a question with its answer options listed underneath (`( )` for
+  single-choice, `[ ]` for multi-select — plain ASCII, not Unicode ○/☐, learned from this file's
+  earlier emoji-encoding bug: pdf-lib's standard font can't render characters outside WinAnsi).
+- `textfield`/`textarea`/`email`/`number` → a free-response prompt with a blank line.
+- Any container type (`panel`/`well`/`fieldset`/`columns`/`table`/`datagrid`) → recurses into its
+  nested components rather than dropping them; an unrecognized leaf type still prints its label
+  rather than vanishing silently.
+
+### Files changed
+
+- `src/LinguaCoach.Application/Lessons/LessonContracts.cs` — `LessonLinkedExerciseDto.FormSchemaJson`.
+- `src/LinguaCoach.Infrastructure/Lessons/LessonQueryHandlers.cs` — included in the query projection.
+- `src/LinguaCoach.Web/src/app/core/models/admin-lesson.models.ts` — `formSchemaJson` field.
+- `src/LinguaCoach.Web/src/app/core/services/lesson-pdf-export.service.ts` — `FormioBlock` type,
+  `parseFormioSchema`/`walkFormioComponent(s)`, `PdfWriter.renderFormioBlock`.
+- `src/LinguaCoach.Web/src/app/core/services/lesson-pdf-export.service.spec.ts` — 3 new tests
+  (full schema with passage/choice/prompt renders; malformed JSON and null both degrade gracefully
+  rather than throwing).
+
+### Verification
+
+- Backend: full suite green — 30 Architecture / 1441 Integration / 2649 Unit, 0 failures.
+- Frontend: `tsc --noEmit` and production build clean; `lesson-pdf-export.service.spec.ts` 9/9 green.
+- API container rebuilt and redeployed; confirmed healthy.
+- Not run: Playwright (per standing instruction).
+
+### Final verdict
+
+The exported PDF's Exercise section now shows the actual practice content (passages, questions,
+answer choices, free-response prompts) reconstructed from each Exercise's real Form.io schema —
+not just its title and summary text.

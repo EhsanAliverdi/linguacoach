@@ -15,6 +15,80 @@ type LessonPdfBlock =
   | { kind: 'image'; src: string; caption: string | null }
   | { kind: 'audio'; src: string; transcript: string | null };
 
+/** One renderable piece of an Exercise's Form.io schema, walked generically from its `components`
+ *  tree (see FormioComponent below) — covers every component type this app's exercise pattern
+ *  engine actually emits (ExerciseGenerationService.cs: content/html passages, textfield/textarea
+ *  free-response prompts, radio/selectboxes/select choice questions), plus falls back gracefully
+ *  (prints just the label) for anything else rather than silently dropping a question. */
+type FormioBlock =
+  | { kind: 'passage'; text: string }
+  | { kind: 'prompt'; label: string }
+  | { kind: 'choice'; label: string; options: string[]; multi: boolean };
+
+interface FormioComponent {
+  type?: string;
+  label?: string;
+  html?: string;
+  values?: { label?: string }[];
+  components?: FormioComponent[];
+  columns?: { components?: FormioComponent[] }[];
+  rows?: FormioComponent[][];
+}
+
+function parseFormioSchema(formSchemaJson: string | null): FormioBlock[] {
+  if (!formSchemaJson) return [];
+  let schema: { components?: FormioComponent[] };
+  try {
+    schema = JSON.parse(formSchemaJson);
+  } catch {
+    return [];
+  }
+  return walkFormioComponents(schema.components ?? []);
+}
+
+function walkFormioComponents(components: FormioComponent[]): FormioBlock[] {
+  const blocks: FormioBlock[] = [];
+  for (const component of components) {
+    blocks.push(...walkFormioComponent(component));
+  }
+  return blocks;
+}
+
+function walkFormioComponent(component: FormioComponent): FormioBlock[] {
+  switch (component.type) {
+    case 'content':
+    case 'htmlelement': {
+      const text = component.html ? stripHtml(component.html) : '';
+      return text ? [{ kind: 'passage', text }] : [];
+    }
+    case 'radio':
+    case 'select':
+    case 'selectboxes': {
+      const options = (component.values ?? []).map(v => v.label ?? '').filter(Boolean);
+      return component.label
+        ? [{ kind: 'choice', label: component.label, options, multi: component.type === 'selectboxes' }]
+        : [];
+    }
+    case 'textfield':
+    case 'textarea':
+    case 'email':
+    case 'number':
+      return component.label ? [{ kind: 'prompt', label: component.label }] : [];
+    default: {
+      // Container types (panel/well/fieldset/columns/table/datagrid) — recurse rather than drop
+      // whatever they hold. Anything else with just a label (a type this app doesn't currently
+      // emit) still prints as a prompt instead of vanishing silently.
+      const nested = [
+        ...(component.components ?? []),
+        ...(component.columns ?? []).flatMap(c => c.components ?? []),
+        ...(component.rows ?? []).flat(),
+      ];
+      if (nested.length > 0) return walkFormioComponents(nested);
+      return component.label ? [{ kind: 'prompt', label: component.label }] : [];
+    }
+  }
+}
+
 const PAGE_WIDTH = 595.28; // A4 at 72dpi
 const PAGE_HEIGHT = 841.89;
 const MARGIN = 50;
@@ -81,6 +155,15 @@ export class LessonPdfExportService {
         writer.spacer(4);
         if (exercise.description) writer.text(stripHtml(exercise.description), { size: 11 });
         if (exercise.instructions) writer.text(stripHtml(exercise.instructions), { size: 11 });
+
+        // The full practice content (passages, questions, choices) — not just the summary
+        // description/instructions above — walked straight from the same Form.io schema
+        // FormioRendererComponent renders live for a student/admin preview.
+        const formioBlocks = parseFormioSchema(exercise.formSchemaJson);
+        if (formioBlocks.length > 0) {
+          writer.spacer(8);
+          for (const block of formioBlocks) writer.renderFormioBlock(block);
+        }
       }
     }
 
@@ -221,6 +304,30 @@ class PdfWriter {
         break;
       case 'audio':
         await this.renderAudioAttachment(block, doc);
+        break;
+    }
+  }
+
+  renderFormioBlock(block: FormioBlock): void {
+    switch (block.kind) {
+      case 'passage':
+        this.text(block.text, { size: 11 });
+        this.spacer(6);
+        break;
+      case 'prompt':
+        this.text(block.label, { size: 11, color: rgb(0.13, 0.11, 0.21) });
+        this.text('_______________________________________', { size: 11, indent: 10, color: rgb(0.6, 0.6, 0.6) });
+        this.spacer(4);
+        break;
+      case 'choice':
+        this.text(block.label, { size: 11, color: rgb(0.13, 0.11, 0.21) });
+        for (const option of block.options) {
+          // Plain ASCII checkbox/radio markers, not Unicode ☐/○ — those fall outside pdf-lib's
+          // standard-font WinAnsi encoding and would just vanish (see sanitizeForPdf) exactly
+          // like the emoji bug this file already fixed once.
+          this.text(`${block.multi ? '[ ]' : '( )'}  ${option}`, { size: 11, indent: 14 });
+        }
+        this.spacer(4);
         break;
     }
   }

@@ -92,7 +92,12 @@ public sealed record LessonLinkedExerciseDto(
     /// the PDF export (2026-08-10 — "lesson and exercises are part of the PDF too") can use one
     /// already-loaded response, rather than a summary list plus N per-exercise detail fetches.</summary>
     string? Description = null,
-    string? Instructions = null);
+    string? Instructions = null,
+    /// <summary>The raw Form.io schema (2026-08-10) — the same JSON `FormioRendererComponent`
+    /// renders live for a student/admin preview. The PDF export walks its `components` tree
+    /// itself (questions, options, passages) rather than showing only the Instructions/
+    /// Description summary, so "the full exercise" actually appears in the exported PDF.</summary>
+    string? FormSchemaJson = null);
 
 public interface ILessonLinkedExercisesQuery
 {

@@ -73,6 +73,7 @@ export interface LessonLinkedExerciseDto {
   isArchived: boolean;
   description: string | null;
   instructions: string | null;
+  formSchemaJson: string | null;
 }
 
 export interface LessonAiFixProposal {
