@@ -82,6 +82,9 @@
           <sp-admin-button variant="primary" appearance="outline" size="sm" [disabled]="bulkRunning()" (clicked)="bulkGenerateActivity()">
             {{ bulkRunning() ? 'Working…' : 'Generate 1 Exercise each' }}
           </sp-admin-button>
+          <sp-admin-button variant="primary" appearance="outline" size="sm" [disabled]="bulkRunning()" (clicked)="bulkAiReview()">
+            {{ bulkRunning() ? 'Working…' : '🤖 Review with AI (selected)' }}
+          </sp-admin-button>
           <sp-admin-button variant="danger" appearance="outline" size="sm" [disabled]="bulkRunning()" (clicked)="bulkDelete()">
             {{ bulkRunning() ? 'Working…' : 'Delete selected' }}
           </sp-admin-button>
@@ -97,6 +100,13 @@
           @case ('sourceMode') { <sp-admin-badge tone="neutral">{{ $any(row).sourceMode }}</sp-admin-badge> }
           @case ('reviewStatus') {
             <sp-admin-badge [tone]="statusTone($any(row).reviewStatus)">{{ $any(row).reviewStatus }}</sp-admin-badge>
+          }
+          @case ('aiReview') {
+            @if (aiReviewHasIssues($any(row))) {
+              <span [title]="aiReviewTooltip($any(row))" style="cursor:help; font-size:16px;">
+                ⚠️ {{ aiReviewFindings($any(row)).length }}
+              </span>
+            }
           }
           @case ('createdAt') { {{ $any(row).createdAt | date:'short' }} }
           @case ('actions') {

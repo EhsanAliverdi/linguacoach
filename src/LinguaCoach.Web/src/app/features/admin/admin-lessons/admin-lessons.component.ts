@@ -12,6 +12,7 @@ import {
   LessonDto,
   LESSON_REVIEW_STATUSES,
   LessonContentQualityIssuesResult,
+  LessonAiReviewFinding,
 } from '../../../core/models/admin-lesson.models';
 import { RESOURCE_BANK_CEFR_LEVELS } from '../../../core/models/admin-resource-import.models';
 import { IssuesSummary } from '../../../core/models/admin-repair.models';
@@ -38,6 +39,19 @@ import {
 const PAGE_SIZE = 20;
 
 interface BulkItemResult { success: boolean; title: string; error: string | null; }
+
+/** Mirrors admin-lesson-detail.component.ts's own copy — see that file's doc comment for why
+ *  either casing must be accepted (a real bug, fixed 2026-08-10: findings saved before that fix
+ *  were PascalCase). */
+function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewFinding {
+  const get = (camel: string, pascal: string) => (raw[camel] ?? raw[pascal]) as string | undefined;
+  return {
+    category: (get('category', 'Category') ?? 'Content') as LessonAiReviewFinding['category'],
+    severity: (get('severity', 'Severity') ?? 'Suggestion') as LessonAiReviewFinding['severity'],
+    summary: get('summary', 'Summary') ?? '',
+    detail: get('detail', 'Detail') ?? null,
+  };
+}
 
 /**
  * Phase H3 — Lesson foundation admin page. Reviewable teaching/explanation blocks generated
@@ -75,9 +89,33 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
     { key: 'skill', label: 'Skill / Subskill' },
     { key: 'sourceMode', label: 'Source' },
     { key: 'reviewStatus', label: 'Status' },
+    { key: 'aiReview', label: 'AI Review' },
     { key: 'createdAt', label: 'Created' },
     { key: 'actions', label: 'Actions', align: 'right' },
   ];
+
+  // ── AI Review issue indicator (2026-08-11) — a hover icon per row when the Lesson's latest AI
+  // Review found something (NeedsWork/Fail), so an admin can spot problem Lessons across the
+  // whole list without opening each one. Deliberately silent for Pass/never-reviewed — the ask
+  // was "if any issue found", not a status column for every Lesson.
+  aiReviewFindings(item: LessonDto): LessonAiReviewFinding[] {
+    if (!item.aiReviewFindingsJson) return [];
+    try {
+      return (JSON.parse(item.aiReviewFindingsJson) as Record<string, unknown>[]).map(normalizeAiReviewFinding);
+    } catch {
+      return [];
+    }
+  }
+
+  aiReviewHasIssues(item: LessonDto): boolean {
+    return !!item.aiReviewVerdict && item.aiReviewVerdict !== 'Pass' && this.aiReviewFindings(item).length > 0;
+  }
+
+  aiReviewTooltip(item: LessonDto): string {
+    const findings = this.aiReviewFindings(item);
+    const header = `AI Review: ${item.aiReviewVerdict} (${findings.length} issue${findings.length === 1 ? '' : 's'})`;
+    return [header, ...findings.map(f => `[${f.severity} · ${f.category}] ${f.summary}`)].join('\n');
+  }
 
   lessonsBulkEditMode = signal(false);
   onLessonsBulkEditModeChange(enabled: boolean): void {
@@ -363,5 +401,14 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
 
   bulkDelete(): void {
     this.runBulk('deletions', item => this.lessonSvc.archive([item.id]));
+  }
+
+  // 2026-08-11 — bulk AI Review across selected Lessons. Same content/media/structure/style/
+  // pedagogy audit as the single-Lesson "Review with AI" action, sequentially over the selection
+  // (continue-on-error, per runBulk's existing shape) so one Lesson's AI failure doesn't block the
+  // rest. loadAll() afterward (via runBulk) refreshes each row's aiReview* fields, which the
+  // AI Review column immediately reflects.
+  bulkAiReview(): void {
+    this.runBulk('AI reviews', item => this.lessonSvc.aiReview(item.id));
   }
 }

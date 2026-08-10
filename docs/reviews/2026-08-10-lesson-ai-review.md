@@ -446,3 +446,50 @@ save first for a review to reflect them.
 
 Review with AI and Fix with AI are now available from both the Lesson view and edit pages, with the
 edit page's "Apply" adapted to the draft-form context instead of saving directly.
+
+## Addendum 6 (2026-08-11): bulk AI Review + an issue indicator on the Lesson Library list
+
+User: bulk AI review for selected Lessons on `/admin/lesson-library`, and an icon (hover to see the
+issues) per row when a Lesson's latest review found something.
+
+### Bulk AI Review
+
+`AdminLessonsComponent` already had a `runBulk()` helper (sequential, continue-on-error, used by
+bulk approve/reject/generate/delete) — `bulkAiReview()` just reuses it:
+`this.runBulk('AI reviews', item => this.lessonSvc.aiReview(item.id))`. New "🤖 Review with AI
+(selected)" button in the selection bar. `runBulk` already reloads the list afterward, so every
+reviewed row's `aiReviewVerdict`/`aiReviewFindingsJson` (and therefore the new indicator below)
+refreshes automatically — no extra plumbing needed.
+
+### Issue indicator (hover icon) in the table
+
+New "AI Review" column. Deliberately silent unless there's something to flag — a never-reviewed or
+clean-Pass Lesson shows nothing, matching the literal ask ("if any issue found"), not a status
+badge for every row. When the latest review is `NeedsWork`/`Fail` with at least one finding, the
+cell shows `⚠️ N` (N = finding count) with a native `title` tooltip listing every finding's
+`[severity · category] summary`, so an admin sees the actual issues on hover without opening the
+Lesson. Reuses the same `normalizeAiReviewFinding()` casing-tolerant parser as the Lesson detail/
+edit pages (duplicated per this codebase's existing convention for these list/detail/edit siblings)
+so a Lesson reviewed before the 2026-08-10 PascalCase/camelCase fix still displays correctly here
+too.
+
+### Files changed
+
+- `src/LinguaCoach.Web/src/app/features/admin/admin-lessons/admin-lessons.component.ts` —
+  `normalizeAiReviewFinding`, `aiReviewFindings`/`aiReviewHasIssues`/`aiReviewTooltip`,
+  `bulkAiReview()`, new `aiReview` table column.
+- `.../admin-lessons.component.html` — bulk button, `@case ('aiReview')` cell.
+- `.../admin-lessons.component.spec.ts` (new, 4 tests) — no issues shown for never-reviewed/Pass;
+  issues shown and tooltip populated for NeedsWork (including legacy PascalCase JSON); bulk action
+  calls `aiReview` for every selected Lesson.
+
+### Verification
+
+- Frontend: `tsc --noEmit` and production build clean; new spec 4/4 green.
+- No backend changes — reuses the existing `POST .../ai-review` endpoint per selected Lesson.
+- Not run: Playwright (per standing instruction).
+
+### Final verdict
+
+Admins can now run AI Review across a whole selection at once from the Lesson Library, and spot
+which Lessons have open issues (and what they are) directly from the list without opening each one.
