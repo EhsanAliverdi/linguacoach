@@ -13,7 +13,7 @@ import { RepairableItemSummary } from '../../../core/models/admin-repair.models'
 function makeLesson(overrides: Partial<LessonDto> = {}): LessonDto {
   return {
     id: 'lesson-1', title: 'Countries', body: '<p>Body.</p>',
-    examplesJson: '[]', commonMistakesJson: '[]', usageNotes: null,
+    examplesJson: '[]', commonMistakesJson: '[]', rememberJson: '[]', usageNotes: null,
     cefrLevel: 'A1', skill: 'Vocabulary', subskill: null,
     contextTagsJson: '[]', focusTagsJson: '[]', difficultyBand: 1, estimatedMinutes: 5,
     sourceMode: 'Manual', generationProvider: null, generationModel: null, reviewStatus: 'Approved',
@@ -42,7 +42,7 @@ describe('AdminLessonAuditComponent', () => {
       })),
       proposeAiFix: jasmine.createSpy('proposeAiFix').and.returnValue(of<LessonAiFixProposal>({
         lessonId: 'lesson-1', explanation: 'Fixed it.', title: 'Countries (fixed)', body: '<p>Fixed body.</p>',
-        examples: [], commonMistakes: [], usageNotes: null, provider: 'gemini', model: null,
+        examples: [], commonMistakes: [], remember: [], usageNotes: null, provider: 'gemini', model: null,
       })),
       update: jasmine.createSpy('update').and.returnValue(of(makeLesson())),
       ...overrides,

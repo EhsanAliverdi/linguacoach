@@ -193,9 +193,17 @@ public sealed class LessonMediaGapFillServiceTests : IDisposable
             Guid id, Stream fileStream, string contentType, CancellationToken ct = default) =>
             Task.FromResult<GeneratedMediaAssetDto?>(null);
 
-        public Task<GeneratedMediaAssetDto?> RegenerateAsync(
-            Guid id, string newSourceText, IReadOnlyList<string>? tags, string? content, CancellationToken ct = default) =>
+        public Task<RegeneratePreviewResultDto?> RegeneratePreviewAsync(
+            Guid id, string newSourceText, CancellationToken ct = default) =>
+            throw new NotSupportedException("Not used by LessonMediaGapFillService.");
+
+        public Task<GeneratedMediaAssetDto?> RegenerateConfirmAsync(
+            Guid id, RegenerateConfirmRequest request, CancellationToken ct = default) =>
             Task.FromResult<GeneratedMediaAssetDto?>(null);
+
+        public Task<ImageEditChatResultDto> EditChatAsync(
+            Guid id, ImageEditChatRequest request, CancellationToken ct = default) =>
+            throw new NotSupportedException("Not used by LessonMediaGapFillService.");
     }
 
     private sealed class StubProviderResolver : IAiProviderResolver

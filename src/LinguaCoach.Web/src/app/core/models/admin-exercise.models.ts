@@ -21,6 +21,11 @@ export interface ExerciseDto {
   id: string;
   title: string;
   description: string | null;
+  /** 2026-08-13 — read-only, derived server-side from formSchemaJson's own "instructions" content
+   *  component (Exercise no longer stores this separately — see that entity's own doc comments).
+   *  Not an editable field anymore and not meant for display either: the rendered form already
+   *  shows this text inline as part of the schema. Kept only for callers that still want the plain
+   *  text (e.g. the PDF export). */
   instructions: string;
   activityType: string;
   patternKey: string | null;
@@ -58,6 +63,12 @@ export interface ExerciseDto {
   canLaunchOnceApproved: boolean;
   launchUnsupportedReason: string | null;
   isArchived: boolean;
+  /** 2026-08-12 — the admin-authored Form.io schema with inline per-component "quiz" annotations
+   *  (correct answers set via the shared builder's Quiz tab), mirroring
+   *  AdminPlacementItemDto.authoringSchemaJson. Seeds the edit page's builder when present; null
+   *  for Exercises authored before this field existed (their formSchemaJson/scoringRulesJson stay
+   *  independently correct — this is only the round-trippable "how the admin set them" record). */
+  authoringSchemaJson: string | null;
 }
 
 export interface ExerciseListResult {
@@ -87,7 +98,6 @@ export interface GenerateExerciseResult {
 
 export interface UpdateExerciseRequestBody {
   title: string;
-  instructions: string;
   description?: string | null;
   formSchemaJson?: string | null;
   answerKeyJson?: string | null;
@@ -100,6 +110,10 @@ export interface UpdateExerciseRequestBody {
   focusTags?: string[] | null;
   difficultyBand?: number | null;
   estimatedMinutes?: number | null;
+  /** 2026-08-12 — when set (the edit page's live builder schema, with inline "quiz" annotations),
+   *  the backend derives formSchemaJson/scoringRulesJson from this via IFormIoQuizSchemaSplitter
+   *  instead of using those two fields directly. */
+  authoringSchemaJson?: string | null;
 }
 
 // ── Phase K5 — "Generate Exercises from Lesson" with an admin-picked count/type per Exercise.
@@ -134,6 +148,9 @@ export interface ExercisePreviewComponentResult {
   isCorrect: boolean;
   pointsEarned: number;
   maxPoints: number;
+  /** 2026-08-13 — resolved from the component's own CorrectFeedback/IncorrectFeedback/
+   *  OptionFeedback (ComponentFeedbackResolver). Null only when correct with no CorrectFeedback set. */
+  feedback: string | null;
 }
 export interface ExercisePreviewSubmitRequestBody {
   answers: Record<string, unknown>;

@@ -24,7 +24,10 @@ import {
   SpAdminSelectComponent,
   SpAdminTableColumn,
   SpAdminTableFilter,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTreeTableComponent,
+  cefrLevelColor,
+  skillColor,
 } from '../../../design-system/admin';
 import { AdminApiService } from '../../../core/services/admin.api.service';
 import {
@@ -67,6 +70,7 @@ import { SpAdminSkillGraphNodeDetailsComponent } from './node-details-slide-over
     SpAdminGraphCardComponent,
     SpAdminSkillGraphVizComponent,
     SpAdminSkillGraphNodeDetailsComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTreeTableComponent,
   ],
 })
@@ -226,15 +230,13 @@ export class AdminSkillGraphComponent implements OnInit {
   coverage = signal<SkillGraphCoverageEntry[]>([]);
   coverageGaps = computed(() => this.coverage().filter(c => c.hasGap));
 
-  // Sprint 14.4 — coverage heatmap (replaces the flat table). Row color per CEFR level, matching
-  // the standalone design reference; skills come from the taxonomy so column order is stable.
-  private readonly cefrColors: Record<string, string> = {
-    A1: '#13B07C', A2: '#10B5A4', B1: '#5B4BE8', B2: '#B45CF0', C1: '#FF7A59', C2: '#F0982C',
-  };
+  // Sprint 14.4 — coverage heatmap (replaces the flat table). Row color per CEFR level — the same
+  // app-wide A1/A2 green, B1/B2 purple, C1/C2 orange rule every other CEFR badge uses (see
+  // taxonomy-colors.ts) — skills come from the taxonomy so column order is stable.
   heatmapRows = computed<SpAdminHeatmapRow[]>(() =>
-    this.cefrLevelOptions().map(o => ({ key: o.value, label: o.value, color: this.cefrColors[o.value] })));
+    this.cefrLevelOptions().map(o => ({ key: o.value, label: o.value, color: cefrLevelColor(o.value).text })));
   heatmapColumns = computed<SpAdminHeatmapColumn[]>(() =>
-    this.skillOptions().map(o => ({ key: o.value, label: o.value })));
+    this.skillOptions().map(o => ({ key: o.value, label: o.value, color: skillColor(o.value).text })));
   heatmapCells = computed<SpAdminHeatmapCell[]>(() =>
     this.coverage().map(e => ({
       rowKey: e.cefrLevel,

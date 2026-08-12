@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Linq;
 using LinguaCoach.Application.Media;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -111,16 +112,55 @@ public sealed class AdminGeneratedMediaController : ControllerBase
         }
     }
 
-    // POST api/admin/generated-media/{id}/regenerate
-    // AI-regenerates an existing asset in place from a new/edited prompt — same storage key, same
-    // cost-logged pipeline as POST /generated-media, but overwrites instead of creating a new row.
-    [HttpPost("{id:guid}/regenerate")]
-    public async Task<IActionResult> Regenerate(Guid id, [FromBody] RegenerateMediaRequestBody body, CancellationToken ct)
+    // POST api/admin/generated-media/{id}/regenerate-preview
+    // AI-generates a replacement from a new/edited prompt but persists nothing — the admin
+    // previews the result and explicitly confirms (POST .../regenerate-confirm) or discards it.
+    [HttpPost("{id:guid}/regenerate-preview")]
+    public async Task<IActionResult> RegeneratePreview(Guid id, [FromBody] RegeneratePreviewRequestBody body, CancellationToken ct)
     {
         try
         {
-            var result = await _mediaService.RegenerateAsync(id, body.SourceText, body.Tags, body.Content, ct);
+            var result = await _mediaService.RegeneratePreviewAsync(id, body.SourceText, ct);
             return result is null ? NotFound() : Ok(result);
+        }
+        catch (GeneratedMediaGenerationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/generated-media/{id}/regenerate-confirm
+    // Persists a result previously returned by regenerate-preview — same storage key, so every
+    // Lesson embedding this asset picks up the new file with no Lesson-side change. Never calls
+    // the AI provider itself (the preview call already did, and was already cost-logged).
+    [HttpPost("{id:guid}/regenerate-confirm")]
+    public async Task<IActionResult> RegenerateConfirm(Guid id, [FromBody] RegenerateConfirmRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _mediaService.RegenerateConfirmAsync(
+                id, new RegenerateConfirmRequest(body.DataUrl, body.SourceText, body.Tags, body.Content), ct);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (GeneratedMediaGenerationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/generated-media/{id}/edit-chat
+    // One turn of the Media Editor's "Chat with AI" image-edit panel — sends an instruction against
+    // a reference image and returns a preview (never written to the asset). The admin accepts a
+    // result via the existing replace-file endpoint, or keeps chatting.
+    [HttpPost("{id:guid}/edit-chat")]
+    public async Task<IActionResult> EditChat(Guid id, [FromBody] ImageEditChatRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var history = (body.History ?? []).Select(t => new ImageEditChatTurn(t.Role, t.Text)).ToList();
+            var result = await _mediaService.EditChatAsync(
+                id, new ImageEditChatRequest(history, body.Message, body.ReferenceImageDataUrl), ct);
+            return Ok(result);
         }
         catch (GeneratedMediaGenerationException ex)
         {
@@ -149,6 +189,13 @@ public sealed class AdminGeneratedMediaController : ControllerBase
     public sealed record UpdateMediaAssetRequestBody(
         string SourceText, IReadOnlyList<string>? Tags = null, string? Content = null);
 
-    public sealed record RegenerateMediaRequestBody(
-        string SourceText, IReadOnlyList<string>? Tags = null, string? Content = null);
+    public sealed record RegeneratePreviewRequestBody(string SourceText);
+
+    public sealed record RegenerateConfirmRequestBody(
+        string DataUrl, string SourceText, IReadOnlyList<string>? Tags = null, string? Content = null);
+
+    public sealed record ImageEditChatTurnBody(string Role, string Text);
+
+    public sealed record ImageEditChatRequestBody(
+        string Message, IReadOnlyList<ImageEditChatTurnBody>? History = null, string? ReferenceImageDataUrl = null);
 }

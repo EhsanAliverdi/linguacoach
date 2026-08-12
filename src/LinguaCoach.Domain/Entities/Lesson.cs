@@ -25,6 +25,14 @@ public sealed class Lesson : BaseEntity
 
     /// <summary>JSON array of common-mistake strings.</summary>
     public string CommonMistakesJson { get; private set; } = "[]";
+
+    /// <summary>2026-08-11 — JSON array of "key takeaway" recap strings, shown as its own
+    /// student-facing section (mirroring <see cref="ExamplesJson"/>/<see cref="CommonMistakesJson"/>).
+    /// Added after several Lessons were found with an inline "Remember:" recap list baked into
+    /// <see cref="Body"/> prose — that pattern class (a recap list an admin/AI naturally wants to
+    /// write) deserved the same structured treatment Examples/CommonMistakes already got, rather
+    /// than staying free-form prose that only ever lived in Body.</summary>
+    public string RememberJson { get; private set; } = "[]";
     public string? UsageNotes { get; private set; }
 
     public string? CefrLevel { get; private set; }
@@ -118,7 +126,8 @@ public sealed class Lesson : BaseEntity
         int? estimatedMinutes = null,
         string? generationProvider = null,
         string? generationModel = null,
-        Guid? createdByUserId = null)
+        Guid? createdByUserId = null,
+        string rememberJson = "[]")
     {
         ValidateAuthorableFields(title, body, cefrLevel, difficultyBand, estimatedMinutes);
 
@@ -132,6 +141,7 @@ public sealed class Lesson : BaseEntity
         FocusTagsJson = string.IsNullOrWhiteSpace(focusTagsJson) ? "[]" : focusTagsJson;
         ExamplesJson = string.IsNullOrWhiteSpace(examplesJson) ? "[]" : examplesJson;
         CommonMistakesJson = string.IsNullOrWhiteSpace(commonMistakesJson) ? "[]" : commonMistakesJson;
+        RememberJson = string.IsNullOrWhiteSpace(rememberJson) ? "[]" : rememberJson;
         UsageNotes = usageNotes?.Trim();
         DifficultyBand = difficultyBand;
         EstimatedMinutes = estimatedMinutes;
@@ -160,7 +170,8 @@ public sealed class Lesson : BaseEntity
         string contextTagsJson,
         string focusTagsJson,
         int? difficultyBand,
-        int? estimatedMinutes)
+        int? estimatedMinutes,
+        string? rememberJson = null)
     {
         ValidateAuthorableFields(title, body, cefrLevel, difficultyBand, estimatedMinutes);
 
@@ -168,6 +179,7 @@ public sealed class Lesson : BaseEntity
         Body = body.Trim();
         ExamplesJson = string.IsNullOrWhiteSpace(examplesJson) ? "[]" : examplesJson;
         CommonMistakesJson = string.IsNullOrWhiteSpace(commonMistakesJson) ? "[]" : commonMistakesJson;
+        RememberJson = string.IsNullOrWhiteSpace(rememberJson) ? "[]" : rememberJson;
         UsageNotes = usageNotes?.Trim();
         CefrLevel = cefrLevel?.Trim().ToUpperInvariant();
         Skill = skill?.Trim();

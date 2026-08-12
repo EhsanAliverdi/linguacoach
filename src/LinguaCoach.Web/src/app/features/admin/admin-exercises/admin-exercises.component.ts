@@ -28,6 +28,7 @@ import {
   SpAdminTableColumn,
   SpAdminTableComponent,
   SpAdminTableFilter,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
 
@@ -59,6 +60,7 @@ interface BulkItemResult { success: boolean; title: string; error: string | null
     SpAdminPageHeaderComponent,
     SpAdminTableActionsComponent,
     SpAdminTableComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
   ],
   templateUrl: './admin-exercises.component.html',

@@ -8,10 +8,12 @@ export interface SpAdminHeatmapRow {
   color?: string;
 }
 
-/** One column of the matrix (e.g. a skill). */
+/** One column of the matrix (e.g. a skill). `color` tints that column's header label (e.g. the
+ *  app-wide per-skill hue — see taxonomy-colors.ts); omit for the default muted header color. */
 export interface SpAdminHeatmapColumn {
   key: string;
   label: string;
+  color?: string;
 }
 
 /** One rowKey x columnKey data point. `value` drives cell color intensity (relative to the grid's max). */
@@ -59,7 +61,7 @@ export interface SpAdminHeatmapCell {
           <div class="sp-hmap-grid" [style.grid-template-columns]="'var(--sp-hmap-rowhead-w, 90px) repeat(' + columns.length + ', minmax(44px, 1fr))'">
             <div></div>
             @for (col of columns; track col.key) {
-              <div class="sp-hmap-colhead">{{ col.label }}</div>
+              <div class="sp-hmap-colhead" [style.color]="col.color || 'var(--sp-admin-text-muted,#8B85A0)'">{{ col.label }}</div>
             }
             @for (row of rows; track row.key) {
               <div class="sp-hmap-rowhead" [style.color]="row.color || 'var(--sp-admin-primary,#5B4BE8)'">{{ row.label }}</div>

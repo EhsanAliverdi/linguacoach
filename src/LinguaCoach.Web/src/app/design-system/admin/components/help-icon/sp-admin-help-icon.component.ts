@@ -62,6 +62,7 @@ import { AdminHelpContentService } from '../../../../core/services/admin-help-co
       [loading]="loading"
       [error]="error"
       size="sm"
+      aboveModal
       (closed)="close()"
     >
       <div class="sp-admin-help-icon-body" [innerHTML]="html"></div>
@@ -90,16 +91,76 @@ import { AdminHelpContentService } from '../../../../core/services/admin-help-co
       outline: 2px solid var(--sp-admin-primary,#5B4BE8);
       outline-offset: 2px;
     }
+    /*
+     * The help copy itself arrives as a raw HTML string (from help-content.json) and is inserted
+     * via [innerHTML] — Angular's emulated style encapsulation never applies to nodes created that
+     * way (they don't carry the component's scoping attribute), so plain ".sp-admin-help-icon-body
+     * p { ... }" rules silently never match a single one of them. ::ng-deep drops the scoping
+     * attribute requirement on everything after it, which is the only way to reach that content —
+     * every rule below an ::ng-deep is therefore also unscoped/global by nature, so it's kept
+     * narrowly qualified under .sp-admin-help-icon-body to avoid leaking onto the rest of the app.
+     * Explicit text-transform:none + font-weight:400 resets guard against this picking up some
+     * unrelated ancestor's uppercase/bold styling now that scoping no longer isolates it.
+     */
     .sp-admin-help-icon-body {
       font-size: 13px;
       line-height: 1.6;
       color: var(--sp-admin-text,#0F172A);
+      text-transform: none;
+      font-weight: 400;
     }
-    .sp-admin-help-icon-body :first-child {
+    .sp-admin-help-icon-body ::ng-deep :first-child {
       margin-top: 0;
     }
-    .sp-admin-help-icon-body :last-child {
+    .sp-admin-help-icon-body ::ng-deep :last-child {
       margin-bottom: 0;
+    }
+    .sp-admin-help-icon-body ::ng-deep p {
+      margin: 0 0 12px;
+      text-transform: none;
+      font-weight: 400;
+    }
+    .sp-admin-help-icon-body ::ng-deep strong {
+      color: var(--sp-admin-text,#0F172A);
+      font-weight: 700;
+      text-transform: none;
+    }
+    .sp-admin-help-icon-body ::ng-deep em {
+      color: var(--sp-admin-text-muted,#64748B);
+      font-style: italic;
+      font-weight: 400;
+    }
+    .sp-admin-help-icon-body ::ng-deep code {
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 400;
+      text-transform: none;
+      background: var(--sp-admin-surface-subtle,#FAFAFE);
+      border: 1px solid var(--sp-admin-border,#ECE9F5);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .sp-admin-help-icon-body ::ng-deep ul {
+      margin: 0 0 12px;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      list-style: disc;
+    }
+    .sp-admin-help-icon-body ::ng-deep li {
+      text-transform: none;
+      font-weight: 400;
+    }
+    .sp-admin-help-icon-body ::ng-deep li::marker {
+      color: var(--sp-admin-text-muted,#8B85A0);
+    }
+    @media (prefers-color-scheme: dark) {
+      .sp-admin-help-icon-body ::ng-deep strong { color: #F1F5F9; }
+      .sp-admin-help-icon-body ::ng-deep code {
+        background: #1F2937;
+        border-color: #374151;
+      }
     }
   `],
 })

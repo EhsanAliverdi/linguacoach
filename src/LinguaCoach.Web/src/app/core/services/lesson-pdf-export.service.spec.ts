@@ -21,6 +21,7 @@ function baseLesson(overrides: Partial<LessonDto> = {}): LessonDto {
     body: '<p>Hello world.</p><ul><li>Item one</li><li>Item two</li></ul>',
     examplesJson: '["An example sentence."]',
     commonMistakesJson: '["A common mistake."]',
+    rememberJson: '[]',
     usageNotes: 'Use this in context.',
     cefrLevel: 'A1',
     skill: 'Vocabulary',

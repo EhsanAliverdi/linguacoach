@@ -40,3 +40,59 @@
   border: 1px solid #e5e5e5;
   border-radius: 8px;
 }
+
+.sp-media-editor-panel--chat {
+  width: min(640px, 96vw);
+  height: min(720px, 92vh);
+}
+
+.sp-media-editor-chat-log {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px;
+  border: 1px solid #eee;
+  border-radius: 8px;
+  background: var(--sp-admin-surface-subtle, #FBFAFE);
+}
+
+.sp-media-editor-chat-turn {
+  align-self: flex-start;
+  max-width: 85%;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-media-editor-chat-turn--user {
+  align-self: flex-end;
+  background: var(--sp-admin-accent-subtle, #EEF2FF);
+}
+
+.sp-media-editor-chat-turn p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.sp-media-editor-chat-image {
+  max-width: 100%;
+  max-height: 280px;
+  border-radius: 8px;
+  align-self: flex-start;
+}
+
+.sp-media-editor-chat-input {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.sp-media-editor-chat-input sp-admin-textarea {
+  flex: 1;
+}

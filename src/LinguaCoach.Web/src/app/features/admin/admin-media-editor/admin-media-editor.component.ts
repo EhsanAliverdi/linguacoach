@@ -19,7 +19,15 @@ import {
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
 import { AdminGeneratedMediaService } from '../../../core/services/admin-generated-media.service';
-import { GeneratedMediaAssetDto, MediaUsageDto } from '../../../core/models/generated-media.models';
+import { GeneratedMediaAssetDto, ImageEditChatTurn, MediaUsageDto } from '../../../core/models/generated-media.models';
+
+/** One turn as shown in the "Chat with AI" panel — 'model' turns may carry an image (the AI's
+ *  edited result for that turn), which is what "Use this" accepts. */
+interface ChatDisplayTurn {
+  role: 'user' | 'model';
+  text: string;
+  imageDataUrl?: string;
+}
 
 /**
  * Phase 2 (2026-08-06 media editor plan) — full-page media editor, replacing the old metadata-only
@@ -70,10 +78,14 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
   replacingFile = signal(false);
   replaceFileError = signal('');
 
-  // Replace via AI regenerate
+  // Replace via AI regenerate — preview first, replace only once the admin explicitly confirms
+  // (2026-08-12 fix: this used to overwrite the live file the instant generation finished, with
+  // no chance to reject a bad result first).
   regeneratePrompt = '';
   regenerating = signal(false);
   regenerateError = signal('');
+  regeneratePreviewUrl = signal<string | null>(null);
+  confirmingRegenerate = signal(false);
 
   // Replace via full canvas editor — embedded Photopea (a genuine Photoshop-class editor: move
   // tool, selections, magic wand, layers, masks — well beyond what any MIT-licensed JS library
@@ -93,6 +105,18 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
   private photopeaAwaitingOpen = false;
   private photopeaMessageHandler = (event: MessageEvent) => this.onPhotopeaMessage(event);
   private photopeaTimeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
+  // ── Chat-based AI image edit ─────────────────────────────────────────────────────────
+  // A lightweight session, kept in this component's memory only — nothing is written to the
+  // asset until the admin explicitly accepts one of the AI's turns (which reuses the same
+  // replace-file endpoint Photopea's "Save & Replace" already uses). Closing the panel without
+  // accepting silently discards the session, same as leaving a regenerate prompt unsaved.
+  showChatEditor = signal(false);
+  chatMessages = signal<ChatDisplayTurn[]>([]);
+  chatInput = '';
+  chatSending = signal(false);
+  chatError = signal('');
+  acceptingChatImage = signal(false);
 
   constructor(
     private route: ActivatedRoute,
@@ -128,6 +152,7 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
     this.sourceText = asset.sourceText;
     this.tagsDraft = asset.tags.join(', ');
     this.regeneratePrompt = asset.sourceText;
+    this.regeneratePreviewUrl.set(null);
     // Replace/regenerate keep the same URL by design (that's what stops Lesson embeds from
     // breaking), so the browser has no other signal that the underlying bytes changed — bust its
     // cache explicitly every time we (re)apply a freshly-loaded asset.
@@ -200,22 +225,45 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
     });
   }
 
-  // ── Replace via AI regenerate ───────────────────────────────────────────────────────
-  regenerate(): void {
+  // ── Replace via AI regenerate (preview → confirm) ──────────────────────────────────
+  regeneratePreviewAction(): void {
     if (!this.regeneratePrompt.trim()) {
       this.regenerateError.set('A prompt is required.');
       return;
     }
     this.regenerating.set(true);
     this.regenerateError.set('');
-    this.mediaSvc.regenerate(this.id, { sourceText: this.regeneratePrompt.trim() }).subscribe({
-      next: asset => {
-        this.applyAsset(asset);
+    this.regeneratePreviewUrl.set(null);
+    this.mediaSvc.regeneratePreview(this.id, this.regeneratePrompt.trim()).subscribe({
+      next: result => {
         this.regenerating.set(false);
+        this.regeneratePreviewUrl.set(result.dataUrl);
       },
       error: err => {
         this.regenerating.set(false);
         this.regenerateError.set(err?.error?.error ?? 'Failed to regenerate.');
+      },
+    });
+  }
+
+  discardRegeneratePreview(): void {
+    this.regeneratePreviewUrl.set(null);
+  }
+
+  confirmRegenerate(): void {
+    const previewUrl = this.regeneratePreviewUrl();
+    if (!previewUrl || this.confirmingRegenerate()) return;
+    this.confirmingRegenerate.set(true);
+    this.regenerateError.set('');
+    this.mediaSvc.confirmRegenerate(this.id, { dataUrl: previewUrl, sourceText: this.regeneratePrompt.trim() }).subscribe({
+      next: asset => {
+        this.applyAsset(asset);
+        this.confirmingRegenerate.set(false);
+        this.regeneratePreviewUrl.set(null);
+      },
+      error: err => {
+        this.confirmingRegenerate.set(false);
+        this.regenerateError.set(err?.error?.error ?? 'Failed to save this regenerated file.');
       },
     });
   }
@@ -316,6 +364,82 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
         this.photopeaError.set(err?.error?.error ?? 'Failed to save edits.');
       },
     });
+  }
+
+  // ── Chat-based AI image edit ─────────────────────────────────────────────────────────
+  openChatEditor(): void {
+    const current = this.asset();
+    if (!current || current.mediaType !== 'Image') return;
+    this.chatMessages.set([]);
+    this.chatInput = '';
+    this.chatError.set('');
+    this.showChatEditor.set(true);
+  }
+
+  closeChatEditor(): void {
+    this.showChatEditor.set(false);
+    this.chatMessages.set([]);
+    this.chatInput = '';
+    this.chatError.set('');
+  }
+
+  sendChatMessage(): void {
+    const message = this.chatInput.trim();
+    if (!message || this.chatSending()) return;
+
+    // The reference image for this turn: the most recent AI-produced image if we're mid-session,
+    // otherwise omitted so the backend edits the asset's current stored file.
+    const priorTurns = this.chatMessages();
+    const lastModelImage = [...priorTurns].reverse().find(t => t.role === 'model' && t.imageDataUrl)?.imageDataUrl;
+    const history: ImageEditChatTurn[] = priorTurns.map(t => ({ role: t.role, text: t.text }));
+
+    this.chatMessages.set([...priorTurns, { role: 'user', text: message }]);
+    this.chatInput = '';
+    this.chatSending.set(true);
+    this.chatError.set('');
+
+    this.mediaSvc.editChat(this.id, { message, history, referenceImageDataUrl: lastModelImage ?? null }).subscribe({
+      next: result => {
+        this.chatSending.set(false);
+        this.chatMessages.set([
+          ...this.chatMessages(),
+          { role: 'model', text: result.responseText ?? '', imageDataUrl: result.imageDataUrl },
+        ]);
+      },
+      error: err => {
+        this.chatSending.set(false);
+        this.chatError.set(err?.error?.error ?? 'Failed to edit the image.');
+      },
+    });
+  }
+
+  /** Accepts one AI turn's image as the new file — same storage-key-preserving replace-file
+   *  endpoint every other "replace" path in this page uses. */
+  acceptChatImage(imageDataUrl: string): void {
+    if (this.acceptingChatImage()) return;
+    this.acceptingChatImage.set(true);
+    this.chatError.set('');
+
+    fetch(imageDataUrl)
+      .then(r => r.blob())
+      .then(blob => {
+        const file = new File([blob], 'ai-edit.png', { type: blob.type || 'image/png' });
+        this.mediaSvc.replaceFile(this.id, file).subscribe({
+          next: asset => {
+            this.applyAsset(asset);
+            this.acceptingChatImage.set(false);
+            this.closeChatEditor();
+          },
+          error: err => {
+            this.acceptingChatImage.set(false);
+            this.chatError.set(err?.error?.error ?? 'Failed to save this edit.');
+          },
+        });
+      })
+      .catch(() => {
+        this.acceptingChatImage.set(false);
+        this.chatError.set('Failed to prepare this edit for saving.');
+      });
   }
 
   ngOnDestroy(): void {

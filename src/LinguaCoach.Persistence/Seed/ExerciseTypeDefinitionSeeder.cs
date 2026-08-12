@@ -273,6 +273,16 @@ public static class ExerciseTypeDefinitionSeeder
         BankFirst("gap_fill", "Gap Fill", "Type the missing term from its definition. Vocabulary/Grammar resources only.", "vocabulary", "[\"grammar\"]", 1, 1, 1),
         BankFirst("multiple_choice_single", "Multiple Choice (Single Answer)", "Choose the correct meaning from AI-generated plausible-but-wrong options. Vocabulary/Grammar resources only.", "vocabulary", "[\"grammar\"]", 1, 1, 1),
         BankFirst("short_answer", "Short Answer", "Open-ended comprehension question over a passage/reference excerpt, requires manual or AI evaluation. Reading resources only.", "reading", "[]", 1, 1, 1),
+
+        // 2026-08-13 — added while fixing 14 Exercises found mislabeled "gap_fill" (real
+        // mechanism: reorder/spelling, not a gapFillCloze component at all — see
+        // ExerciseLaunchEligibility.SupportedActivityTypes's own doc comment). Both are real,
+        // deterministically-scored, launchable Form.io renderer types (stock reorder datagrid /
+        // shared/formio/components/spelling-drill.component.ts) — seeded disabled (Ready, not
+        // BankFirst) since neither has an automatic Lesson-generation composer yet; admin-authored/
+        // converted only until one ships, same convention as every other disabled catalog entry.
+        Ready("reorder_words", "Reorder Words", "Drag the words into the correct order to form a sentence — deterministic word-order scoring (Form.io reorder datagrid). No automatic Lesson-generation composer yet.", "grammar", "[]", "Formio", "formio", "deterministic_or_ai", "", null, null, 3, false, false),
+        Ready("spelling_drill", "Spelling Drill", "Type a word letter by letter into its own boxes, scored as an exact match. No automatic Lesson-generation composer yet.", "vocabulary", "[]", "Formio", "formio", "deterministic_or_ai", "", null, null, 2, false, false),
     ];
 
     public static async Task SeedAsync(LinguaCoachDbContext db, ILogger logger, CancellationToken ct = default)

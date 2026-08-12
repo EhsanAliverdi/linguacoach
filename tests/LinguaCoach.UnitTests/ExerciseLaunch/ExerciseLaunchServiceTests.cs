@@ -209,7 +209,11 @@ public sealed class ExerciseLaunchServiceTests : IDisposable
     [Fact]
     public async Task Launch_rejected_for_unsupported_activity_type()
     {
-        var activity = SeedActivity(activityType: "short_answer");
+        // 2026-08-13 — "short_answer" moved into ExerciseLaunchEligibility.SupportedActivityTypes
+        // (it's deterministically scored the same as every other supported type when its own
+        // ScoringRulesJson doesn't require manual/AI evaluation — see that whitelist's own doc
+        // comment), so a still-genuinely-unsupported type is needed here to exercise this branch.
+        var activity = SeedActivity(activityType: "long_form_essay");
         var module = SeedModule(activity: activity);
 
         var result = await _sut.LaunchAsync(Request(module.Id, Guid.NewGuid()));

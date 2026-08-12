@@ -2,7 +2,10 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { GenerateMediaRequestBody, GeneratedMediaAssetDto, MediaUsageDto, UpdateMediaAssetRequestBody } from '../models/generated-media.models';
+import {
+  GenerateMediaRequestBody, GeneratedMediaAssetDto, ImageEditChatRequestBody, ImageEditChatResultDto,
+  MediaUsageDto, RegenerateConfirmRequestBody, RegeneratePreviewResultDto, UpdateMediaAssetRequestBody,
+} from '../models/generated-media.models';
 
 @Injectable({ providedIn: 'root' })
 export class AdminGeneratedMediaService {
@@ -51,7 +54,19 @@ export class AdminGeneratedMediaService {
     return this.http.post<GeneratedMediaAssetDto>(`${this.base}/${id}/replace-file`, form);
   }
 
-  regenerate(id: string, body: { sourceText: string; tags?: string[] | null; content?: string | null }): Observable<GeneratedMediaAssetDto> {
-    return this.http.post<GeneratedMediaAssetDto>(`${this.base}/${id}/regenerate`, body);
+  /** Generates a replacement from a new/edited prompt but persists nothing — preview only.
+   *  Call confirmRegenerate() with the result's dataUrl to actually replace the file. */
+  regeneratePreview(id: string, sourceText: string): Observable<RegeneratePreviewResultDto> {
+    return this.http.post<RegeneratePreviewResultDto>(`${this.base}/${id}/regenerate-preview`, { sourceText });
+  }
+
+  confirmRegenerate(id: string, body: RegenerateConfirmRequestBody): Observable<GeneratedMediaAssetDto> {
+    return this.http.post<GeneratedMediaAssetDto>(`${this.base}/${id}/regenerate-confirm`, body);
+  }
+
+  /** One turn of the "Chat with AI" image-edit panel — preview only, writes nothing until the
+   *  admin accepts a result via replaceFile(). */
+  editChat(id: string, body: ImageEditChatRequestBody): Observable<ImageEditChatResultDto> {
+    return this.http.post<ImageEditChatResultDto>(`${this.base}/${id}/edit-chat`, body);
   }
 }

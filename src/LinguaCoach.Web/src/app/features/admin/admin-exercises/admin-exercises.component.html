@@ -72,7 +72,7 @@
               </sp-admin-badge>
             }
           }
-          @case ('cefrLevel') { {{ $any(row).cefrLevel ?? '—' }} }
+          @case ('cefrLevel') { <sp-admin-taxonomy-badge type="cefr" [value]="$any(row).cefrLevel" showEmptyDash /> }
           @case ('lessonId') { {{ $any(row).lessonId ? 'Linked' : '—' }} }
           @case ('reviewStatus') {
             <sp-admin-badge [tone]="statusTone($any(row).reviewStatus)">{{ $any(row).reviewStatus }}</sp-admin-badge>

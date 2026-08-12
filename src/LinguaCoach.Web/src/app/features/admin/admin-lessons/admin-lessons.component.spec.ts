@@ -11,7 +11,7 @@ import { LessonDto, LessonAiReviewResult, LessonListResult } from '../../../core
 function makeLesson(overrides: Partial<LessonDto> = {}): LessonDto {
   return {
     id: 'lesson-1', title: 'Countries', body: '<p>Body.</p>',
-    examplesJson: '[]', commonMistakesJson: '[]', usageNotes: null,
+    examplesJson: '[]', commonMistakesJson: '[]', rememberJson: '[]', usageNotes: null,
     cefrLevel: 'A1', skill: 'Vocabulary', subskill: null,
     contextTagsJson: '[]', focusTagsJson: '[]', difficultyBand: 1, estimatedMinutes: 5,
     sourceMode: 'Manual', generationProvider: null, generationModel: null, reviewStatus: 'Approved',

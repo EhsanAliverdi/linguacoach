@@ -31,6 +31,7 @@ import {
   SpAdminTableColumn,
   SpAdminTableComponent,
   SpAdminTableFilter,
+  SpAdminTaxonomyBadgeComponent,
 } from '../../../design-system/admin';
 
 /** Phase H3 — UnifiedResourceBankItemType's member names match PublishedResourceType (backend
@@ -91,6 +92,7 @@ const PAGE_SIZE = 20;
     SpAdminPageHeaderComponent,
     SpAdminTableActionsComponent,
     SpAdminTableComponent,
+    SpAdminTaxonomyBadgeComponent,
   ],
   templateUrl: './admin-resource-bank-unified.component.html',
 })

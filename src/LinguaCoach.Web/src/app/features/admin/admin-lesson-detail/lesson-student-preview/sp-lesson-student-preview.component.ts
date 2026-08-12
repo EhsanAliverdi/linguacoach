@@ -97,6 +97,17 @@ function parseJsonStringArray(json: string | null | undefined): string[] {
         </div>
       }
 
+      @if (rememberHtmls.length > 0) {
+        <div class="sp-card" style="padding:14px;border-left:3px solid var(--sp-vocabulary,#6d28d9)">
+          <p style="font-size:12px;font-weight:700;color:var(--sp-muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px">Remember</p>
+          <ul style="margin:0;padding-left:18px;font-size:14px;color:var(--sp-ink)">
+            @for (point of rememberHtmls; track $index) {
+              <li [innerHTML]="point"></li>
+            }
+          </ul>
+        </div>
+      }
+
       <button type="button" class="sp-button-primary" style="width:100%" disabled>Start practice</button>
     </div>
   `,
@@ -117,6 +128,7 @@ export class SpLessonStudentPreviewComponent {
   usageNotesHtml: SafeHtml | null = null;
   exampleHtmls: SafeHtml[] = [];
   commonMistakeHtmls: SafeHtml[] = [];
+  rememberHtmls: SafeHtml[] = [];
 
   @Input({ required: true })
   set lesson(value: LessonDto) {
@@ -125,6 +137,7 @@ export class SpLessonStudentPreviewComponent {
     this.usageNotesHtml = value.usageNotes ? this.trustHtml(value.usageNotes) : null;
     this.exampleHtmls = parseJsonStringArray(value.examplesJson).map(e => this.trustHtml(e));
     this.commonMistakeHtmls = parseJsonStringArray(value.commonMistakesJson).map(m => this.trustHtml(m));
+    this.rememberHtmls = parseJsonStringArray(value.rememberJson).map(r => this.trustHtml(r));
   }
   get lesson(): LessonDto {
     return this._lesson;

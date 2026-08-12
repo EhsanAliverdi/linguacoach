@@ -56,7 +56,7 @@ public sealed class AdminModulePreviewService : IAdminModulePreviewQuery, IAdmin
                 var exercise = exerciseById[l.ExerciseId];
                 var eligibility = ExerciseLaunchEligibility.Evaluate(exercise);
                 return new ModulePreviewExerciseDto(
-                    exercise.Id, exercise.Title, exercise.Instructions, exercise.ActivityType,
+                    exercise.Id, exercise.Title, FormIoInstructionsExtractor.Extract(exercise.FormSchemaJson), exercise.ActivityType,
                     exercise.RendererType.ToString(), exercise.FormSchemaJson, exercise.EstimatedMinutes,
                     eligibility.CanLaunch, eligibility.UnsupportedReason);
             })
@@ -86,17 +86,15 @@ public sealed class AdminModulePreviewService : IAdminModulePreviewQuery, IAdmin
                 Scored: false, UnscorableReason: eligibility.UnsupportedReason,
                 ScorePercent: null, AllCorrect: null, Components: [], FeedbackMessage: null);
 
-        ScoringRulesDocument? document;
-        try
-        {
-            document = JsonSerializer.Deserialize<ScoringRulesDocument>(exercise.ScoringRulesJson!);
-        }
-        catch (JsonException)
-        {
-            document = null;
-        }
-
-        if (document?.Components is not { Count: > 0 } components)
+        // 2026-08-13 — same fix as AdminExercisePreviewService: parse via
+        // FormIoQuizAnnotationCodec.ParseScoringRules (case-insensitive "components"/property
+        // matching) instead of a raw JsonSerializer.Deserialize<ScoringRulesDocument> with no
+        // options, and resolve per-component feedback from each rule's own
+        // CorrectFeedback/IncorrectFeedback/OptionFeedback via ComponentFeedbackResolver rather
+        // than the old whole-exercise FeedbackPlanJson lookup, which no longer matches what the
+        // Quiz tab authors per component.
+        var components = FormIoQuizAnnotationCodec.ParseScoringRules(exercise.ScoringRulesJson);
+        if (components.Count == 0)
             return new ModulePreviewSubmitResult(
                 Scored: false, UnscorableReason: "This activity has no usable scoring rules.",
                 ScorePercent: null, AllCorrect: null, Components: [], FeedbackMessage: null);
@@ -106,36 +104,22 @@ public sealed class AdminModulePreviewService : IAdminModulePreviewQuery, IAdmin
         {
             var value = request.Answers.TryGetValue(key, out var v) ? v : default;
             var scored = ComponentAnswerScorer.Score(key, rule, value);
-            results.Add(new ModulePreviewComponentResult(key, scored.IsCorrect, scored.PointsEarned, scored.MaxPoints));
+            var feedback = ComponentFeedbackResolver.Resolve(rule, scored);
+            results.Add(new ModulePreviewComponentResult(key, scored.IsCorrect, scored.PointsEarned, scored.MaxPoints, feedback));
         }
 
         var totalEarned = results.Sum(r => r.PointsEarned);
         var totalMax = results.Sum(r => r.MaxPoints);
         var scorePercent = totalMax > 0 ? totalEarned / totalMax * 100.0 : 0.0;
         var allCorrect = results.Count > 0 && results.All(r => r.IsCorrect);
-
-        var feedbackMessage = ExtractFeedbackMessage(exercise.FeedbackPlanJson, allCorrect);
+        var correctCount = results.Count(r => r.IsCorrect);
+        var feedbackMessage = allCorrect
+            ? "Nice work — all correct!"
+            : $"{correctCount} of {results.Count} correct — see the feedback under each question.";
 
         return new ModulePreviewSubmitResult(
             Scored: true, UnscorableReason: null, ScorePercent: scorePercent, AllCorrect: allCorrect,
             Components: results, FeedbackMessage: feedbackMessage);
-    }
-
-    private static string? ExtractFeedbackMessage(string? feedbackPlanJson, bool allCorrect)
-    {
-        if (string.IsNullOrWhiteSpace(feedbackPlanJson)) return null;
-        try
-        {
-            using var doc = JsonDocument.Parse(feedbackPlanJson);
-            var prop = allCorrect ? "correctFeedback" : "incorrectFeedback";
-            return doc.RootElement.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.String
-                ? el.GetString()
-                : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 
     private static IReadOnlyList<string> ParseStringArray(string? json)

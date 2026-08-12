@@ -1111,6 +1111,10 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("approved_at_utc");
 
+                    b.Property<string>("AuthoringSchemaJson")
+                        .HasColumnType("text")
+                        .HasColumnName("authoring_schema_json");
+
                     b.Property<string>("CefrLevel")
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
@@ -1169,11 +1173,6 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("generation_provider");
-
-                    b.Property<string>("Instructions")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("instructions");
 
                     b.Property<bool>("IsArchived")
                         .ValueGeneratedOnAdd()
@@ -3407,6 +3406,13 @@ namespace LinguaCoach.Persistence.Migrations
                     b.Property<string>("RejectionReason")
                         .HasColumnType("text")
                         .HasColumnName("rejection_reason");
+
+                    b.Property<string>("RememberJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("[]")
+                        .HasColumnName("remember_json");
 
                     b.Property<string>("ReviewNotes")
                         .HasColumnType("text")

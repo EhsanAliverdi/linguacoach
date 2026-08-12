@@ -10,6 +10,15 @@ export interface QuizScoringRule {
   correctAnswer?: string;
   correctAnswers?: string[];
   points?: number;
+  /** 2026-08-12 — optional per-question feedback text, authored in the same Quiz tab. Backend-only,
+   *  shown in the admin Preview as Student / Module preview flows (ComponentFeedbackResolver) —
+   *  never sent to the real student runtime. */
+  correctFeedback?: string;
+  incorrectFeedback?: string;
+  /** 2026-08-13 — optional feedback per wrong single/multiple-choice option, keyed by the Form.io
+   *  option value. Wins over incorrectFeedback when the student picked that specific option.
+   *  Authored via the Quiz tab's "Feedback per wrong answer" grid (single/multiple choice only). */
+  optionFeedback?: Record<string, string>;
 }
 
 export interface QuizAnnotation {
@@ -25,7 +34,7 @@ export interface QuizAnnotation {
 
 const CHOICE_SINGLE_TYPES = new Set(['radio', 'select']);
 const CHOICE_MULTI_TYPES = new Set(['selectboxes']);
-const TEXT_TYPES = new Set(['textfield', 'textarea']);
+const TEXT_TYPES = new Set(['textfield', 'textarea', 'spellingDrill']);
 const CONTAINER_ARRAY_PROPS = ['components', 'columns', 'rows'] as const;
 
 /** Derives each enabled component's final `quiz.rule.kind` (and, for the checkbox/text-mode
@@ -46,19 +55,39 @@ function walkArray(nodes: any): void {
   }
 }
 
+/** The Quiz tab's "Feedback per wrong answer" field is a Form.io datagrid, so the builder's live
+ *  data shape is an array of `{value, feedback}` rows, not the `Record<string,string>` the
+ *  finalized/saved shape uses (and what ComponentFeedbackResolver expects server-side). Drops rows
+ *  with no option picked or blank feedback text. */
+function finalizeOptionFeedback(rows: unknown): Record<string, string> | undefined {
+  if (!Array.isArray(rows)) return undefined;
+  const result: Record<string, string> = {};
+  for (const row of rows) {
+    const value = row?.value?.trim();
+    const feedback = row?.feedback?.trim();
+    if (value && feedback) result[value] = feedback;
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 function walkComponent(component: any): void {
   if (component.quiz?.enabled === true) {
     const quiz: QuizAnnotation = component.quiz;
     const points = quiz.rule?.points ?? 1;
+    // Carried through unchanged regardless of type — unlike kind/correctAnswer(s), feedback text
+    // isn't derived from the component type, so it's not part of any of the branches below.
+    const correctFeedback = quiz.rule?.correctFeedback?.trim() || undefined;
+    const incorrectFeedback = quiz.rule?.incorrectFeedback?.trim() || undefined;
+    const optionFeedback = finalizeOptionFeedback((quiz.rule as any)?.optionFeedback);
 
     if (CHOICE_SINGLE_TYPES.has(component.type)) {
-      component.quiz.rule = { kind: 'single_choice', correctAnswer: quiz.rule?.correctAnswer, points };
+      component.quiz.rule = { kind: 'single_choice', correctAnswer: quiz.rule?.correctAnswer, points, correctFeedback, incorrectFeedback, optionFeedback };
     } else if (CHOICE_MULTI_TYPES.has(component.type)) {
-      component.quiz.rule = { kind: 'multiple_choice', correctAnswers: quiz.rule?.correctAnswers ?? [], points };
+      component.quiz.rule = { kind: 'multiple_choice', correctAnswers: quiz.rule?.correctAnswers ?? [], points, correctFeedback, incorrectFeedback, optionFeedback };
     } else if (component.type === 'checkbox') {
-      component.quiz.rule = { kind: 'multiple_choice', correctAnswers: [quiz.correctBoolAnswer ?? 'false'], points };
+      component.quiz.rule = { kind: 'multiple_choice', correctAnswers: [quiz.correctBoolAnswer ?? 'false'], points, correctFeedback, incorrectFeedback };
     } else if (TEXT_TYPES.has(component.type)) {
-      component.quiz.rule = { kind: quiz.matchMode === 'text_exact' ? 'text_exact' : 'text_normalized', correctAnswer: quiz.rule?.correctAnswer, points };
+      component.quiz.rule = { kind: quiz.matchMode === 'text_exact' ? 'text_exact' : 'text_normalized', correctAnswer: quiz.rule?.correctAnswer, points, correctFeedback, incorrectFeedback };
     } else {
       // Not a scorable type — never leave a stray quiz annotation Form.io might have carried over.
       delete component.quiz;
@@ -133,4 +162,19 @@ export function countScoredComponents(schema: any): { scored: number; total: num
       }
     }
   }
+}
+
+/** 2026-08-13 — one question, one number: used by FormioRendererComponent/FormioBuilderComponent's
+ *  showQuestionNumbers and admin-exercise-detail's Answer key list, kept in sync manually across
+ *  all three (one's a live-DOM/builder-instance walk, the other's a JSON-schema walk). Covers
+ *  every "quiz"-annotation-scorable type (radio/select/selectboxes/checkbox/textfield/textarea)
+ *  plus a reorder-enabled stock "datagrid" (ScoringRuleKinds.OrderedSequence, e.g. reorder_words/
+ *  reorder_paragraphs — scored as a whole component, not per-annotation, but still "one question,
+ *  one number" the same as everything else). gapFillCloze is handled separately by its caller
+ *  (each blank is its own question — see GapFillClozeComponent.numberBlanks()). */
+export function isNumberableQuestion(component: { type?: string; reorder?: boolean } | null | undefined): boolean {
+  if (!component) return false;
+  if (component.type === 'datagrid') return component.reorder === true;
+  return CHOICE_SINGLE_TYPES.has(component.type as string) || CHOICE_MULTI_TYPES.has(component.type as string)
+    || component.type === 'checkbox' || TEXT_TYPES.has(component.type as string);
 }

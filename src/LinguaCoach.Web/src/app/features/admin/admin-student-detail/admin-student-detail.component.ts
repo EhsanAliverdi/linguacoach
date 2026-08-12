@@ -39,6 +39,7 @@ import {
   SpAdminTableComponent,
   SpAdminTabItem,
   SpAdminTabsComponent,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
 import type { SpAdminTableColumn } from '../../../design-system/admin';
@@ -83,6 +84,7 @@ interface StudentEditForm {
     SpAdminSlideOverComponent,
     SpAdminTableComponent,
     SpAdminTabsComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
   ],
   templateUrl: './admin-student-detail.component.html',

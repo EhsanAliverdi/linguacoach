@@ -1,6 +1,8 @@
 using FluentAssertions;
 using LinguaCoach.Application.Exercises;
 using LinguaCoach.Infrastructure.Exercises;
+using LinguaCoach.Infrastructure.FormIo;
+using LinguaCoach.Infrastructure.Onboarding;
 using LinguaCoach.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +27,7 @@ public sealed class ExerciseCommandHandlerTests : IDisposable
         _db.Database.EnsureCreated();
 
         _createHandler = new AdminCreateExerciseHandler(_db);
-        _updateHandler = new AdminUpdateExerciseHandler(_db);
+        _updateHandler = new AdminUpdateExerciseHandler(_db, new FormIoQuizSchemaSplitter(), new FormIoSchemaValidationService());
         _approveHandler = new AdminApproveExerciseHandler(_db);
         _rejectHandler = new AdminRejectExerciseHandler(_db);
     }
@@ -158,14 +160,19 @@ public sealed class ExerciseCommandHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Editing_an_approved_activity_is_blocked()
+    /// <summary>2026-08-13 — editing an Approved Exercise used to be blocked outright (reject
+    /// first). That forced an admin to lose the approval trail just to fix a typo or an answer key
+    /// mistake, so it's now allowed — and, since the content just changed, the edit resubmits it
+    /// (PendingReview) rather than silently leaving it Approved with unreviewed changes.</summary>
+    public async Task Editing_an_approved_activity_is_allowed_and_resubmits_for_review()
     {
         var created = await _createHandler.HandleAsync(ManualCommand());
         await _approveHandler.HandleAsync(new ApproveExerciseCommand(created.Id, null));
 
-        var act = async () => await _updateHandler.HandleAsync(new UpdateExerciseCommand(
+        var updated = await _updateHandler.HandleAsync(new UpdateExerciseCommand(
             created.Id, "New title", "New instructions.", null, null, null, null, null, null, null, null, null, null, null, null));
 
-        await act.Should().ThrowAsync<ExerciseValidationException>();
+        updated.Title.Should().Be("New title");
+        updated.ReviewStatus.Should().Be("PendingReview");
     }
 }

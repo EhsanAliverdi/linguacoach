@@ -127,6 +127,27 @@ public sealed class LessonContentQualityValidationServiceTests : IDisposable
         issues.Should().Contain(i => i.Code == LessonContentQualityCodes.ExerciseAnswerUnsupportedByTranscript);
     }
 
+    /// <summary>2026-08-13 regression — found live: a linked Exercise with no answer key at all
+    /// (AnswerKeyJson null, a normal state for plenty of legitimate Exercise types) crashed the
+    /// whole endpoint with ArgumentNullException instead of just skipping that one row —
+    /// JsonSerializer.Deserialize throws ArgumentNullException (not JsonException) for a null
+    /// json string, so the existing `catch (JsonException)` guard never caught it.</summary>
+    [Fact]
+    public async Task Does_not_throw_when_a_linked_exercise_has_no_answer_key()
+    {
+        var lesson = SeedLessonWithAudio(AudioBody(Script));
+        _db.Exercises.Add(new Exercise(
+            title: "Open response", instructions: "Answer it.", activityType: "short_answer",
+            rendererType: ExerciseRendererType.Formio, sourceMode: ExerciseSourceMode.Manual,
+            answerKeyJson: null, lessonId: lesson.Id));
+        _db.SaveChanges();
+        var sut = new LessonContentQualityValidationService(_db);
+
+        var act = async () => await sut.ValidateAllAsync();
+
+        await act.Should().NotThrowAsync();
+    }
+
     [Fact]
     public async Task Does_not_flag_an_answer_that_is_present_in_the_transcript()
     {

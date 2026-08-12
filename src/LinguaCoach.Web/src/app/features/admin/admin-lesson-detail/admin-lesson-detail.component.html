@@ -6,6 +6,9 @@
   </sp-admin-button>
   @if (item()) {
     <sp-admin-button variant="neutral" appearance="outline" (clicked)="openStudentPreview()">View as Student</sp-admin-button>
+    <sp-admin-button variant="neutral" appearance="outline" [disabled]="exportingPdf()" (clicked)="exportPdf(item()!)">
+      {{ exportingPdf() ? 'Exporting…' : '⬇ Export as PDF' }}
+    </sp-admin-button>
     <sp-admin-button variant="primary" appearance="outline" (clicked)="goToEdit()">Edit</sp-admin-button>
   }
 </sp-admin-page-header>
@@ -63,26 +66,51 @@
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Classification" description="Admin metadata — never shown to the student." />
       <div style="padding: 20px;" class="sp-admin-form-stack">
-        <div class="sp-admin-form-row--3col">
-          <sp-admin-form-field label="CEFR level">{{ d.cefrLevel ?? '—' }}</sp-admin-form-field>
-          <sp-admin-form-field label="Skill">{{ d.skill ?? '—' }}</sp-admin-form-field>
-          <sp-admin-form-field label="Subskill">{{ d.subskill ?? '—' }}</sp-admin-form-field>
+        <div class="sp-admin-classification-grid">
+          <sp-admin-form-field label="CEFR level" size="sm"><sp-admin-taxonomy-badge type="cefr" [value]="d.cefrLevel" showEmptyDash /></sp-admin-form-field>
+          <sp-admin-form-field label="Skill" size="sm"><sp-admin-taxonomy-badge type="skill" [value]="d.skill" showEmptyDash /></sp-admin-form-field>
+          <sp-admin-form-field label="Subskill" size="sm"><sp-admin-taxonomy-badge type="subskill" [value]="d.subskill" [skill]="d.skill" showEmptyDash /></sp-admin-form-field>
+          <sp-admin-form-field label="Difficulty band" size="sm">
+            @if (d.difficultyBand !== null) {
+              <sp-admin-badge tone="neutral" appearance="outline" size="sm">{{ d.difficultyBand }} / 5</sp-admin-badge>
+            } @else {
+              <span class="sp-admin-text-muted">—</span>
+            }
+          </sp-admin-form-field>
+          <sp-admin-form-field label="Estimated minutes" size="sm">
+            @if (d.estimatedMinutes !== null) {
+              <sp-admin-badge tone="neutral" appearance="outline" size="sm">⏱ {{ d.estimatedMinutes }} min</sp-admin-badge>
+            } @else {
+              <span class="sp-admin-text-muted">—</span>
+            }
+          </sp-admin-form-field>
         </div>
-        <div class="sp-admin-form-row">
-          @if (contextTagsFor(d).length > 0) {
-            <sp-admin-form-field label="Context tags">
-              @for (tag of contextTagsFor(d); track tag) { <sp-admin-badge tone="neutral" appearance="outline" size="sm">{{ tag }}</sp-admin-badge> }
-            </sp-admin-form-field>
+
+        @if (contextTagsFor(d).length > 0 || focusTagsFor(d).length > 0) {
+          <div class="sp-admin-form-row">
+            @if (contextTagsFor(d).length > 0) {
+              <sp-admin-form-field label="Context tags" size="sm">
+                @for (tag of contextTagsFor(d); track tag) { <sp-admin-badge tone="neutral" appearance="outline" size="sm">{{ tag }}</sp-admin-badge> }
+              </sp-admin-form-field>
+            }
+            @if (focusTagsFor(d).length > 0) {
+              <sp-admin-form-field label="Focus tags" size="sm">
+                @for (tag of focusTagsFor(d); track tag) { <sp-admin-badge tone="purple" appearance="outline" size="sm">{{ tag }}</sp-admin-badge> }
+              </sp-admin-form-field>
+            }
+          </div>
+        }
+
+        <div class="sp-admin-classification-node">
+          <div class="sp-admin-classification-node-label">Skill Graph node</div>
+          @if (d.skillGraphNodeId) {
+            <sp-admin-badge tone="info" appearance="soft" style="cursor:pointer;" (click)="openSkillGraphNodeDetails()">
+              🔗 View node
+            </sp-admin-badge>
+          } @else {
+            <span class="sp-admin-text-muted">Not linked to a Skill Graph node</span>
           }
-          @if (focusTagsFor(d).length > 0) {
-            <sp-admin-form-field label="Focus tags">
-              @for (tag of focusTagsFor(d); track tag) { <sp-admin-badge tone="purple" appearance="outline" size="sm">{{ tag }}</sp-admin-badge> }
-            </sp-admin-form-field>
-          }
-        </div>
-        <div class="sp-admin-form-row">
-          <sp-admin-form-field label="Difficulty band">{{ d.difficultyBand ?? '—' }}</sp-admin-form-field>
-          @if (d.estimatedMinutes !== null) { <sp-admin-form-field label="Estimated minutes">{{ d.estimatedMinutes }}</sp-admin-form-field> }
+          <span class="sp-admin-classification-node-hint">What this Lesson is linked to — click to see what it unlocks and what it needs as a prerequisite.</span>
         </div>
       </div>
     </sp-admin-card>
@@ -127,6 +155,19 @@
       </div>
     </sp-admin-card>
 
+    <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+      <sp-admin-section-header slot="header" title="Remember" [count]="rememberFor(d).length" />
+      <div style="padding: 20px;">
+        @if (rememberFor(d).length > 0) {
+          <ul>
+            @for (r of rememberHtmls(); track $index) { <li [innerHTML]="r"></li> }
+          </ul>
+        } @else {
+          <p class="sp-admin-hint">No recap points.</p>
+        }
+      </div>
+    </sp-admin-card>
+
     @if (d.usageNotes) {
       <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
         <sp-admin-section-header slot="header" title="Usage notes" />
@@ -137,7 +178,25 @@
     }
 
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
-      <sp-admin-section-header slot="header" title="Review & status" />
+      <sp-admin-section-header slot="header" title="Review & status">
+        @if (d.reviewStatus !== 'Rejected') {
+          <sp-admin-button slot="actions" variant="danger" appearance="outline" [disabled]="rejecting()" (clicked)="openRejectModal()">
+            Reject
+          </sp-admin-button>
+        }
+        <sp-admin-button slot="actions" variant="primary" appearance="outline" [disabled]="aiReviewing()" (clicked)="runAiReview(d.id)">
+          {{ aiReviewing() ? 'Reviewing…' : '🤖 Review with AI' }}
+        </sp-admin-button>
+        @if (d.isArchived) {
+          <sp-admin-button slot="actions" variant="neutral" appearance="outline" [disabled]="archiving()" (clicked)="restoreItem()">
+            {{ archiving() ? 'Working…' : 'Restore' }}
+          </sp-admin-button>
+        } @else {
+          <sp-admin-button slot="actions" variant="danger" appearance="outline" [disabled]="archiving()" (clicked)="deleteItem()">
+            {{ archiving() ? 'Working…' : 'Delete' }}
+          </sp-admin-button>
+        }
+      </sp-admin-section-header>
       <div style="padding: 20px;" class="sp-admin-form-stack">
         <div class="sp-admin-form-row">
           <sp-admin-form-field label="Status">
@@ -159,27 +218,12 @@
           }
         </sp-admin-form-field>
 
-        @if (d.reviewStatus === 'Rejected' && d.rejectionReason) {
+        @if (d.rejectionReason) {
           <sp-admin-form-field label="Rejection reason"><sp-admin-badge tone="danger">{{ d.rejectionReason }}</sp-admin-badge></sp-admin-form-field>
         }
         @if (d.reviewNotes) { <sp-admin-form-field label="Review notes">{{ d.reviewNotes }}</sp-admin-form-field> }
         <sp-admin-form-field label="Created">{{ d.createdAt | date:'medium' }}</sp-admin-form-field>
 
-        @if (d.reviewStatus !== 'Rejected') {
-          <sp-admin-form-field label="Rejection reason" hint="Required only if you use Reject below">
-            <sp-admin-textarea [(ngModel)]="rejectReasonDraft" placeholder="Why this Lesson is being rejected" />
-          </sp-admin-form-field>
-        }
-      </div>
-    </sp-admin-card>
-
-    <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
-      <sp-admin-section-header slot="header" title="Actions" />
-      <div style="padding: 20px;">
-        <p class="sp-admin-hint" style="margin-bottom:0.5rem;">
-          A Module linking this Lesson to its Exercises is created (or extended) automatically every
-          time you generate Exercises — there is no separate "Generate Module" step.
-        </p>
         @if (aiReviewError()) { <sp-admin-alert variant="error">{{ aiReviewError() }}</sp-admin-alert> }
         <div class="sp-admin-form-actions" style="flex-wrap:wrap;">
           @if (d.reviewStatus !== 'Approved') {
@@ -187,32 +231,9 @@
               {{ approving() ? 'Approving…' : 'Approve' }}
             </sp-admin-button>
           }
-          @if (d.reviewStatus !== 'Rejected') {
-            <sp-admin-button variant="danger" appearance="outline" [disabled]="rejecting()" (clicked)="rejectSelected()">
-              {{ rejecting() ? 'Rejecting…' : 'Reject' }}
-            </sp-admin-button>
-          }
-          <sp-admin-button variant="primary" appearance="outline" (clicked)="openGenerate()">
-            Generate Exercises
-          </sp-admin-button>
-          <sp-admin-button variant="neutral" appearance="outline" [disabled]="exportingPdf()" (clicked)="exportPdf(d)">
-            {{ exportingPdf() ? 'Exporting…' : '⬇ Export as PDF' }}
-          </sp-admin-button>
-          <sp-admin-button variant="primary" appearance="outline" [disabled]="aiReviewing()" (clicked)="runAiReview(d.id)">
-            {{ aiReviewing() ? 'Reviewing…' : '🤖 Review with AI' }}
-          </sp-admin-button>
           @if (d.aiReviewVerdict) {
             <sp-admin-button variant="neutral" appearance="ghost" (clicked)="openLastAiReview(d)">
               Last review: {{ d.aiReviewVerdict }} ({{ d.aiReviewedAtUtc | date:'yyyy-MM-dd HH:mm' }})
-            </sp-admin-button>
-          }
-          @if (d.isArchived) {
-            <sp-admin-button variant="neutral" appearance="outline" [disabled]="archiving()" (clicked)="restoreItem()">
-              {{ archiving() ? 'Working…' : 'Restore' }}
-            </sp-admin-button>
-          } @else {
-            <sp-admin-button variant="danger" appearance="outline" [disabled]="archiving()" (clicked)="deleteItem()">
-              {{ archiving() ? 'Working…' : 'Delete' }}
             </sp-admin-button>
           }
         </div>
@@ -221,28 +242,68 @@
 
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Linked Exercises"
-        description="Every Exercise generated from (mandatorily linked to) this Lesson." />
-      <div style="padding: 20px;">
-        @if (linkedExercises().length === 0) {
-          <p class="sp-admin-hint" style="font-style:italic; margin:0;">No Exercises generated from this Lesson yet.</p>
-        } @else {
-          <ul style="margin:0; padding-left:0; list-style:none; display:flex; flex-direction:column; gap:8px;">
-            @for (ex of linkedExercises(); track ex.id) {
-              <li style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <a [routerLink]="['/admin/exercises', ex.id]">{{ ex.title }}</a>
-                <sp-admin-badge tone="neutral" appearance="soft">{{ ex.activityType }}</sp-admin-badge>
-                <sp-admin-badge [tone]="statusTone(ex.reviewStatus)">{{ ex.reviewStatus }}</sp-admin-badge>
-                @if (ex.isArchived) { <sp-admin-badge tone="neutral">Archived</sp-admin-badge> }
-              </li>
-            }
-          </ul>
-        }
+        description="Every Exercise generated from (mandatorily linked to) this Lesson.">
+        <sp-admin-button slot="actions" variant="primary" appearance="outline" (clicked)="openGenerate()">
+          Generate Exercises
+        </sp-admin-button>
+      </sp-admin-section-header>
+      <div style="padding: 16px 18px 0;">
+        <p class="sp-admin-hint" style="margin:0;">
+          A Module linking this Lesson to its Exercises is created (or extended) automatically every
+          time you generate Exercises — there is no separate "Generate Module" step.
+        </p>
       </div>
+      <sp-admin-table
+        [flush]="true" variant="data" density="comfortable" minWidth="600px"
+        [columns]="exerciseColumns" [rows]="filteredLinkedExercises()"
+        [searchable]="true" searchPlaceholder="Search title…"
+        [searchValue]="exerciseSearchQuery()" (searchChange)="onExerciseSearchChange($event)"
+        [filters]="exercisesFilters()" (filterChange)="onExercisesFilterChange($event)"
+        [rowClickable]="true" (rowClick)="onExerciseRowClick($event)"
+        emptyMessage="No Exercises generated from this Lesson yet."
+      >
+        <ng-template #cell let-row let-col="col">
+          @switch (col.key) {
+            @case ('title') {
+              {{ $any(row).title }}
+              @if ($any(row).isArchived) { <sp-admin-badge tone="neutral" appearance="outline" size="sm">Archived</sp-admin-badge> }
+            }
+            @case ('activityType') { <sp-admin-badge tone="neutral" appearance="soft">{{ $any(row).activityType }}</sp-admin-badge> }
+            @case ('reviewStatus') { <sp-admin-badge [tone]="statusTone($any(row).reviewStatus)">{{ $any(row).reviewStatus }}</sp-admin-badge> }
+            @case ('actions') {
+              <span (click)="$event.stopPropagation()">
+                <sp-admin-table-actions [richActions]="exerciseRowActions($any(row))" (actionSelected)="onExerciseRowAction($event, $any(row))" />
+              </span>
+            }
+            @default { {{ $any(row)[col.key] }} }
+          }
+        </ng-template>
+      </sp-admin-table>
     </sp-admin-card>
 
   }
 
 </sp-admin-page-body>
+
+<!-- ── Reject modal — reason is required, shown in the Review & status card once saved ────── -->
+<sp-admin-modal [open]="rejectModalOpen()" title="Reject this Lesson" variant="form" (closed)="closeRejectModal()">
+
+  <div class="sp-admin-form-stack">
+    <sp-admin-form-field label="Reason" [required]="true">
+      <sp-admin-textarea [(ngModel)]="rejectReasonDraft" placeholder="Why this Lesson is being rejected" />
+    </sp-admin-form-field>
+  </div>
+
+  @if (actionError()) { <sp-admin-alert variant="error">{{ actionError() }}</sp-admin-alert> }
+
+  <div slot="footer">
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="closeRejectModal()">Cancel</sp-admin-button>
+    <sp-admin-button variant="danger" [disabled]="rejecting()" (clicked)="rejectSelected()">
+      {{ rejecting() ? 'Rejecting…' : 'Reject' }}
+    </sp-admin-button>
+  </div>
+
+</sp-admin-modal>
 
 <!-- ── Phase K5 — Generate Exercises modal: admin picks a count per type ──────────────────── -->
 <sp-admin-modal [open]="generateModalOpen()" title="Generate Exercises" variant="form" (closed)="closeGenerate()">
@@ -289,6 +350,25 @@
     <app-lesson-student-preview [lesson]="item()!" />
   }
 </sp-admin-modal>
+
+<!-- ── View as Student for one linked Exercise — read-only Form.io render, no answer key/scoring ── -->
+<sp-admin-modal [open]="exerciseStudentPreviewOpen()" title="View as Student" [subtitle]="exerciseStudentPreviewTitle()" size="lg" (closed)="closeExerciseStudentPreview()">
+  @if (exerciseStudentPreviewError()) {
+    <sp-admin-alert variant="error">{{ exerciseStudentPreviewError() }}</sp-admin-alert>
+  } @else if (exerciseStudentPreviewSchema()) {
+    <div class="sp-admin-formio-preview">
+      <app-formio-renderer [schema]="exerciseStudentPreviewSchema()" [disabled]="true" />
+    </div>
+  }
+</sp-admin-modal>
+
+<!-- ── Skill Graph node this Lesson is linked to — what it unlocks / its own prerequisites ──── -->
+<sp-admin-skill-graph-node-details-modal
+  [open]="skillGraphNodeDetailsOpen()" [nodeId]="item()?.skillGraphNodeId ?? null"
+  (closed)="closeSkillGraphNodeDetails()"
+  (view)="viewSkillGraphNode($event)"
+  (edit)="editSkillGraphNode($event)"
+/>
 
 <!-- ── AI Review results — content/media/structure/style/pedagogy audit ─────────────────────── -->
 <sp-admin-modal [open]="aiReviewOpen()" title="AI Review" size="lg" (closed)="closeAiReview()">
@@ -357,6 +437,15 @@
                       <p class="sp-admin-hint" style="margin:0 0 2px;">Common mistakes (proposed)</p>
                       <ul style="margin:0; padding-left:20px;">
                         @for (m of proposal.commonMistakes; track $index) { <li>{{ m }}</li> }
+                      </ul>
+                    </div>
+                  }
+
+                  @if (proposal.remember.length > 0) {
+                    <div>
+                      <p class="sp-admin-hint" style="margin:0 0 2px;">Remember (proposed)</p>
+                      <ul style="margin:0; padding-left:20px;">
+                        @for (r of proposal.remember; track $index) { <li>{{ r }}</li> }
                       </ul>
                     </div>
                   }

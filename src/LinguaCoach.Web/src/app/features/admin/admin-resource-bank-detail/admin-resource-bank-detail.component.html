@@ -59,9 +59,9 @@
         <sp-admin-form-field label="Type"><sp-admin-badge tone="info" appearance="soft">{{ typeLabel(d.type) }}</sp-admin-badge></sp-admin-form-field>
         <sp-admin-form-field label="Title"><strong>{{ d.title }}</strong></sp-admin-form-field>
         @if (d.summary) { <sp-admin-form-field label="Summary">{{ d.summary }}</sp-admin-form-field> }
-        <sp-admin-form-field label="CEFR level"><sp-admin-badge tone="neutral">{{ d.cefrLevel }}</sp-admin-badge></sp-admin-form-field>
-        @if (d.skill) { <sp-admin-form-field label="Skill">{{ d.skill }}</sp-admin-form-field> }
-        @if (d.subskill) { <sp-admin-form-field label="Subskill">{{ d.subskill }}</sp-admin-form-field> }
+        <sp-admin-form-field label="CEFR level"><sp-admin-taxonomy-badge type="cefr" [value]="d.cefrLevel" showEmptyDash /></sp-admin-form-field>
+        @if (d.skill) { <sp-admin-form-field label="Skill"><sp-admin-taxonomy-badge type="skill" [value]="d.skill" /></sp-admin-form-field> }
+        @if (d.subskill) { <sp-admin-form-field label="Subskill"><sp-admin-taxonomy-badge type="subskill" [value]="d.subskill" [skill]="d.skill" /></sp-admin-form-field> }
         @if (d.contextTags.length > 0) {
           <sp-admin-form-field label="Context tags">
             @for (tag of d.contextTags; track tag) { <sp-admin-badge tone="neutral" appearance="outline" size="sm">{{ tag }}</sp-admin-badge> }

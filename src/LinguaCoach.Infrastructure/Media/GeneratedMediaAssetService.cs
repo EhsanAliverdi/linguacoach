@@ -27,6 +27,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
     private const string AudioCategoryKey = "tts.media-generation";
     private const string ImageFeatureKey = "media.image-generation";
     private const string ImageCategoryKey = "image.media-generation";
+    private const string ImageEditFeatureKey = "media.image-editing";
 
     private readonly TtsProviderResolver _ttsResolver;
     private readonly ImageProviderResolver _imageResolver;
@@ -264,45 +265,131 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         return ToDto(asset);
     }
 
-    public async Task<GeneratedMediaAssetDto?> RegenerateAsync(
-        Guid id, string newSourceText, IReadOnlyList<string>? tags, string? content, CancellationToken ct = default)
+    // 2026-08-12: split from a single auto-committing RegenerateAsync into preview + confirm —
+    // an admin used to have the file overwritten the instant generation finished, with no chance
+    // to reject a bad result before it replaced the working asset. Now generation only ever
+    // produces a preview (nothing written to storage/DB); the admin explicitly confirms before
+    // anything is persisted, same accept-before-write shape as the chat-edit panel.
+    public async Task<RegeneratePreviewResultDto?> RegeneratePreviewAsync(
+        Guid id, string newSourceText, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(newSourceText))
+            throw new GeneratedMediaGenerationException("Source text is required.");
+
+        var asset = await _db.GeneratedMediaAssets.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (asset is null) return null;
+
+        byte[] bytes;
+        string contentType;
+        if (asset.MediaType == GeneratedMediaType.Audio)
+        {
+            var generated = await GenerateAudioBytesAsync(newSourceText, voiceOverride: null, targetLanguageCode: null, ct);
+            bytes = generated.Bytes;
+            contentType = generated.ContentType;
+        }
+        else
+        {
+            var generated = await GenerateImageBytesAsync(newSourceText, ct);
+            bytes = generated.Bytes;
+            contentType = generated.ContentType;
+        }
+
+        return new RegeneratePreviewResultDto($"data:{contentType};base64,{Convert.ToBase64String(bytes)}", contentType);
+    }
+
+    // Persists a previously-previewed result (see RegeneratePreviewAsync) — never calls the AI
+    // provider itself, so accepting a preview never double-generates or double-bills. Same
+    // storage-key-preserving write ReplaceFileAsync/ReplaceFile use.
+    public async Task<GeneratedMediaAssetDto?> RegenerateConfirmAsync(
+        Guid id, RegenerateConfirmRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.SourceText))
             throw new GeneratedMediaGenerationException("Source text is required.");
 
         var asset = await _db.GeneratedMediaAssets.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (asset is null) return null;
 
-        // Generate first, save to storage second — a failed/thrown generation must never touch the
-        // existing (still-good) file. If GenerateXBytesAsync throws, execution never reaches
-        // asset.ReplaceFile below, so the old image stays exactly as it was.
-        string newContentType;
-        if (asset.MediaType == GeneratedMediaType.Audio)
+        var (bytes, contentType) = ParseDataUrl(request.DataUrl);
+        var expectedPrefix = asset.MediaType == GeneratedMediaType.Audio ? "audio/" : "image/";
+        if (!contentType.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            var generated = await GenerateAudioBytesAsync(newSourceText, voiceOverride: null, targetLanguageCode: null, ct);
-            await using var ms = new MemoryStream(generated.Bytes);
-            await _storage.SaveAsync(asset.StorageKey, ms, generated.ContentType, ct);
-            newContentType = generated.ContentType;
-        }
-        else
-        {
-            var generated = await GenerateImageBytesAsync(newSourceText, ct);
-            await using var ms = new MemoryStream(generated.Bytes);
-            await _storage.SaveAsync(asset.StorageKey, ms, generated.ContentType, ct);
-            newContentType = generated.ContentType;
+            throw new GeneratedMediaGenerationException(
+                $"Cannot replace a {asset.MediaType} asset with a '{contentType}' file.");
         }
 
-        asset.ReplaceFile(newContentType);
+        await using (var ms = new MemoryStream(bytes))
+        {
+            await _storage.SaveAsync(asset.StorageKey, ms, contentType, ct);
+        }
+        asset.ReplaceFile(contentType);
 
         // Unsupplied tags/content keep the asset's existing values rather than being wiped —
         // regenerating with a tweaked prompt shouldn't silently blank out metadata the admin didn't
         // touch.
-        var effectiveTagsJson = tags is { Count: > 0 } ? ToTagsJson(tags) : asset.TagsJson;
-        var effectiveContent = content ?? asset.Content;
-        asset.UpdateMetadata(newSourceText, effectiveTagsJson, effectiveContent);
+        var effectiveTagsJson = request.Tags is { Count: > 0 } ? ToTagsJson(request.Tags) : asset.TagsJson;
+        var effectiveContent = request.Content ?? asset.Content;
+        asset.UpdateMetadata(request.SourceText, effectiveTagsJson, effectiveContent);
 
         await _db.SaveChangesAsync(ct);
         return ToDto(asset);
+    }
+
+    public async Task<ImageEditChatResultDto> EditChatAsync(
+        Guid id, ImageEditChatRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Message))
+            throw new GeneratedMediaGenerationException("A message is required.");
+
+        var asset = await _db.GeneratedMediaAssets.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct)
+            ?? throw new GeneratedMediaGenerationException("Media asset not found.");
+        if (asset.MediaType != GeneratedMediaType.Image)
+            throw new GeneratedMediaGenerationException("Chat-based editing is only available for images.");
+
+        byte[] referenceBytes;
+        string referenceContentType;
+        if (request.ReferenceImageDataUrl is not null)
+        {
+            (referenceBytes, referenceContentType) = ParseDataUrl(request.ReferenceImageDataUrl);
+        }
+        else
+        {
+            await using var stream = await _storage.ReadAsync(asset.StorageKey, ct);
+            await using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms, ct);
+            referenceBytes = ms.ToArray();
+            referenceContentType = asset.ContentType;
+        }
+
+        IImageGenerationService imageService;
+        ImageGenerationOptions options;
+        try
+        {
+            (imageService, options) = _imageResolver.Resolve(ImageFeatureKey, ImageCategoryKey);
+        }
+        catch (AiConfigurationUnavailableException ex)
+        {
+            throw new GeneratedMediaGenerationException(
+                $"Image editing is not configured. Ask an admin to set a provider under AI Config → Media Generation. ({ex.Message})");
+        }
+
+        var history = request.History.Select(t => new ImageEditTurn(t.Role, t.Text)).ToList();
+
+        var started = DateTime.UtcNow;
+        var result = await imageService.EditImageAsync(
+            history, request.Message, referenceBytes, referenceContentType, options, ct);
+        var durationMs = (long)(DateTime.UtcNow - started).TotalMilliseconds;
+
+        await LogUsageAsync(ImageEditFeatureKey, options.Model ?? "unknown", result.Provider, result.Success,
+            result.FailureReason, characterCount: 0, imageCount: 1, durationMs, ct);
+
+        if (!result.Success || result.ImageBytes is null || result.ImageBytes.Length == 0)
+        {
+            throw new GeneratedMediaGenerationException(
+                result.FailureReason ?? "Image editing failed for an unknown reason.");
+        }
+
+        var dataUrl = $"data:{result.ImageContentType};base64,{Convert.ToBase64String(result.ImageBytes)}";
+        return new ImageEditChatResultDto(dataUrl, result.ResponseText);
     }
 
     public async Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -371,6 +458,25 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
             // Usage logging must never block generation from succeeding.
             _logger.LogWarning(ex, "Failed to write usage log for {FeatureKey}", featureKey);
         }
+    }
+
+    /// <summary>Parses a <c>data:&lt;contentType&gt;;base64,&lt;bytes&gt;</c> URL — the shape the
+    /// Media Editor's chat panel sends back a previous turn's AI-produced image as, so it can be
+    /// used as the reference image for the next edit without a round trip through storage.</summary>
+    private static (byte[] Bytes, string ContentType) ParseDataUrl(string dataUrl)
+    {
+        const string prefix = "data:";
+        if (!dataUrl.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            throw new GeneratedMediaGenerationException("Reference image must be a data URL.");
+
+        var commaIndex = dataUrl.IndexOf(',');
+        if (commaIndex < 0)
+            throw new GeneratedMediaGenerationException("Malformed reference image data URL.");
+
+        var header = dataUrl[prefix.Length..commaIndex]; // "<contentType>;base64"
+        var contentType = header.Split(';')[0];
+        var base64 = dataUrl[(commaIndex + 1)..];
+        return (Convert.FromBase64String(base64), contentType);
     }
 
     private static string ToTagsJson(IReadOnlyList<string>? tags) =>

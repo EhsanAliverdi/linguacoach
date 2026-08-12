@@ -60,10 +60,17 @@
         <sp-admin-form-field label="Title"><strong>{{ d.title }}</strong></sp-admin-form-field>
         @if (d.description) { <sp-admin-form-field label="Description">{{ d.description }}</sp-admin-form-field> }
 
-        <sp-admin-form-field label="CEFR level">{{ d.cefrLevel ?? '—' }}</sp-admin-form-field>
-        <sp-admin-form-field label="Skill / subskill">{{ d.skill ?? '—' }} @if (d.subskill) { / {{ d.subskill }} }</sp-admin-form-field>
-        <sp-admin-form-field label="Difficulty band">{{ d.difficultyBand ?? '—' }}</sp-admin-form-field>
-        <sp-admin-form-field label="Estimated minutes">{{ d.estimatedMinutes ?? '—' }}</sp-admin-form-field>
+        <sp-admin-form-field label="CEFR level"><sp-admin-taxonomy-badge type="cefr" [value]="d.cefrLevel" showEmptyDash /></sp-admin-form-field>
+        <sp-admin-form-field label="Skill / subskill">
+          <sp-admin-taxonomy-badge type="skill" [value]="d.skill" showEmptyDash />
+          @if (d.subskill) { <sp-admin-taxonomy-badge type="subskill" [value]="d.subskill" [skill]="d.skill" /> }
+        </sp-admin-form-field>
+        <sp-admin-form-field label="Difficulty band">
+          @if (d.difficultyBand !== null) { <sp-admin-badge tone="neutral" appearance="outline" size="sm">{{ d.difficultyBand }} / 5</sp-admin-badge> } @else { <span class="sp-admin-text-muted">—</span> }
+        </sp-admin-form-field>
+        <sp-admin-form-field label="Estimated minutes">
+          @if (d.estimatedMinutes !== null) { <sp-admin-badge tone="neutral" appearance="outline" size="sm">⏱ {{ d.estimatedMinutes }} min</sp-admin-badge> } @else { <span class="sp-admin-text-muted">—</span> }
+        </sp-admin-form-field>
 
         <sp-admin-form-field label="Context tags" [hint]="parseTags(d.contextTagsJson).length === 0 ? 'None' : ''">
           @for (tag of parseTags(d.contextTagsJson); track tag) {
@@ -201,7 +208,6 @@
         @if (selectedExercise(); as exercise) {
           <sp-admin-form-field label="Practice">
             <h4>{{ exercise.title }}</h4>
-            <p>{{ exercise.instructions }}</p>
 
             @if (!exercise.canScore) {
               <sp-admin-alert variant="warning">
@@ -214,6 +220,7 @@
               <app-formio-renderer
                 [schema]="previewSchema()"
                 [disabled]="previewSubmitting()"
+                [showQuestionNumbers]="true"
                 (submit)="onPreviewExerciseSubmit($event)" />
               <sp-admin-button variant="primary" size="sm" [disabled]="previewSubmitting()" (clicked)="submitPreviewAnswer()">
                 {{ previewSubmitting() ? 'Submitting…' : 'Submit Answer' }}

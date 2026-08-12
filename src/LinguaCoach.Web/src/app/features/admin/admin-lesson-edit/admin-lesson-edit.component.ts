@@ -89,6 +89,7 @@ export class AdminLessonEditComponent implements OnInit {
   body = '';
   examples: string[] = [];
   commonMistakes: string[] = [];
+  remember: string[] = [];
   usageNotes = '';
   cefrLevel = '';
   skill = '';
@@ -119,6 +120,7 @@ export class AdminLessonEditComponent implements OnInit {
       body: this.body,
       examplesJson: JSON.stringify(this.examples),
       commonMistakesJson: JSON.stringify(this.commonMistakes),
+      rememberJson: JSON.stringify(this.remember),
       usageNotes: this.usageNotes || null,
       cefrLevel: this.cefrLevel || null,
       skill: this.skill || null,
@@ -257,6 +259,7 @@ export class AdminLessonEditComponent implements OnInit {
     this.body = proposal.body;
     this.examples = proposal.examples;
     this.commonMistakes = proposal.commonMistakes;
+    this.remember = proposal.remember;
     this.usageNotes = proposal.usageNotes ?? '';
     this.fixApplied.set(true);
   }
@@ -293,6 +296,7 @@ export class AdminLessonEditComponent implements OnInit {
         this.body = item.body;
         this.examples = parseJsonArray(item.examplesJson);
         this.commonMistakes = parseJsonArray(item.commonMistakesJson);
+        this.remember = parseJsonArray(item.rememberJson);
         this.usageNotes = item.usageNotes ?? '';
         this.cefrLevel = item.cefrLevel ?? '';
         this.skill = item.skill ?? '';
@@ -320,6 +324,9 @@ export class AdminLessonEditComponent implements OnInit {
   addCommonMistake(): void { this.commonMistakes = [...this.commonMistakes, '']; }
   removeCommonMistake(index: number): void { this.commonMistakes = this.commonMistakes.filter((_, i) => i !== index); }
 
+  addRemember(): void { this.remember = [...this.remember, '']; }
+  removeRemember(index: number): void { this.remember = this.remember.filter((_, i) => i !== index); }
+
   private nonEmptyHtml(items: string[]): string[] {
     return items.filter(html => html.replace(/<[^>]*>/g, '').trim().length > 0);
   }
@@ -338,6 +345,7 @@ export class AdminLessonEditComponent implements OnInit {
       body: this.body,
       examples: this.nonEmptyHtml(this.examples),
       commonMistakes: this.nonEmptyHtml(this.commonMistakes),
+      remember: this.nonEmptyHtml(this.remember),
       usageNotes: this.usageNotes.trim() || null,
       cefrLevel: this.cefrLevel.trim() || null,
       skill: this.skill.trim() || null,

@@ -359,18 +359,33 @@ public sealed class AiExerciseGenerationService : IGenerateActivityFromLessonWit
 
     /// <summary>AI supplies only the sentence; the blank's answer is always the resource's own
     /// term, never AI-supplied — the correct answer can never drift from what the resource bank
-    /// actually says.</summary>
+    /// actually says.
+    ///
+    /// 2026-08-12 — <paramref name="aiSentence"/> already carries an inline <see cref="BlankMarker"/>
+    /// ("___") at the exact position the term belongs (validated by
+    /// <see cref="TryParseAndValidateOutput"/>) — previously that was shown as plain text in a
+    /// content block with a totally separate text box below it for the actual answer. Now the
+    /// marker is swapped for a real <c>{{answer}}</c> token and rendered through the same
+    /// <c>gapFillCloze</c> component <see cref="ExerciseGenerationService.BuildCloze"/> uses, so the
+    /// input renders inline exactly where the blank appears in the sentence.</summary>
     private static (string Instructions, string FormSchemaJson, string AnswerKeyJson, string ScoringRulesJson, string FeedbackPlanJson)
         ComposeGapFill(LessonResourceSnapshot primary, string aiSentence)
     {
         var term = primary.Title;
         var instructions = "Read the sentence below and type the missing word or phrase.";
+        var blankIdx = aiSentence.IndexOf(BlankMarker, StringComparison.Ordinal);
+        var template = blankIdx >= 0
+            ? aiSentence[..blankIdx] + "{{answer}}" + aiSentence[(blankIdx + BlankMarker.Length)..]
+            : aiSentence + " {{answer}}"; // defensive fallback — upstream validation already requires the marker
         var formSchemaJson = JsonSerializer.Serialize(new
         {
             components = new object[]
             {
-                new { type = "content", key = "prompt", html = $"<p>{System.Net.WebUtility.HtmlEncode(aiSentence)}</p>" },
-                new { type = "textfield", key = "answer", label = "Your answer", input = true },
+                new
+                {
+                    type = "gapFillCloze", key = "cloze", input = false, label = "Fill in the blank",
+                    template, blanks = new object[] { new { key = "answer", widthCh = Math.Clamp(term.Length + 2, 6, 22) } },
+                },
             }
         });
         var answerKeyJson = JsonSerializer.Serialize(new Dictionary<string, string> { ["answer"] = term });

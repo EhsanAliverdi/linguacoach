@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text.Json;
 using FluentAssertions;
 using LinguaCoach.Application.Exercises;
@@ -229,7 +230,7 @@ public sealed class ActivityGenerationServiceTests : IDisposable
         result.Activity.RendererType.Should().Be("Formio");
         result.Activity.ActivityType.Should().Be("gap_fill");
         result.Activity.FormSchemaJson.Should().NotBeNullOrWhiteSpace();
-        result.Activity.FormSchemaJson.Should().Contain("textfield");
+        result.Activity.FormSchemaJson.Should().Contain("gapFillCloze");
     }
 
     [Fact]
@@ -314,7 +315,11 @@ public sealed class ActivityGenerationServiceTests : IDisposable
 
         result.Activity.ReviewStatus.Should().Be("PendingReview");
         result.Activity.CanLaunchOnceApproved.Should().BeFalse();
-        result.Activity.LaunchUnsupportedReason.Should().Contain("not launchable yet");
+        // 2026-08-13 — "short_answer" is now in ExerciseLaunchEligibility.SupportedActivityTypes,
+        // so this generated draft (whose ComposeShortAnswer-produced ScoringRulesJson requires
+        // manual/AI evaluation) now correctly falls through to that more specific reason instead
+        // of the generic activity-type-gate one — still not launchable, just a better message.
+        result.Activity.LaunchUnsupportedReason.Should().Contain("manual or AI-assisted review");
     }
 
     [Fact]
@@ -422,8 +427,13 @@ public sealed class ActivityGenerationServiceTests : IDisposable
         // (harmless — JSON.parse round-trips it back to the literal character); what actually
         // matters is that after parsing, the html value is real markup, not HTML-entity-encoded
         // text like "&lt;strong&gt;" (which is what the old WebUtility.HtmlEncode call produced).
+        // 2026-08-13 — Exercise's constructor now guarantees a leading "instructions" content
+        // component (see Exercise.EnsureInstructionsEmbedded), so the "lesson" body component is
+        // no longer necessarily index 0 — find it by key instead of assuming position.
         using var doc = JsonDocument.Parse(result.Activity.FormSchemaJson);
-        var html = doc.RootElement.GetProperty("components")[0].GetProperty("html").GetString();
+        var html = doc.RootElement.GetProperty("components").EnumerateArray()
+            .Single(c => c.GetProperty("key").GetString() == "lesson")
+            .GetProperty("html").GetString();
         html.Should().Be("<p><strong>Used</strong> for past actions.</p>");
     }
 
@@ -519,7 +529,7 @@ public sealed class ActivityGenerationServiceTests : IDisposable
             RequestedActivityType: "reading_fill_in_blanks"));
 
         result.Activity.ActivityType.Should().Be("reading_fill_in_blanks");
-        result.Activity.FormSchemaJson.Should().Contain("textfield").And.Contain("Blank 1");
+        result.Activity.FormSchemaJson.Should().Contain("gapFillCloze").And.Contain("answer_0");
         result.Activity.FormSchemaJson.Should().NotContain("reading"); // blanked-out word must not leak into the schema
     }
 
@@ -955,7 +965,9 @@ public sealed class ActivityGenerationServiceTests : IDisposable
             RequestedActivityType: "listening_fill_in_blanks"));
 
         result.Activity.ActivityType.Should().Be("listening_fill_in_blanks");
-        result.Activity.FormSchemaJson.Should().Contain("textfield").And.Contain("Blank 1");
+        result.Activity.FormSchemaJson.Should().Contain("gapFillCloze").And.Contain("answer_0");
+        // 2026-08-12 fix — the "listening" cloze previously had no audioPlayer component at all.
+        result.Activity.FormSchemaJson.Should().Contain("audioPlayer");
         result.Activity.ScoringRulesJson.Should().Contain("text_normalized");
     }
 

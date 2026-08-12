@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LinguaCoach.Application.Composer;
+using LinguaCoach.Application.FormIo;
 using LinguaCoach.Application.Mastery;
 using LinguaCoach.Application.Modules;
 using LinguaCoach.Application.TodayPlanModules;
@@ -440,7 +441,7 @@ public sealed class TodayPlanModuleSelectionService : ITodayPlanModuleSelectionS
         ExerciseId: activity.Id,
         Title: activity.Title,
         Description: activity.Description,
-        Instructions: activity.Instructions,
+        Instructions: FormIoInstructionsExtractor.Extract(activity.FormSchemaJson),
         ActivityType: activity.ActivityType,
         FormSchemaJson: activity.FormSchemaJson,
         EstimatedMinutes: activity.EstimatedMinutes);

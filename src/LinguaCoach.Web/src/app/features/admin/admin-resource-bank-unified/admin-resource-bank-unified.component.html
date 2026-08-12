@@ -108,10 +108,10 @@
             @if ($any(row).summary) { <div class="sp-admin-text-muted" style="font-weight:400;">{{ $any(row).summary }}</div> }
             @if ($any(row).isArchived) { <sp-admin-badge tone="neutral" appearance="outline" size="sm">Archived</sp-admin-badge> }
           }
-          @case ('cefrLevel') { <sp-admin-badge tone="neutral">{{ $any(row).cefrLevel }}</sp-admin-badge> }
+          @case ('cefrLevel') { <sp-admin-taxonomy-badge type="cefr" [value]="$any(row).cefrLevel" showEmptyDash /> }
           @case ('skill') {
-            {{ $any(row).skill ?? '—' }}
-            @if ($any(row).subskill) { <div class="sp-admin-text-muted">{{ $any(row).subskill }}</div> }
+            <sp-admin-taxonomy-badge type="skill" [value]="$any(row).skill" showEmptyDash />
+            @if ($any(row).subskill) { <div style="margin-top:4px;"><sp-admin-taxonomy-badge type="subskill" [value]="$any(row).subskill" [skill]="$any(row).skill" /></div> }
           }
           @case ('contextTags') {
             @if ($any(row).contextTags.length > 0) {

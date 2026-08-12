@@ -1,5 +1,7 @@
+using System.Text.Json.Nodes;
 using LinguaCoach.Application.AdminRepair;
 using LinguaCoach.Application.Exercises;
+using LinguaCoach.Application.FormIo;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Infrastructure.AdminRepair;
 using LinguaCoach.Persistence;
@@ -9,7 +11,10 @@ namespace LinguaCoach.Infrastructure.Exercises;
 
 /// <summary>
 /// Phase K8/K9 — diagnoses and AI-repairs an Exercise missing its Instructions/Description text
-/// only. Never touches FormSchemaJson/AnswerKeyJson/ScoringRulesJson — a missing or broken
+/// only. Description is a separate stored field; Instructions (2026-08-13) is no longer one —
+/// it lives inside FormSchemaJson's own "instructions" content component (see Exercise.cs), so
+/// "fixing" it here means writing into that component, not a constructor parameter. Never touches
+/// any other part of FormSchemaJson, or AnswerKeyJson/ScoringRulesJson — a missing or broken
 /// Form.io schema or scoring rule is flagged, not auto-fixed; those are correctness-critical and
 /// must never be silently AI-guessed. Blocked once Approved, same policy as
 /// <see cref="Exercise.UpdateDraft"/>.
@@ -109,30 +114,53 @@ public sealed class ExerciseRepairService : IExerciseRepairService
         string? providerName = null;
         string? modelName = null;
         var fixedIssues = new List<DiagnosticIssue>();
-        var instructions = entity.Instructions;
+        var formSchemaJson = entity.FormSchemaJson;
 
-        if (issues.Any(i => i.Code == "missing_instructions"))
+        if (issues.Any(i => i.Code == "missing_instructions") && formSchemaJson is not null)
         {
             var field = await _fieldGenerator.GenerateFieldAsync(
                 "Exercise", "a short student-facing instruction sentence explaining what to do",
                 $"Title: \"{entity.Title}\". Activity type: {entity.ActivityType}. CEFR level: {entity.CefrLevel ?? "unspecified"}.", ct);
-            instructions = field.Value;
+            formSchemaJson = WriteInstructionsComponent(formSchemaJson, field.Value);
             (providerName, modelName) = (field.ProviderName, field.ModelName);
             fixedIssues.Add(issues.First(i => i.Code == "missing_instructions"));
         }
 
         entity.UpdateDraft(
-            entity.Title, instructions, entity.Description, entity.FormSchemaJson, entity.AnswerKeyJson,
+            entity.Title, entity.Description, formSchemaJson, entity.AnswerKeyJson,
             entity.ScoringRulesJson, entity.FeedbackPlanJson, entity.CefrLevel, entity.Skill, entity.Subskill,
             entity.ContextTagsJson, entity.FocusTagsJson, entity.DifficultyBand, entity.EstimatedMinutes);
 
         return (fixedIssues, providerName, modelName);
     }
 
+    /// <summary>Inserts (or replaces, if one already exists but was too short) the
+    /// `key:"instructions"` content component — the reverse of the "missing_instructions"
+    /// diagnostic below. Mirrors Exercise.EnsureInstructionsEmbedded's insert case, plus a replace
+    /// case that private constructor-only helper doesn't need (a brand-new Exercise can't already
+    /// have a too-short one).</summary>
+    private static string WriteInstructionsComponent(string formSchemaJson, string instructions)
+    {
+        if (JsonNode.Parse(formSchemaJson) is not JsonObject root || root["components"] is not JsonArray components)
+            return formSchemaJson;
+
+        var html = $"<p>{System.Net.WebUtility.HtmlEncode(instructions.Trim())}</p>";
+        var existing = components.FirstOrDefault(c =>
+            c is JsonObject co && co["key"] is JsonValue kv && kv.TryGetValue<string>(out var k) && k == "instructions") as JsonObject;
+
+        if (existing is not null)
+            existing["html"] = html;
+        else
+            components.Insert(0, new JsonObject { ["type"] = "content", ["key"] = "instructions", ["html"] = html });
+
+        return root.ToJsonString();
+    }
+
     private static List<DiagnosticIssue> Diagnose(Exercise entity)
     {
         var issues = new List<DiagnosticIssue>();
-        if (string.IsNullOrWhiteSpace(entity.Instructions) || entity.Instructions.Trim().Length < 5)
+        var instructions = FormIoInstructionsExtractor.Extract(entity.FormSchemaJson);
+        if (instructions.Length < 5)
             issues.Add(new DiagnosticIssue("missing_instructions", "Missing student-facing instructions.", true));
         if (string.IsNullOrWhiteSpace(entity.FormSchemaJson))
             issues.Add(new DiagnosticIssue("missing_form_schema", "No Form.io schema — cannot be auto-fixed, edit the form manually.", false));

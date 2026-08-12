@@ -80,6 +80,38 @@ public sealed class FormIoQuizAnnotationCodecEmbedTests
         Assert.True(nested.GetProperty("quiz").GetProperty("enabled").GetBoolean());
     }
 
+    /// <summary>2026-08-12 regression — real production ScoringRulesJson written by
+    /// ExerciseGenerationService/AiExerciseGenerationService is PascalCase (plain
+    /// <c>JsonSerializer.Serialize(ScoringRulesDocument)</c>, no camelCase options), including a
+    /// top-level null property (ListeningAudioScript) that used to crash the "legacy" fallback
+    /// path this shape was wrongly routed into. This is the actual root cause the Quiz tab looked
+    /// "Disabled" on every generated Exercise despite having a real saved answer.</summary>
+    [Fact]
+    public void Embed_PascalCaseScoringRulesJson_StillAddsQuizAnnotation()
+    {
+        var schema = """{"components":[{"type":"radio","key":"q1","label":"Pick"}]}""";
+        var pascalCaseScoringRules =
+            """{"Components":{"q1":{"Kind":"single_choice","CorrectAnswer":"q1_opt_0","CorrectAnswers":null,"Points":1,"Skill":null,"CefrLevel":null,"RequiresManualOrAiEvaluation":false,"CorrectOrder":null}},"ListeningAudioScript":null}""";
+
+        var embedded = FormIoQuizAnnotationCodec.Embed(schema, pascalCaseScoringRules);
+
+        using var doc = JsonDocument.Parse(embedded);
+        var quiz = doc.RootElement.GetProperty("components")[0].GetProperty("quiz");
+        Assert.True(quiz.GetProperty("enabled").GetBoolean());
+        Assert.Equal("single_choice", quiz.GetProperty("rule").GetProperty("kind").GetString());
+        Assert.Equal("q1_opt_0", quiz.GetProperty("rule").GetProperty("correctAnswer").GetString());
+    }
+
+    [Fact]
+    public void ParseScoringRules_PascalCaseWithNullTopLevelProperty_DoesNotThrow()
+    {
+        var pascalCaseScoringRules = """{"Components":{},"ListeningAudioScript":null}""";
+
+        var rules = FormIoQuizAnnotationCodec.ParseScoringRules(pascalCaseScoringRules);
+
+        Assert.Empty(rules);
+    }
+
     [Fact]
     public void SplitThenEmbed_RoundTripsToTheSameQuizAnnotation()
     {

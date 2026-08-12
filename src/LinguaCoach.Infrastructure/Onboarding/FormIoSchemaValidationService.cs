@@ -26,6 +26,11 @@ public sealed class FormIoSchemaValidationService : IFormIoSchemaValidationServi
         // set of *which* ids are correct lives only in ScoringRulesJson (backend-only), never in
         // this schema.
         "highlightWords",
+        // 2026-08-12 — gapFillCloze (gap_fill/reading_fill_in_blanks/listening_fill_in_blanks)
+        // renders a text template with inline blanks and only ever carries the template text
+        // itself plus each blank's own component key (e.g. "answer_0") — never a correct answer;
+        // those stay in ScoringRulesJson (backend-only) same as every other type here.
+        "gapFillCloze",
         // Stock Form.io "Data Grid" (Phase C3, 2026-07-08 — reorder_paragraphs template
         // migration), used with its built-in "reorder" setting for drag-to-reorder lists. Its
         // own nested "components" (row template) are still recursively validated below via

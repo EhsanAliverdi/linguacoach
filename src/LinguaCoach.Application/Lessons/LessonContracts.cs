@@ -24,6 +24,7 @@ public sealed record LessonDto(
     string Body,
     string ExamplesJson,
     string CommonMistakesJson,
+    string RememberJson,
     string? UsageNotes,
     string? CefrLevel,
     string? Skill,
@@ -50,7 +51,8 @@ public sealed record LessonDto(
     string? AiReviewFindingsJson = null,
     DateTimeOffset? AiReviewedAtUtc = null,
     string? AiReviewProvider = null,
-    string? AiReviewModel = null
+    string? AiReviewModel = null,
+    Guid? SkillGraphNodeId = null
 );
 
 public sealed record ListLessonsQuery(
@@ -123,7 +125,8 @@ public sealed record CreateLessonCommand(
     int? DifficultyBand,
     int? EstimatedMinutes,
     IReadOnlyList<LessonResourceLinkInput>? Links,
-    Guid? CreatedByUserId
+    Guid? CreatedByUserId,
+    IReadOnlyList<string>? Remember = null
 );
 
 public interface IAdminCreateLessonHandler
@@ -144,7 +147,8 @@ public sealed record UpdateLessonCommand(
     IReadOnlyList<string>? ContextTags,
     IReadOnlyList<string>? FocusTags,
     int? DifficultyBand,
-    int? EstimatedMinutes
+    int? EstimatedMinutes,
+    IReadOnlyList<string>? Remember = null
 );
 
 public interface IAdminUpdateLessonHandler

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, Output, booleanAttribute } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SpAdminLoadingStateComponent } from '../loading-state/sp-admin-loading-state.component';
 import { SpAdminErrorStateComponent } from '../error-state/sp-admin-error-state.component';
@@ -37,6 +37,11 @@ const SIZE_MAP: Record<SpAdminSlideOverSize, string> = {
 const Z_BASE = 1000;
 /** Each additional stacked panel gets this many extra z-index units. */
 const Z_STACK_STEP = 50;
+/** 2026-08-12 — sp-admin-modal renders at z-[99999]/z-[99998] (Tailwind arbitrary values), far
+ *  above this panel's normal 1000-ish range. A slide-over opened from inside a modal (e.g.
+ *  sp-admin-help-icon's help panel, triggered from a field inside a modal body) needs to render
+ *  above that modal, not silently behind it — see `aboveModal` below. */
+const Z_ABOVE_MODAL = 100000;
 
 /**
  * Slide-over panel rendered at fixed position, above the entire admin shell
@@ -282,6 +287,10 @@ export class SpAdminSlideOverComponent {
    * so a second slide-over opened on top should receive stackIndex=1.
    */
   @Input() stackIndex = 0;
+  /** This panel may be opened from inside an `sp-admin-modal` (whose backdrop/panel sit at
+   *  z-[99998]/z-[99999], far above this component's normal 1000-ish range) — set true so it
+   *  renders above that modal instead of silently behind it. Ignores `stackIndex` when set. */
+  @Input({ transform: booleanAttribute }) aboveModal = false;
   @Output() closed = new EventEmitter<void>();
 
   get panelWidth(): string {
@@ -289,11 +298,11 @@ export class SpAdminSlideOverComponent {
   }
 
   get backdropZ(): number {
-    return Z_BASE + this.stackIndex * Z_STACK_STEP;
+    return this.aboveModal ? Z_ABOVE_MODAL : Z_BASE + this.stackIndex * Z_STACK_STEP;
   }
 
   get panelZ(): number {
-    return Z_BASE + this.stackIndex * Z_STACK_STEP + 1;
+    return (this.aboveModal ? Z_ABOVE_MODAL : Z_BASE + this.stackIndex * Z_STACK_STEP) + 1;
   }
 
   close(): void {

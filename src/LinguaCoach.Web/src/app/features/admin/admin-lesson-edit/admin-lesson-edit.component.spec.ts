@@ -10,13 +10,14 @@ import { LessonDto, LessonMediaUploadResult, UpdateLessonRequestBody, LessonAiRe
 const LESSON: LessonDto = {
   id: 'lesson-1', title: 'Present Perfect', body: '<p>Used for past actions.</p>',
   examplesJson: '["<p>I have visited Paris.</p>"]', commonMistakesJson: '["<p>Confusing with simple past</p>"]',
+  rememberJson: '[]',
   usageNotes: '<p>Common in spoken English.</p>', cefrLevel: 'B1', skill: 'Grammar', subskill: 'Tenses',
   contextTagsJson: '["travel"]', focusTagsJson: '["past-experience"]', difficultyBand: 3, estimatedMinutes: 5,
   sourceMode: 'Manual', generationProvider: null, generationModel: null, reviewStatus: 'PendingReview',
   createdByUserId: null, reviewedByUserId: null, approvedAtUtc: null, rejectedAtUtc: null, rejectionReason: null,
   reviewNotes: null, createdAt: '2026-07-01T00:00:00Z', updatedAtUtc: '2026-07-01T00:00:00Z', links: [],
   isArchived: false,
-  aiReviewVerdict: null, aiReviewFindingsJson: null, aiReviewedAtUtc: null, aiReviewProvider: null, aiReviewModel: null,
+  aiReviewVerdict: null, aiReviewFindingsJson: null, aiReviewedAtUtc: null, aiReviewProvider: null, aiReviewModel: null, skillGraphNodeId: null,
 };
 
 function makeLessonService(overrides: Partial<Record<string, unknown>> = {}) {
@@ -32,7 +33,7 @@ function makeLessonService(overrides: Partial<Record<string, unknown>> = {}) {
     })),
     proposeAiFix: jasmine.createSpy('proposeAiFix').and.returnValue(of<LessonAiFixProposal>({
       lessonId: 'lesson-1', explanation: 'Fixed the issue.', title: 'Present Perfect (fixed)',
-      body: '<p>Corrected body.</p>', examples: ['<p>New example.</p>'], commonMistakes: [], usageNotes: null,
+      body: '<p>Corrected body.</p>', examples: ['<p>New example.</p>'], commonMistakes: [], remember: [], usageNotes: null,
       provider: 'gemini', model: 'gemini-2.5-flash',
     })),
     ...overrides,

@@ -162,9 +162,10 @@ public sealed class AdminExerciseController : ControllerBase
         try
         {
             var result = await _updateHandler.HandleAsync(new UpdateExerciseCommand(
-                id, body.Title, body.Instructions, body.Description, body.FormSchemaJson, body.AnswerKeyJson,
+                id, body.Title, body.Description, body.FormSchemaJson, body.AnswerKeyJson,
                 body.ScoringRulesJson, body.FeedbackPlanJson, body.CefrLevel, body.Skill, body.Subskill,
-                body.ContextTags, body.FocusTags, body.DifficultyBand, body.EstimatedMinutes), ct);
+                body.ContextTags, body.FocusTags, body.DifficultyBand, body.EstimatedMinutes,
+                body.AuthoringSchemaJson), ct);
             return Ok(result);
         }
         catch (ExerciseValidationException ex)
@@ -327,11 +328,15 @@ public sealed class AdminExerciseController : ControllerBase
     );
 
     public sealed record UpdateExerciseRequestBody(
-        string Title, string Instructions, string? Description = null, string? FormSchemaJson = null,
+        string Title, string? Description = null, string? FormSchemaJson = null,
         string? AnswerKeyJson = null, string? ScoringRulesJson = null, string? FeedbackPlanJson = null,
         string? CefrLevel = null, string? Skill = null, string? Subskill = null,
         IReadOnlyList<string>? ContextTags = null, IReadOnlyList<string>? FocusTags = null,
-        int? DifficultyBand = null, int? EstimatedMinutes = null
+        int? DifficultyBand = null, int? EstimatedMinutes = null,
+        // 2026-08-12 — when set (the admin edit page's builder schema, with inline "quiz"
+        // annotations), the update handler derives FormSchemaJson/ScoringRulesJson from this via
+        // IFormIoQuizSchemaSplitter instead of using the two fields above directly.
+        string? AuthoringSchemaJson = null
     );
 
     public sealed record ApproveExerciseRequestBody(string? Notes = null);

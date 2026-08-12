@@ -98,6 +98,20 @@ internal sealed class OpenAiImageGenerationService : IImageGenerationService
         }
     }
 
+    // Chat-based image editing needs an input-image-capable endpoint (OpenAI's is
+    // /v1/images/edits, a different multipart request shape from generations, not wired up here) —
+    // fail clearly rather than silently ignoring the reference image. Gemini (gemini-2.5-flash-image,
+    // "Nano Banana") is the supported provider for this feature; see GeminiImageGenerationService.
+    public Task<ImageEditResult> EditImageAsync(
+        IReadOnlyList<ImageEditTurn> history, string message, byte[] referenceImageBytes,
+        string referenceImageContentType, ImageGenerationOptions options, CancellationToken ct = default)
+    {
+        return Task.FromResult(new ImageEditResult(
+            Success: false, ImageBytes: null, ImageContentType: "image/png", ResponseText: null,
+            Provider: "openai", DurationMs: 0,
+            FailureReason: "Chat-based image editing isn't supported with the OpenAI provider yet — switch AI Config → Media Generation to Gemini (gemini-2.5-flash-image)."));
+    }
+
     private static ImageGenerationResult Fail(Stopwatch sw, string reason) =>
         new(Success: false, ImageBytes: null, ImageContentType: "image/png",
             Provider: "openai", DurationMs: sw.ElapsedMilliseconds, FailureReason: reason);

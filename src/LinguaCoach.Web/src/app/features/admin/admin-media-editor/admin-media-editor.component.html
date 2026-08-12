@@ -24,9 +24,14 @@
         <div style="padding: 20px; display:flex; flex-direction:column; align-items:center; gap:16px; background: var(--sp-admin-surface-subtle, #FBFAFE);">
           @if (media.mediaType === 'Image') {
           <img [src]="displayUrl(media)" [alt]="media.content ?? media.sourceText" style="max-width:100%; max-height:520px; border-radius:8px;" />
-          <sp-admin-button variant="primary" appearance="outline" (clicked)="openPhotopeaEditor()">
-            Open image editor
-          </sp-admin-button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+            <sp-admin-button variant="primary" appearance="outline" (clicked)="openPhotopeaEditor()">
+              Open image editor
+            </sp-admin-button>
+            <sp-admin-button variant="secondary" appearance="outline" (clicked)="openChatEditor()">
+              💬 Chat with AI to edit
+            </sp-admin-button>
+          </div>
           } @else {
           <audio [src]="displayUrl(media)" controls style="width:100%;"></audio>
           }
@@ -50,16 +55,36 @@
 
       <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
         <sp-admin-section-header slot="header" title="Replace with AI regenerate"
-          description="Same generator, new prompt — overwrites this file in place. Every Lesson using this asset picks up the new version automatically." />
+          description="Same generator, new prompt — previews the result first. Nothing is saved until you confirm; every Lesson using this asset picks up the confirmed version automatically." />
         <div style="padding: 20px;" class="sp-admin-form-stack">
           @if (regenerateError()) { <sp-admin-alert variant="error">{{ regenerateError() }}</sp-admin-alert> }
+
+          @if (regeneratePreviewUrl(); as previewUrl) {
+          <sp-admin-form-field label="Preview — not saved yet">
+            @if (media.mediaType === 'Image') {
+            <img [src]="previewUrl" alt="Regenerate preview" style="max-width:100%; border-radius:8px;" />
+            } @else {
+            <audio [src]="previewUrl" controls style="width:100%;"></audio>
+            }
+          </sp-admin-form-field>
+          <div style="display:flex; gap:8px;">
+            <sp-admin-button variant="primary" appearance="solid" [loading]="confirmingRegenerate()" [disabled]="confirmingRegenerate()"
+              (clicked)="confirmRegenerate()">
+              Use this — replace the file
+            </sp-admin-button>
+            <sp-admin-button variant="neutral" appearance="outline" [disabled]="confirmingRegenerate()" (clicked)="discardRegeneratePreview()">
+              Discard
+            </sp-admin-button>
+          </div>
+          } @else {
           <sp-admin-form-field [label]="media.mediaType === 'Image' ? 'Image prompt' : 'Audio script'">
             <sp-admin-textarea [(ngModel)]="regeneratePrompt" [rows]="5" [disabled]="regenerating()" />
           </sp-admin-form-field>
           <sp-admin-button variant="primary" appearance="solid" [loading]="regenerating()" [disabled]="regenerating()"
-            (clicked)="regenerate()">
-            Regenerate
+            (clicked)="regeneratePreviewAction()">
+            Generate preview
           </sp-admin-button>
+          }
         </div>
       </sp-admin-card>
 
@@ -144,6 +169,57 @@
       @if (photopeaSafeUrl) {
       <iframe #photopeaFrame [src]="photopeaSafeUrl" class="sp-media-editor-photopea-frame"></iframe>
       }
+    </div>
+  </div>
+  }
+
+  @if (showChatEditor()) {
+  <!-- Same modal shell as the Photopea editor above; also does not close on outside click, so an
+       accidental click never discards an in-progress, unaccepted chat session. -->
+  <div class="sp-media-editor-backdrop">
+    <div class="sp-media-editor-panel sp-media-editor-panel--chat">
+      <div class="sp-media-editor-toolbar">
+        <span class="sp-admin-section-sub" style="font-weight:600;">Chat with AI to edit this image</span>
+        <sp-admin-button variant="neutral" appearance="outline" [disabled]="acceptingChatImage()" (clicked)="closeChatEditor()">
+          Close
+        </sp-admin-button>
+      </div>
+
+      <p class="sp-admin-hint">
+        Describe a change ("make the sun bigger", "remove the palm tree"). Each reply is a preview —
+        nothing is saved until you click "Use this image" on a result you like.
+      </p>
+
+      @if (chatError()) { <sp-admin-alert variant="error">{{ chatError() }}</sp-admin-alert> }
+
+      <div class="sp-media-editor-chat-log">
+        @if (chatMessages().length === 0) {
+        <p class="sp-admin-hint" style="font-style:italic;">Send a message to start editing.</p>
+        }
+        @for (turn of chatMessages(); track $index) {
+        <div class="sp-media-editor-chat-turn" [class.sp-media-editor-chat-turn--user]="turn.role === 'user'">
+          @if (turn.text) { <p>{{ turn.text }}</p> }
+          @if (turn.imageDataUrl) {
+          <img [src]="turn.imageDataUrl" alt="AI edit result" class="sp-media-editor-chat-image" />
+          <sp-admin-button variant="primary" appearance="solid" size="sm"
+            [loading]="acceptingChatImage()" [disabled]="acceptingChatImage()"
+            (clicked)="acceptChatImage(turn.imageDataUrl)">
+            Use this image
+          </sp-admin-button>
+          }
+        </div>
+        }
+        @if (chatSending()) { <p class="sp-admin-hint">Editing…</p> }
+      </div>
+
+      <div class="sp-media-editor-chat-input">
+        <sp-admin-textarea [(ngModel)]="chatInput" [rows]="2" [disabled]="chatSending()"
+          placeholder="Describe the change you want…" />
+        <sp-admin-button variant="primary" appearance="solid" [loading]="chatSending()" [disabled]="chatSending() || !chatInput.trim()"
+          (clicked)="sendChatMessage()">
+          Send
+        </sp-admin-button>
+      </div>
     </div>
   </div>
   }

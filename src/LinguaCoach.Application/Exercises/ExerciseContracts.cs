@@ -63,7 +63,11 @@ public sealed record ExerciseDto(
     /// honestly whether it will ever reach a student, so they aren't surprised later.</summary>
     bool CanLaunchOnceApproved = true,
     string? LaunchUnsupportedReason = null,
-    bool IsArchived = false
+    bool IsArchived = false,
+    /// <summary>2026-08-12 — see <see cref="Domain.Entities.Exercise.AuthoringSchemaJson"/>. Seeds
+    /// the admin edit page's Form.io builder (with quiz annotations) when present; falls back to
+    /// FormSchemaJson for Exercises authored before this field existed.</summary>
+    string? AuthoringSchemaJson = null
 );
 
 public sealed record ListExercisesQuery(
@@ -133,7 +137,6 @@ public interface IAdminCreateExerciseHandler
 public sealed record UpdateExerciseCommand(
     Guid Id,
     string Title,
-    string Instructions,
     string? Description,
     string? FormSchemaJson,
     string? AnswerKeyJson,
@@ -145,7 +148,14 @@ public sealed record UpdateExerciseCommand(
     IReadOnlyList<string>? ContextTags,
     IReadOnlyList<string>? FocusTags,
     int? DifficultyBand,
-    int? EstimatedMinutes
+    int? EstimatedMinutes,
+    /// <summary>2026-08-12 — when set, this is the admin-authored schema (with inline "quiz"
+    /// annotations from the builder's Quiz tab) and takes priority over <see cref="FormSchemaJson"/>/
+    /// <see cref="ScoringRulesJson"/> above: <see cref="IAdminUpdateExerciseHandler"/> splits it via
+    /// <c>IFormIoQuizSchemaSplitter</c> into the student-safe schema + scoring rules, exactly like
+    /// <c>AdminUpdatePlacementItemHandler</c>. Null keeps the old pass-through behavior (e.g. for
+    /// non-Formio renderer types, or callers that never touched the builder).</summary>
+    string? AuthoringSchemaJson = null
 );
 
 public interface IAdminUpdateExerciseHandler
@@ -191,7 +201,11 @@ public interface IExerciseArchiveHandler
 // a preview submission using the exact same ComponentAnswerScorer logic the real student runtime
 // and Module preview use. Never creates a LearningActivity/ActivityAttempt. ──
 
-public sealed record ExercisePreviewComponentResult(string ComponentKey, bool IsCorrect, double PointsEarned, double MaxPoints);
+public sealed record ExercisePreviewComponentResult(
+    string ComponentKey, bool IsCorrect, double PointsEarned, double MaxPoints,
+    /// <summary>2026-08-13 — see FormIo.ComponentFeedbackResolver. Null only when the answer is
+    /// correct and no CorrectFeedback was authored; always non-null when incorrect.</summary>
+    string? Feedback = null);
 
 public sealed record ExercisePreviewSubmitRequest(Guid ExerciseId, Dictionary<string, JsonElement> Answers);
 

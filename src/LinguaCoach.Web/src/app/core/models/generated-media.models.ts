@@ -27,6 +27,41 @@ export interface MediaUsageDto {
   lessonTitle: string;
 }
 
+/** One prior turn of an image-edit chat, text-only — the image itself is never replayed; see
+ * ImageEditChatRequestBody.referenceImageDataUrl for how the current turn's reference image is
+ * supplied. */
+export interface ImageEditChatTurn {
+  role: 'user' | 'model';
+  text: string;
+}
+
+export interface ImageEditChatRequestBody {
+  message: string;
+  history?: ImageEditChatTurn[];
+  /** Data URL of the image to edit this turn — omit on the first turn of a session (edits the
+   * asset's current stored file); pass the previous turn's result to keep iterating on it. */
+  referenceImageDataUrl?: string | null;
+}
+
+export interface ImageEditChatResultDto {
+  imageDataUrl: string;
+  responseText: string | null;
+}
+
+/** Preview-only result of an AI regenerate request — nothing is persisted until confirmRegenerate
+ * is called with this dataUrl. */
+export interface RegeneratePreviewResultDto {
+  dataUrl: string;
+  contentType: string;
+}
+
+export interface RegenerateConfirmRequestBody {
+  dataUrl: string;
+  sourceText: string;
+  tags?: string[] | null;
+  content?: string | null;
+}
+
 export interface GeneratedMediaAssetDto {
   id: string;
   mediaType: string;

@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -6,19 +6,200 @@ import { AdminExerciseService } from '../../../core/services/admin-exercise.serv
 import { ExerciseDto, ExercisePreviewSubmitResult } from '../../../core/models/admin-exercise.models';
 import { DiagnosticIssue } from '../../../core/models/admin-repair.models';
 import { FormioRendererComponent } from '../../../shared/formio/formio-renderer.component';
+import { isNumberableQuestion } from '../../../shared/formio/quiz-scoring-rule.model';
 import {
   SpAdminAlertComponent,
   SpAdminBadgeComponent,
   SpAdminButtonComponent,
+  SpAdminCardComponent,
   SpAdminErrorStateComponent,
   SpAdminFormFieldComponent,
   SpAdminLoadingStateComponent,
   SpAdminModalComponent,
   SpAdminPageBodyComponent,
   SpAdminPageHeaderComponent,
-  SpAdminSectionCardComponent,
+  SpAdminSectionHeaderComponent,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
+
+/** One scored question, ready to render as its own card under "Answer key" — merges the backend's
+ *  ScoringRulesJson (component key → rule) with the matching Form.io component from
+ *  FormSchemaJson (for a human prompt and option labels), so option *values* like "q1_opt_0" show
+ *  as their actual option text instead of an internal id. */
+interface AnswerKeyQuestion {
+  key: string;
+  prompt: string;
+  questionNumber: number | null;
+  kind: string;
+  correctAnswerLabels: string[];
+  points: number;
+  correctFeedback: string;
+  incorrectFeedback: string;
+  optionFeedback: { optionLabel: string; feedback: string }[];
+}
+
+interface FormComponentMeta {
+  label: string;
+  values: { value: string; label: string }[];
+  /** 1-based, in the same order + counting rule as FormioRendererComponent.numberQuestions() —
+   *  every scorable type counts as one question each, except gapFillCloze, where each blank counts
+   *  as its own question (see GapFillClozeComponent.numberBlanks()). Lets the Answer key list use
+   *  the same "Question N" an admin sees stamped on the rendered form, instead of e.g. a
+   *  gapFillCloze blank's own raw key ("answer_0") or (worse) the whole cloze passage's template
+   *  text repeated once per blank. */
+  questionNumber: number;
+}
+
+/** Walks a Form.io schema (radio/select/selectboxes/checkbox/textfield/textarea/gapFillCloze/
+ *  reorder-datagrid, recursing into panel/columns/table/wizard containers) collecting each
+ *  component's label, option list, and question number, keyed by component key — same container
+ *  shape FormIoQuizAnnotationCodec walks server-side. Numbering rule kept in sync with
+ *  isNumberableQuestion (shared with the renderer/builder's own DOM numbering). */
+function parseFormComponents(schemaJson: string | null | undefined): Map<string, FormComponentMeta> {
+  const result = new Map<string, FormComponentMeta>();
+  if (!schemaJson) return result;
+  let schema: any;
+  try {
+    schema = JSON.parse(schemaJson);
+  } catch {
+    return result;
+  }
+
+  let questionNumber = 0;
+  const containerProps = ['components', 'columns', 'rows'];
+  const walkArray = (nodes: unknown): void => {
+    if (!Array.isArray(nodes)) return;
+    for (const node of nodes) walkComponent(node);
+  };
+  const walkComponent = (component: any): void => {
+    if (!component || typeof component !== 'object') return;
+    if (typeof component.key === 'string' && isNumberableQuestion(component)) {
+      questionNumber++;
+      // A reorder datagrid's "options" are its own shuffled rows (itemId → displayed text),
+      // needed to resolve a correctOrder id list into readable words later.
+      const values = component.type === 'datagrid' && Array.isArray(component.defaultValue)
+        ? component.defaultValue.map((row: any) => ({ value: String(row.itemId), label: String(row.text ?? row.itemId) }))
+        : Array.isArray(component.values)
+          ? component.values.map((v: any) => ({ value: String(v.value), label: v.label ?? String(v.value) }))
+          : [];
+      result.set(component.key, {
+        label: component.label || component.title || component.key,
+        values,
+        questionNumber,
+      });
+    }
+    // gapFillCloze scores per-blank (each blank is its own top-level submission key, not the
+    // gapFillCloze component's own key — see FormIoQuizAnnotationCodec.SplitGapFillClozeBlanks),
+    // so each blank needs its own entry (and its own question number) here too.
+    if (component.type === 'gapFillCloze' && Array.isArray(component.blanks)) {
+      for (const blank of component.blanks) {
+        if (typeof blank?.key === 'string') {
+          questionNumber++;
+          result.set(blank.key, { label: `Question ${questionNumber}`, values: [], questionNumber });
+        }
+      }
+    }
+    for (const prop of containerProps) {
+      const arr = component[prop];
+      if (!Array.isArray(arr)) continue;
+      for (const child of arr) {
+        if (!child || typeof child !== 'object') continue;
+        if (Array.isArray(child.components)) walkArray(child.components);
+        else if (child.type) walkComponent(child);
+      }
+    }
+  };
+  walkArray(schema?.components);
+  return result;
+}
+
+function optionLabel(meta: FormComponentMeta | undefined, value: string): string {
+  return meta?.values.find(v => v.value === value)?.label ?? value;
+}
+
+/** 2026-08-13 — real ScoringRulesJson exists in both PascalCase (ExerciseGenerationService/
+ *  AiExerciseGenerationService serialize with no camelCase options — the C# record's own property
+ *  names) and camelCase (anything saved through the Quiz tab, via IFormIoQuizSchemaSplitter).
+ *  Same case-insensitive-property fix as the backend's FormIoQuizAnnotationCodec.ParseScoringRules
+ *  — plain `obj.components`/`rule.correctAnswer` property access here is case-sensitive in JS and
+ *  silently misses every PascalCase document, which is what made every generated Exercise's
+ *  Answer key fall back to "Could not be parsed for display" despite valid data. */
+function ci<T = any>(obj: any, key: string): T | undefined {
+  if (!obj || typeof obj !== 'object') return undefined;
+  if (key in obj) return obj[key];
+  const lower = key.toLowerCase();
+  const match = Object.keys(obj).find(k => k.toLowerCase() === lower);
+  return match !== undefined ? obj[match] : undefined;
+}
+
+function parseScoringRules(scoringRulesJson: string | null | undefined, formSchemaJson: string | null | undefined): AnswerKeyQuestion[] {
+  if (!scoringRulesJson) return [];
+  let doc: any;
+  try {
+    doc = JSON.parse(scoringRulesJson);
+  } catch {
+    return [];
+  }
+  const components = ci<Record<string, any>>(doc, 'components') ?? {};
+  const formMeta = parseFormComponents(formSchemaJson);
+
+  const questions = Object.entries<any>(components).map(([key, rawRule]) => {
+    const meta = formMeta.get(key);
+    const rule = {
+      kind: ci<string>(rawRule, 'kind'),
+      correctAnswer: ci<string>(rawRule, 'correctAnswer'),
+      correctAnswers: ci<string[]>(rawRule, 'correctAnswers'),
+      correctOrder: ci<string[]>(rawRule, 'correctOrder'),
+      points: ci<number>(rawRule, 'points'),
+      correctFeedback: ci<string>(rawRule, 'correctFeedback'),
+      incorrectFeedback: ci<string>(rawRule, 'incorrectFeedback'),
+      optionFeedback: ci<Record<string, string>>(rawRule, 'optionFeedback'),
+    };
+    // ordered_sequence (reorder datagrid) has neither correctAnswer nor correctAnswers — its
+    // answer is a sequence of item ids, resolved through the same option-label map (built from
+    // the datagrid's own rows in parseFormComponents) to show the actual words in order.
+    const rawAnswers: string[] = rule.correctAnswer !== undefined && rule.correctAnswer !== null
+      ? [String(rule.correctAnswer)]
+      : Array.isArray(rule.correctAnswers) ? rule.correctAnswers.map(String)
+      : Array.isArray(rule.correctOrder) ? rule.correctOrder.map(String)
+      : [];
+    const optionFeedback: { optionLabel: string; feedback: string }[] = rule.optionFeedback && typeof rule.optionFeedback === 'object'
+      ? Object.entries<string>(rule.optionFeedback).map(([value, feedback]) => ({ optionLabel: optionLabel(meta, value), feedback }))
+      : [];
+    // Prefix with the question number wherever we have one (matches the rendered form's own
+    // top-left number badge — FormioRendererComponent.numberQuestions()); gapFillCloze blanks
+    // already got "Question N" as their whole label (parseFormComponents), since the raw template
+    // text repeated once per blank was the actual complaint this replaced.
+    const prompt = meta ? (meta.label.startsWith('Question ') ? meta.label : `${meta.questionNumber}. ${meta.label}`) : key;
+
+    return {
+      key,
+      prompt,
+      questionNumber: meta?.questionNumber ?? null,
+      kind: rule.kind ?? '—',
+      correctAnswerLabels: rawAnswers.length > 0 ? rawAnswers.map(v => optionLabel(meta, v)) : ['—'],
+      points: rule?.points ?? 1,
+      correctFeedback: rule?.correctFeedback ?? '',
+      incorrectFeedback: rule?.incorrectFeedback ?? '',
+      optionFeedback,
+    };
+  });
+
+  // Same left-to-right/top-to-bottom order the rendered form shows its questions in — the raw
+  // ScoringRulesJson dictionary's own key order doesn't reliably match that.
+  return questions.sort((a, b) => (a.questionNumber ?? Number.MAX_SAFE_INTEGER) - (b.questionNumber ?? Number.MAX_SAFE_INTEGER));
+}
+
+function parseJsonArray(json: string | null | undefined): string[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed.filter(v => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Phase K4 — Exercise detail as its own routed page (/admin/exercises/:id), replacing the old
@@ -27,6 +208,11 @@ import {
  * Phase K5 — removed the manual "Generate Module" action (Modules are now created/extended
  * automatically whenever Exercises are generated from a Lesson — see AdminLessonDetailComponent).
  * Added admin Edit — AI-generated Exercise content is not immutable.
+ *
+ * 2026-08-12 — redesigned to mirror admin-lesson-detail's card layout (sp-admin-card +
+ * sp-admin-section-header, classification grid, header-driven Review & status actions, a reason
+ * modal for Reject) instead of the older flat sp-admin-section-card blocks. Also now surfaces
+ * Context/Focus tags, which existed on ExerciseDto but were never rendered here.
  */
 @Component({
   selector: 'app-admin-exercise-detail',
@@ -37,13 +223,15 @@ import {
     SpAdminAlertComponent,
     SpAdminBadgeComponent,
     SpAdminButtonComponent,
+    SpAdminCardComponent,
     SpAdminErrorStateComponent,
     SpAdminFormFieldComponent,
     SpAdminLoadingStateComponent,
     SpAdminModalComponent,
     SpAdminPageBodyComponent,
     SpAdminPageHeaderComponent,
-    SpAdminSectionCardComponent,
+    SpAdminSectionHeaderComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
     FormioRendererComponent,
   ],
@@ -59,6 +247,7 @@ export class AdminExerciseDetailComponent implements OnInit {
   rejectReasonDraft = '';
   approving = signal(false);
   rejecting = signal(false);
+  rejectModalOpen = signal(false);
   archiving = signal(false);
 
   parsedSchema = signal<any>(null);
@@ -153,6 +342,16 @@ export class AdminExerciseDetailComponent implements OnInit {
     });
   }
 
+  openRejectModal(): void {
+    this.rejectReasonDraft = '';
+    this.actionError.set('');
+    this.rejectModalOpen.set(true);
+  }
+
+  closeRejectModal(): void {
+    this.rejectModalOpen.set(false);
+  }
+
   rejectSelected(): void {
     const item = this.item();
     if (!item) return;
@@ -167,9 +366,24 @@ export class AdminExerciseDetailComponent implements OnInit {
         this.rejecting.set(false);
         this.item.set(updated);
         this.actionSuccess.set('Exercise rejected.');
+        this.rejectModalOpen.set(false);
       },
       error: err => { this.rejecting.set(false); this.actionError.set(err.error?.error ?? 'Could not reject.'); },
     });
+  }
+
+  contextTagsFor(item: ExerciseDto): string[] { return parseJsonArray(item.contextTagsJson); }
+  focusTagsFor(item: ExerciseDto): string[] { return parseJsonArray(item.focusTagsJson); }
+
+  // ── Answer key (2026-08-13) — one styled card per scored question instead of a flat table or
+  // raw JSON, merging ScoringRulesJson with the matching Form.io component (for its prompt text
+  // and option labels) via parseScoringRules() above. Falls back to the raw <pre> block in the
+  // template if this ever returns empty for a non-empty scoringRulesJson (malformed/legacy shape).
+  answerKeyQuestions = computed<AnswerKeyQuestion[]>(() =>
+    parseScoringRules(this.item()?.scoringRulesJson, this.item()?.formSchemaJson));
+
+  goToLesson(lessonId: string): void {
+    this.router.navigate(['/admin/lesson-library', lessonId]);
   }
 
   goToEdit(): void {

@@ -52,6 +52,7 @@ public sealed class LessonAiFixService : ILessonAiFixService
             ["bodyHtml"] = proseHtml,
             ["examples"] = JoinOrNone(ParseJsonArray(lesson.ExamplesJson)),
             ["commonMistakes"] = JoinOrNone(ParseJsonArray(lesson.CommonMistakesJson)),
+            ["remember"] = JoinOrNone(ParseJsonArray(lesson.RememberJson)),
             ["usageNotes"] = lesson.UsageNotes ?? "(none)",
             ["issueCategory"] = finding.Category,
             ["issueSeverity"] = finding.Severity,
@@ -83,6 +84,7 @@ public sealed class LessonAiFixService : ILessonAiFixService
             sanitizedBody,
             LessonHtmlSanitizer.SanitizeAll(parsed.Examples),
             LessonHtmlSanitizer.SanitizeAll(parsed.CommonMistakes),
+            LessonHtmlSanitizer.SanitizeAll(parsed.Remember),
             parsed.UsageNotes is null ? null : LessonHtmlSanitizer.Sanitize(parsed.UsageNotes),
             executed.ProviderName,
             executed.ModelName);
@@ -140,7 +142,7 @@ public sealed class LessonAiFixService : ILessonAiFixService
 
     private sealed record LessonAiFixOutput(
         string Explanation, string Title, string Body,
-        List<string> Examples, List<string> CommonMistakes, string? UsageNotes);
+        List<string> Examples, List<string> CommonMistakes, List<string> Remember, string? UsageNotes);
 
     private static LessonAiFixOutput? TryParseOutput(string rawResponse, out string? parseError)
     {
@@ -181,6 +183,7 @@ public sealed class LessonAiFixService : ILessonAiFixService
                 explanation.Trim(), title.Trim(), body.Trim(),
                 GetStringArray(root, "examples").ToList(),
                 GetStringArray(root, "commonMistakes").ToList(),
+                GetStringArray(root, "remember").ToList(),
                 GetString(root, "usageNotes"));
         }
     }

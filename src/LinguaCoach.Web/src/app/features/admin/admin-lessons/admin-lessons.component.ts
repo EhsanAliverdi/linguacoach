@@ -31,8 +31,10 @@ import {
   SpAdminTableColumn,
   SpAdminTableComponent,
   SpAdminTableFilter,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
+import { SpAdminSkillGraphNodeDetailsModalComponent } from '../admin-skill-graph/node-details-modal/sp-admin-skill-graph-node-details-modal.component';
 
 const PAGE_SIZE = 20;
 
@@ -74,7 +76,9 @@ function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewF
     SpAdminPageHeaderComponent,
     SpAdminTableActionsComponent,
     SpAdminTableComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
+    SpAdminSkillGraphNodeDetailsModalComponent,
   ],
   templateUrl: './admin-lessons.component.html',
 })
@@ -85,12 +89,33 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
     { key: 'title', label: 'Title', titleColumn: true },
     { key: 'cefrLevel', label: 'Level' },
     { key: 'skill', label: 'Skill / Subskill' },
+    { key: 'skillGraphNode', label: 'Skill Graph node' },
     { key: 'sourceMode', label: 'Source' },
     { key: 'reviewStatus', label: 'Status' },
     { key: 'aiReview', label: 'AI Review' },
     { key: 'createdAt', label: 'Created' },
     { key: 'actions', label: 'Actions', align: 'right' },
   ];
+
+  // ── Skill Graph node — "what is this Lesson linked to" (2026-08-12) — same Details slide-over
+  // the Skill Graph page's context menu and the Lesson detail page's Classification card open, so
+  // there's one place that renders a node's prerequisites/unlocks, not three. ────────────────────
+  skillGraphNodeDetailsOpen = signal(false);
+  skillGraphNodeDetailsId = signal<string | null>(null);
+  openSkillGraphNodeDetails(nodeId: string | null): void {
+    if (!nodeId) return;
+    this.skillGraphNodeDetailsId.set(nodeId);
+    this.skillGraphNodeDetailsOpen.set(true);
+  }
+  closeSkillGraphNodeDetails(): void { this.skillGraphNodeDetailsOpen.set(false); }
+  viewSkillGraphNode(id: string): void {
+    this.skillGraphNodeDetailsOpen.set(false);
+    this.router.navigate(['/admin/skill-graph/nodes', id]);
+  }
+  editSkillGraphNode(id: string): void {
+    this.skillGraphNodeDetailsOpen.set(false);
+    this.router.navigate(['/admin/skill-graph/nodes', id, 'edit']);
+  }
 
   // ── AI Review issue indicator (2026-08-11) — a hover icon per row when the Lesson's latest AI
   // Review found something (NeedsWork/Fail), so an admin can spot problem Lessons across the

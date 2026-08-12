@@ -4499,6 +4499,7 @@ Write a clear teaching explanation of the source material above, suitable for a 
   "body": "<2-5 short paragraphs teaching the concept clearly, appropriate for {{cefrLevel}}>",
   "examples": ["<realistic example sentence or usage 1>", "<example 2>", "<example 3>"],
   "commonMistakes": ["<a common mistake learners at this level make with this material>"],
+  "remember": ["<a short, standalone recap sentence of one key point, e.g. 'Past = after the hour.'>"],
   "usageNotes": "<optional 1 sentence of extra usage guidance, or empty string>"
 }
 
@@ -4507,6 +4508,8 @@ Rules:
 - body must be genuine teaching prose (explain the concept), not a restatement of the source material's raw fields.
 - examples must be complete, realistic sentences a learner could actually use or encounter — not single isolated words unless the source material is itself a single word, in which case show it in a full sentence.
 - commonMistakes may be an empty array if there is no well-known common mistake for this specific material.
+- remember may be an empty array. When used, each entry is one short, standalone recap sentence (a rule of thumb the student should keep in mind) — not a full sentence restating the body's explanation, and not a duplicate of anything already in examples or commonMistakes.
+- The student-facing page renders "examples", "commonMistakes", and "remember" as their own separate sections right after body — body must NOT repeat them. Do not add a "Common mistakes"/"Watch out for", "Examples", or "Remember"/"Key takeaways" heading or bullet list inside body. Body should teach the concept only; put every example sentence only in examples, every mistake only in commonMistakes, and every recap point only in remember.
 - Keep vocabulary and sentence complexity appropriate for {{cefrLevel}} (see the CEFR calibration table below).
 - Do not include real company names, real person names, phone numbers, or sensitive content.
 - Do not include any text outside the JSON object. No markdown fences.
@@ -4667,6 +4670,8 @@ Examples: {{examples}}
 
 Common mistakes: {{commonMistakes}}
 
+Remember (key takeaway recap points): {{remember}}
+
 Usage notes: {{usageNotes}}
 
 Media: {{images}}
@@ -4677,7 +4682,11 @@ this content):
 
 Review across ALL of these dimensions, not just one:
 - Content: Is everything stated factually/grammatically correct for English? Does anything
-  contradict itself (e.g. the body's word list doesn't match the image/example list)?
+  contradict itself (e.g. the body's word list doesn't match the image/example list)? The student
+  page renders Examples, Common mistakes, and Remember as their own separate sections right after
+  the body — flag it (Structure, Warning) if the body ALSO contains its own "Examples"/
+  "Common mistakes"/"Remember"/"Key takeaways" (or similarly-titled) heading or list that restates
+  the same content already shown in those separate sections.
 - Media: If images were attached, actually look at them — read any text baked into the image
   pixels. Flag misspellings, wrong item counts, mismatched or ambiguous items, or an image whose
   content doesn't match what the Lesson claims it shows.
@@ -4731,6 +4740,7 @@ Current body (HTML — preserve existing tags/structure except where the fix req
 
 Current examples: {{examples}}
 Current common mistakes: {{commonMistakes}}
+Current remember (key takeaway recap points): {{remember}}
 Current usage notes: {{usageNotes}}
 
 The issue to fix:
@@ -4747,6 +4757,7 @@ Return ONLY valid JSON (no markdown, no text outside the JSON object):
   "body": "<revised body HTML, or the same body unchanged>",
   "examples": ["<revised example strings, or the same list unchanged>"],
   "commonMistakes": ["<revised common-mistake strings, or the same list unchanged>"],
+  "remember": ["<revised remember strings, or the same list unchanged>"],
   "usageNotes": "<revised usage notes, or the same text unchanged, or null>"
 }
 
@@ -4757,6 +4768,9 @@ Rules:
 - Body must be simple HTML matching the existing markup style: p, ul, ol, li, strong, em,
   blockquote only. No scripts, no images, no audio, no <figure> elements — media is handled
   separately and must never appear in your output.
+- Examples, common mistakes, and remember each render as their own separate student-facing
+  section right after body — never add an "Examples"/"Common mistakes"/"Remember" heading or list
+  inside body.
 - Do not include real company names, real person names, phone numbers, or sensitive content.
 - Do not include any text outside the JSON object. No markdown fences.
 """;

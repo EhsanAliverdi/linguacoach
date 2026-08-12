@@ -128,6 +128,106 @@ public sealed class FormIoQuizSchemaSplitterTests
         Assert.False(scoringDoc.Components.ContainsKey("q3")); // disabled — never emitted
     }
 
+    [Fact]
+    public void Split_SpellingDrill_DerivesLetterCountFromCorrectAnswer_AndStripsAnswerFromStudentSchema()
+    {
+        var authoring = """
+        {"components":[{"type":"spellingDrill","key":"q1","label":"Spell it","letterCount":5,"quiz":{"enabled":true,"rule":{"kind":"text_normalized","correctAnswer":"Kim","points":1}}}]}
+        """;
+
+        var result = _splitter.Split(authoring);
+
+        using var studentDoc = JsonDocument.Parse(result.StudentSchemaJson);
+        var component = studentDoc.RootElement.GetProperty("components")[0];
+        Assert.False(component.TryGetProperty("quiz", out _));
+        Assert.Equal(3, component.GetProperty("letterCount").GetInt32());
+
+        var scoringDoc = JsonSerializer.Deserialize<ScoringRulesDocument>(result.ScoringRulesJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        Assert.Equal("Kim", scoringDoc.Components["q1"].CorrectAnswer);
+    }
+
+    // ── gapFillCloze — per-blank answers/feedback, not the single-component "quiz" annotation
+    // every other scorable type uses (see FormIoQuizAnnotationCodec.SplitGapFillClozeBlanks). ────
+
+    [Fact]
+    public void Split_GapFillCloze_EmitsOneScoringRulePerBlank_AndStripsAnswersFromStudentSchema()
+    {
+        var authoring = """
+        {
+          "components": [
+            {
+              "type": "gapFillCloze", "key": "cloze",
+              "template": "Hi {{answer_0}}, see you {{answer_1}}?",
+              "blanks": [
+                { "key": "answer_0", "widthCh": 8, "correctAnswer": "Maria", "correctFeedback": "Yes!" },
+                { "key": "answer_1", "widthCh": 10, "correctAnswer": "Friday", "incorrectFeedback": "Check the day again." }
+              ]
+            }
+          ]
+        }
+        """;
+
+        var result = _splitter.Split(authoring);
+
+        using var studentDoc = JsonDocument.Parse(result.StudentSchemaJson);
+        var blanks = studentDoc.RootElement.GetProperty("components")[0].GetProperty("blanks");
+        foreach (var blank in blanks.EnumerateArray())
+        {
+            Assert.False(blank.TryGetProperty("correctAnswer", out _));
+            Assert.False(blank.TryGetProperty("correctFeedback", out _));
+            Assert.False(blank.TryGetProperty("incorrectFeedback", out _));
+        }
+        Assert.Equal("answer_0", blanks[0].GetProperty("key").GetString());
+        Assert.Equal(8, blanks[0].GetProperty("widthCh").GetInt32());
+
+        var scoringDoc = JsonSerializer.Deserialize<ScoringRulesDocument>(result.ScoringRulesJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        Assert.Equal(2, scoringDoc.Components.Count);
+        Assert.Equal("Maria", scoringDoc.Components["answer_0"].CorrectAnswer);
+        Assert.Equal("text_normalized", scoringDoc.Components["answer_0"].Kind);
+        Assert.Equal("Yes!", scoringDoc.Components["answer_0"].CorrectFeedback);
+        Assert.Equal("Friday", scoringDoc.Components["answer_1"].CorrectAnswer);
+        Assert.Equal("Check the day again.", scoringDoc.Components["answer_1"].IncorrectFeedback);
+    }
+
+    [Fact]
+    public void Split_GapFillCloze_BlankWithNoCorrectAnswer_IsNotScored()
+    {
+        var authoring = """
+        {
+          "components": [
+            { "type": "gapFillCloze", "key": "cloze", "template": "{{a}}",
+              "blanks": [ { "key": "a", "widthCh": 5 } ] }
+          ]
+        }
+        """;
+
+        var result = _splitter.Split(authoring);
+
+        var scoringDoc = JsonSerializer.Deserialize<ScoringRulesDocument>(result.ScoringRulesJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        Assert.Empty(scoringDoc.Components);
+    }
+
+    [Fact]
+    public void SplitThenEmbed_GapFillCloze_RoundTripsBlankAnswersBackOntoTheirOwnBlank()
+    {
+        var authoring = """
+        {
+          "components": [
+            { "type": "gapFillCloze", "key": "cloze", "template": "{{a}}",
+              "blanks": [ { "key": "a", "widthCh": 5, "correctAnswer": "resilient" } ] }
+          ]
+        }
+        """;
+
+        var splitter = new LinguaCoach.Infrastructure.FormIo.FormIoQuizSchemaSplitter();
+        var split = splitter.Split(authoring);
+        var reEmbedded = LinguaCoach.Application.FormIo.FormIoQuizAnnotationCodec.Embed(split.StudentSchemaJson, split.ScoringRulesJson);
+
+        using var doc = JsonDocument.Parse(reEmbedded);
+        var blank = doc.RootElement.GetProperty("components")[0].GetProperty("blanks")[0];
+        Assert.Equal("resilient", blank.GetProperty("correctAnswer").GetString());
+    }
+
     private static void AssertNoPropertyNamed(JsonElement element, string forbiddenName)
     {
         switch (element.ValueKind)

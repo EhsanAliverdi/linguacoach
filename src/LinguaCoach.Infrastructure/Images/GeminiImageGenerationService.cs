@@ -100,10 +100,34 @@ internal sealed class GeminiImageGenerationService : IImageGenerationService
         var responseJson = await response.Content.ReadAsStringAsync(ct);
         using var doc = JsonDocument.Parse(responseJson);
 
+        // A 200 response with no candidates (e.g. the prompt was blocked by Gemini's safety
+        // filter) has no "candidates" key at all — GetProperty would throw KeyNotFoundException
+        // and surface as an opaque "the given key was not present" failure reason. Check first so
+        // a blocked prompt fails with a reason an admin can actually act on.
+        if (!doc.RootElement.TryGetProperty("candidates", out var candidatesEl) || candidatesEl.GetArrayLength() == 0)
+        {
+            var blockReason = doc.RootElement.TryGetProperty("promptFeedback", out var feedback)
+                && feedback.TryGetProperty("blockReason", out var reasonEl) ? reasonEl.GetString() : null;
+            return Fail(sw, blockReason is not null
+                ? $"Gemini blocked this prompt ({blockReason}) — try rephrasing it."
+                : "Gemini image generation: no candidates in response.");
+        }
+
         // Gemini returns: candidates[0].content.parts[*].inlineData.data (base64 PNG) — scan
-        // parts since a text part can precede the image part in the response.
+        // parts since a text part can precede the image part in the response. A candidate can
+        // exist with no "content" at all (e.g. finishReason "SAFETY"/"PROHIBITED_CONTENT" cut the
+        // response short) — check before indexing so that surfaces as a clear failure reason too.
+        var firstCandidate = candidatesEl[0];
+        if (!firstCandidate.TryGetProperty("content", out var contentEl) || !contentEl.TryGetProperty("parts", out var partsEl))
+        {
+            var finishReason = firstCandidate.TryGetProperty("finishReason", out var finishEl) ? finishEl.GetString() : null;
+            return Fail(sw, finishReason is not null
+                ? $"Gemini did not return an image ({finishReason}) — try rephrasing the prompt."
+                : "Gemini image generation: no content in response candidate.");
+        }
+
         string? base64Image = null;
-        foreach (var part in doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts").EnumerateArray())
+        foreach (var part in partsEl.EnumerateArray())
         {
             if (part.TryGetProperty("inlineData", out var inlineData) && inlineData.TryGetProperty("data", out var dataEl))
             {
@@ -178,6 +202,122 @@ internal sealed class GeminiImageGenerationService : IImageGenerationService
             Success: true, ImageBytes: imageBytes, ImageContentType: "image/png",
             Provider: "gemini", DurationMs: sw.ElapsedMilliseconds);
     }
+
+    /// <summary>gemini-*-image models ("Nano Banana") natively accept an input image alongside
+    /// text in the same generateContent request and return an edited image — this is the whole
+    /// mechanism behind the Media Editor's chat-based image edit. History turns are replayed as
+    /// alternating user/model text-only parts (conversational context only); the actual image
+    /// being edited is attached as inlineData on the final user turn.</summary>
+    public async Task<ImageEditResult> EditImageAsync(
+        IReadOnlyList<ImageEditTurn> history, string message, byte[] referenceImageBytes,
+        string referenceImageContentType, ImageGenerationOptions options, CancellationToken ct = default)
+    {
+        var sw = Stopwatch.StartNew();
+        var apiKey = options.ApiKeyOverride
+            ?? _configuration["Gemini:ApiKey"]
+            ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return FailEdit(sw, "Gemini API key not configured.");
+
+        var model = string.IsNullOrWhiteSpace(options.Model) ? DefaultModel : options.Model.Trim();
+        if (IsImagenModel(model))
+            return FailEdit(sw, "Image chat-editing needs a gemini-*-image model (e.g. gemini-2.5-flash-image) — Imagen models don't accept an input image. Change the model under AI Config → Media Generation.");
+
+        try
+        {
+            using var http = new HttpClient();
+            http.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
+
+            var url = $"{BaseUrl}/v1beta/models/{model}:generateContent";
+            var contents = new List<object>(history.Count + 1);
+            foreach (var turn in history)
+            {
+                contents.Add(new { role = turn.Role, parts = new object[] { new { text = turn.Text } } });
+            }
+            contents.Add(new
+            {
+                role = "user",
+                parts = new object[]
+                {
+                    new { text = message },
+                    new { inlineData = new { mimeType = referenceImageContentType, data = Convert.ToBase64String(referenceImageBytes) } },
+                },
+            });
+
+            var requestBody = new
+            {
+                contents,
+                generationConfig = new { responseModalities = new[] { "IMAGE", "TEXT" } },
+            };
+
+            var json = JsonSerializer.Serialize(requestBody);
+            using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+            using var response = await http.PostAsync(url, content, ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await response.Content.ReadAsStringAsync(ct);
+                _logger.LogWarning("Gemini image edit failed Status={Status} Body={Body}",
+                    (int)response.StatusCode, errorBody);
+                return FailEdit(sw, $"Gemini image API returned {(int)response.StatusCode}: {Truncate(errorBody)}");
+            }
+
+            var responseJson = await response.Content.ReadAsStringAsync(ct);
+            using var doc = JsonDocument.Parse(responseJson);
+
+            if (!doc.RootElement.TryGetProperty("candidates", out var candidatesEl) || candidatesEl.GetArrayLength() == 0)
+            {
+                var blockReason = doc.RootElement.TryGetProperty("promptFeedback", out var feedback)
+                    && feedback.TryGetProperty("blockReason", out var reasonEl) ? reasonEl.GetString() : null;
+                return FailEdit(sw, blockReason is not null
+                    ? $"Gemini blocked this edit ({blockReason}) — try rephrasing it."
+                    : "Gemini image edit: no candidates in response.");
+            }
+
+            var firstCandidate = candidatesEl[0];
+            if (!firstCandidate.TryGetProperty("content", out var contentEl) || !contentEl.TryGetProperty("parts", out var partsEl))
+            {
+                var finishReason = firstCandidate.TryGetProperty("finishReason", out var finishEl) ? finishEl.GetString() : null;
+                return FailEdit(sw, finishReason is not null
+                    ? $"Gemini did not return an edited image ({finishReason}) — try rephrasing the instruction."
+                    : "Gemini image edit: no content in response candidate.");
+            }
+
+            string? base64Image = null;
+            string? responseText = null;
+            foreach (var part in partsEl.EnumerateArray())
+            {
+                if (base64Image is null && part.TryGetProperty("inlineData", out var inlineData) && inlineData.TryGetProperty("data", out var dataEl))
+                    base64Image = dataEl.GetString();
+                else if (responseText is null && part.TryGetProperty("text", out var textEl))
+                    responseText = textEl.GetString();
+            }
+
+            if (string.IsNullOrWhiteSpace(base64Image))
+                return FailEdit(sw, "Gemini image edit: empty image data in response.");
+
+            var imageBytes = Convert.FromBase64String(base64Image);
+            sw.Stop();
+
+            _logger.LogInformation(
+                "Gemini image edited Model={Model} DurationMs={DurationMs} Bytes={Bytes}",
+                model, sw.ElapsedMilliseconds, imageBytes.Length);
+
+            return new ImageEditResult(
+                Success: true, ImageBytes: imageBytes, ImageContentType: "image/png",
+                ResponseText: responseText, Provider: "gemini", DurationMs: sw.ElapsedMilliseconds);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Gemini image edit threw an exception");
+            return FailEdit(sw, ex.Message);
+        }
+    }
+
+    private static ImageEditResult FailEdit(Stopwatch sw, string reason) =>
+        new(Success: false, ImageBytes: null, ImageContentType: "image/png",
+            ResponseText: null, Provider: "gemini", DurationMs: sw.ElapsedMilliseconds, FailureReason: reason);
 
     private static bool IsImagenModel(string modelName) =>
         modelName.StartsWith("imagen-", StringComparison.OrdinalIgnoreCase);

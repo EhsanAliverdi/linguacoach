@@ -64,6 +64,7 @@ public sealed record LessonAiFixProposal(
     string Body,
     IReadOnlyList<string> Examples,
     IReadOnlyList<string> CommonMistakes,
+    IReadOnlyList<string> Remember,
     string? UsageNotes,
     string Provider,
     string? Model);

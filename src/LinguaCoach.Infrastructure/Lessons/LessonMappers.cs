@@ -6,7 +6,7 @@ namespace LinguaCoach.Infrastructure.Lessons;
 internal static class LessonMappers
 {
     public static LessonDto ToDto(Lesson item, IReadOnlyList<LessonResourceLink> links) => new(
-        item.Id, item.Title, item.Body, item.ExamplesJson, item.CommonMistakesJson, item.UsageNotes,
+        item.Id, item.Title, item.Body, item.ExamplesJson, item.CommonMistakesJson, item.RememberJson, item.UsageNotes,
         item.CefrLevel, item.Skill, item.Subskill, item.ContextTagsJson, item.FocusTagsJson,
         item.DifficultyBand, item.EstimatedMinutes, item.SourceMode.ToString(), item.GenerationProvider,
         item.GenerationModel, item.ReviewStatus.ToString(), item.CreatedByUserId, item.ReviewedByUserId,
@@ -14,7 +14,7 @@ internal static class LessonMappers
         item.CreatedAt, item.UpdatedAtUtc,
         links.Select(ToLinkDto).ToList(), item.IsArchived,
         item.AiReviewVerdict, item.AiReviewFindingsJson, item.AiReviewedAtUtc,
-        item.AiReviewProvider, item.AiReviewModel);
+        item.AiReviewProvider, item.AiReviewModel, item.SkillGraphNodeId);
 
     public static LessonResourceLinkDto ToLinkDto(LessonResourceLink link) => new(
         link.Id, link.ResourceType.ToString(), link.ResourceId, link.Role.ToString(),

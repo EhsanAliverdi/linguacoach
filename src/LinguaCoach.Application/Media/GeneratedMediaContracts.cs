@@ -59,17 +59,58 @@ public interface IGeneratedMediaAssetService
     Task<GeneratedMediaAssetDto?> ReplaceFileAsync(
         Guid id, Stream fileStream, string contentType, CancellationToken ct = default);
 
-    /// <summary>AI-regenerates an existing asset in place — same provider/pipeline as
-    /// <see cref="GenerateAsync"/> (cost-logged identically), but overwrites the existing asset's
-    /// file at its existing storage key instead of creating a new row, so every Lesson embedding it
-    /// picks up the new image with no Lesson-side change. Also updates <c>SourceText</c> (the new
-    /// prompt) and, if supplied, <c>Content</c>/tags. Returns null if the asset does not exist.
-    /// Throws <see cref="GeneratedMediaGenerationException"/> on generation failure — the existing
-    /// file is left untouched in that case (never replaced with a failed/partial result).</summary>
-    Task<GeneratedMediaAssetDto?> RegenerateAsync(
-        Guid id, string newSourceText, IReadOnlyList<string>? tags, string? content,
-        CancellationToken ct = default);
+    /// <summary>AI-generates a replacement for an existing asset from a new/edited prompt, but
+    /// does NOT persist anything — same provider/pipeline as <see cref="GenerateAsync"/>
+    /// (cost-logged identically), returned as a data URL for the admin to preview. Nothing is
+    /// written to storage or the DB until <see cref="RegenerateConfirmAsync"/> is called. Returns
+    /// null if the asset does not exist. Throws <see cref="GeneratedMediaGenerationException"/> if
+    /// generation itself fails.</summary>
+    Task<RegeneratePreviewResultDto?> RegeneratePreviewAsync(
+        Guid id, string newSourceText, CancellationToken ct = default);
+
+    /// <summary>Persists a result previously returned by <see cref="RegeneratePreviewAsync"/> —
+    /// writes it to the asset's existing storage key (every Lesson embedding it picks up the new
+    /// file with no Lesson-side change) and updates <c>SourceText</c>/tags/content. Never calls
+    /// the AI provider itself, so confirming a preview never double-generates or double-bills.
+    /// Returns null if the asset does not exist.</summary>
+    Task<GeneratedMediaAssetDto?> RegenerateConfirmAsync(
+        Guid id, RegenerateConfirmRequest request, CancellationToken ct = default);
+
+    /// <summary>One turn of the Media Editor's "Chat with AI" image-edit session — sends an
+    /// instruction against a reference image (by default the asset's current file; pass
+    /// <paramref name="request"/>'s <c>ReferenceImageDataUrl</c> to continue editing a previous
+    /// turn's AI-produced image instead) and returns a preview result. Never writes to the asset
+    /// or its storage file — this is preview-only, exactly like <see cref="RegenerateAsync"/>
+    /// stages nothing until the admin explicitly accepts (via <see cref="ReplaceFileAsync"/> on
+    /// the accepted turn's image). Returns null if the asset does not exist. Throws
+    /// <see cref="GeneratedMediaGenerationException"/> if editing fails or isn't supported by the
+    /// currently configured provider.</summary>
+    Task<ImageEditChatResultDto> EditChatAsync(
+        Guid id, ImageEditChatRequest request, CancellationToken ct = default);
 }
+
+/// <summary>One prior turn of an image-edit chat, as the client displays it. The image itself is
+/// never replayed in <see cref="History"/> — see <see cref="ImageEditChatRequest.ReferenceImageDataUrl"/>
+/// for how the current turn's reference image is supplied.</summary>
+public sealed record ImageEditChatTurn(string Role, string Text);
+
+public sealed record ImageEditChatRequest(
+    IReadOnlyList<ImageEditChatTurn> History,
+    string Message,
+    /// <summary>Data URL (<c>data:image/png;base64,...</c>) of the image to edit this turn — pass
+    /// the previous turn's AI-produced image to keep iterating on it. Null on the first turn of a
+    /// session, meaning "edit the asset's current stored file".</summary>
+    string? ReferenceImageDataUrl = null);
+
+public sealed record ImageEditChatResultDto(string ImageDataUrl, string? ResponseText);
+
+public sealed record RegeneratePreviewResultDto(string DataUrl, string ContentType);
+
+public sealed record RegenerateConfirmRequest(
+    string DataUrl,
+    string SourceText,
+    IReadOnlyList<string>? Tags = null,
+    string? Content = null);
 
 public sealed record MediaUsageDto(Guid LessonId, string LessonTitle);
 

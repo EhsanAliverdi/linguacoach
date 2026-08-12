@@ -137,6 +137,13 @@ export class LessonPdfExportService {
       for (const mistake of commonMistakes) writer.text(`• ${stripHtml(mistake)}`, { size: 11 });
     }
 
+    const remember = parseJsonArray(lesson.rememberJson);
+    if (remember.length > 0) {
+      writer.spacer(14);
+      writer.heading('Remember', 14);
+      for (const point of remember) writer.text(`• ${stripHtml(point)}`, { size: 11 });
+    }
+
     if (lesson.usageNotes) {
       writer.spacer(14);
       writer.heading('Usage notes', 14);

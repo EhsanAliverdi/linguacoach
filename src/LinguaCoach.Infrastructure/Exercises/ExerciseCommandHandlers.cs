@@ -1,5 +1,8 @@
 using System.Text.Json;
 using LinguaCoach.Application.Exercises;
+using LinguaCoach.Application.FormIo;
+using LinguaCoach.Application.Onboarding;
+using LinguaCoach.Application.Placement;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
 using LinguaCoach.Infrastructure.Lessons;
@@ -55,22 +58,67 @@ public sealed class AdminCreateExerciseHandler : IAdminCreateExerciseHandler
 public sealed class AdminUpdateExerciseHandler : IAdminUpdateExerciseHandler
 {
     private readonly LinguaCoachDbContext _db;
+    private readonly IFormIoQuizSchemaSplitter _splitter;
+    private readonly IFormIoSchemaValidationService _validator;
 
-    public AdminUpdateExerciseHandler(LinguaCoachDbContext db) => _db = db;
+    public AdminUpdateExerciseHandler(
+        LinguaCoachDbContext db, IFormIoQuizSchemaSplitter splitter, IFormIoSchemaValidationService validator)
+    {
+        _db = db;
+        _splitter = splitter;
+        _validator = validator;
+    }
 
+    private static readonly JsonSerializerOptions CamelCaseJson = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    /// <summary>2026-08-12 — when the admin edit page sends <see cref="UpdateExerciseCommand.AuthoringSchemaJson"/>
+    /// (the builder's live schema, with inline "quiz" annotations from its Quiz tab), that schema
+    /// is the source of truth: it's split into the student-safe FormSchemaJson + backend-only
+    /// ScoringRulesJson here, exactly like <c>AdminUpdatePlacementItemHandler</c>. The command's own
+    /// FormSchemaJson/ScoringRulesJson are ignored in that case — sending both would let a stale
+    /// pass-through silently win over what the admin just set in the builder.
+    ///
+    /// AnswerKeyJson/FeedbackPlanJson are likewise *derived* from the split ScoringRulesJson here,
+    /// not taken from the command — there is no separate UI for authoring either anymore (both used
+    /// to be raw-JSON textareas nobody could use safely). AnswerKeyJson stays a flat
+    /// componentKey→answer map for <c>LessonContentQualityValidationService</c>'s existing
+    /// listening-transcript cross-check; FeedbackPlanJson is a componentKey→{correctFeedback,
+    /// incorrectFeedback} map sourced from the same per-component "quiz" annotation.</summary>
     public async Task<ExerciseDto> HandleAsync(UpdateExerciseCommand command, CancellationToken ct = default)
     {
         var item = await _db.Exercises.FirstOrDefaultAsync(a => a.Id == command.Id, ct)
             ?? throw new ExerciseValidationException($"Activity '{command.Id}' was not found.");
 
+        string? formSchemaJson = command.FormSchemaJson;
+        string? scoringRulesJson = command.ScoringRulesJson;
+        string? answerKeyJson = command.AnswerKeyJson;
+        string? feedbackPlanJson = command.FeedbackPlanJson;
+
+        if (command.AuthoringSchemaJson is not null)
+        {
+            var split = _splitter.Split(command.AuthoringSchemaJson);
+            formSchemaJson = split.StudentSchemaJson;
+            scoringRulesJson = split.ScoringRulesJson;
+
+            var schemaResult = _validator.ValidateSchema(formSchemaJson);
+            if (!schemaResult.IsValid)
+                throw new ExerciseValidationException(schemaResult.Error ?? "Invalid Form.io schema.");
+
+            var rules = FormIoQuizAnnotationCodec.ParseScoringRules(scoringRulesJson);
+            answerKeyJson = DeriveAnswerKeyJson(rules);
+            feedbackPlanJson = DeriveFeedbackPlanJson(rules);
+        }
+
         try
         {
             item.UpdateDraft(
-                command.Title, command.Instructions, command.Description,
-                command.FormSchemaJson, command.AnswerKeyJson, command.ScoringRulesJson, command.FeedbackPlanJson,
+                command.Title, command.Description,
+                formSchemaJson, answerKeyJson, scoringRulesJson, feedbackPlanJson,
                 command.CefrLevel, command.Skill, command.Subskill,
                 ToJsonArray(command.ContextTags), ToJsonArray(command.FocusTags),
                 command.DifficultyBand, command.EstimatedMinutes);
+            if (command.AuthoringSchemaJson is not null)
+                item.SetAuthoringSchema(command.AuthoringSchemaJson);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -81,6 +129,23 @@ public sealed class AdminUpdateExerciseHandler : IAdminUpdateExerciseHandler
 
         var links = await _db.ExerciseResourceLinks.Where(l => l.ExerciseId == item.Id).ToListAsync(ct);
         return ExerciseMappers.ToDto(item, links);
+    }
+
+    private static string? DeriveAnswerKeyJson(Dictionary<string, ComponentScoringRule> rules)
+    {
+        if (rules.Count == 0) return null;
+        var answers = rules
+            .Where(kv => kv.Value.CorrectAnswer is not null || kv.Value.CorrectAnswers is { Count: > 0 })
+            .ToDictionary(kv => kv.Key, kv => kv.Value.CorrectAnswer ?? string.Join(", ", kv.Value.CorrectAnswers!));
+        return answers.Count > 0 ? JsonSerializer.Serialize(answers, CamelCaseJson) : null;
+    }
+
+    private static string? DeriveFeedbackPlanJson(Dictionary<string, ComponentScoringRule> rules)
+    {
+        var feedback = rules
+            .Where(kv => kv.Value.CorrectFeedback is not null || kv.Value.IncorrectFeedback is not null)
+            .ToDictionary(kv => kv.Key, kv => new { correctFeedback = kv.Value.CorrectFeedback, incorrectFeedback = kv.Value.IncorrectFeedback });
+        return feedback.Count > 0 ? JsonSerializer.Serialize(new { components = feedback }, CamelCaseJson) : null;
     }
 
     private static string ToJsonArray(IReadOnlyList<string>? values) =>

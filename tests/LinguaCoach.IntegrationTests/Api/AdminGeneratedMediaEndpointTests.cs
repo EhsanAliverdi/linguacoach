@@ -211,7 +211,34 @@ public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTes
     }
 
     [Fact]
-    public async Task Regenerate_keeps_the_same_url_but_updates_the_prompt_and_returns_404_for_an_unknown_id()
+    public async Task RegeneratePreview_does_not_persist_and_returns_404_for_an_unknown_id()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A green pear, first attempt." });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+        var originalSourceText = generated.GetProperty("sourceText").GetString();
+
+        var previewResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate-preview",
+            new { sourceText = "A green pear, much better second attempt." });
+
+        Assert.Equal(HttpStatusCode.OK, previewResp.StatusCode);
+        var preview = await previewResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.StartsWith("data:", preview.GetProperty("dataUrl").GetString());
+
+        // Nothing persisted yet — the asset must still show its original prompt.
+        var getResp = await client.GetAsync($"/api/admin/generated-media/{id}");
+        var stillOriginal = await getResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(originalSourceText, stillOriginal.GetProperty("sourceText").GetString());
+
+        var missingResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{Guid.NewGuid()}/regenerate-preview",
+            new { sourceText = "Anything." });
+        Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegenerateConfirm_keeps_the_same_url_updates_the_prompt_and_returns_404_for_an_unknown_id()
     {
         var client = await AdminClientAsync();
         var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
@@ -220,21 +247,26 @@ public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTes
         var id = generated.GetProperty("id").GetString();
         var originalUrl = generated.GetProperty("url").GetString();
 
-        var regenResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate",
+        var previewResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate-preview",
             new { sourceText = "A green pear, much better second attempt." });
+        var preview = await previewResp.Content.ReadFromJsonAsync<JsonElement>();
+        var dataUrl = preview.GetProperty("dataUrl").GetString();
 
-        Assert.Equal(HttpStatusCode.OK, regenResp.StatusCode);
-        var regenerated = await regenResp.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(originalUrl, regenerated.GetProperty("url").GetString()); // same storage key — Lesson embeds keep working
-        Assert.Equal("A green pear, much better second attempt.", regenerated.GetProperty("sourceText").GetString());
+        var confirmResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate-confirm",
+            new { dataUrl, sourceText = "A green pear, much better second attempt." });
 
-        var missingResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{Guid.NewGuid()}/regenerate",
-            new { sourceText = "Anything." });
+        Assert.Equal(HttpStatusCode.OK, confirmResp.StatusCode);
+        var confirmed = await confirmResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(originalUrl, confirmed.GetProperty("url").GetString()); // same storage key — Lesson embeds keep working
+        Assert.Equal("A green pear, much better second attempt.", confirmed.GetProperty("sourceText").GetString());
+
+        var missingResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{Guid.NewGuid()}/regenerate-confirm",
+            new { dataUrl, sourceText = "Anything." });
         Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
     }
 
     [Fact]
-    public async Task Regenerate_preserves_existing_tags_and_content_when_not_supplied()
+    public async Task RegenerateConfirm_preserves_existing_tags_and_content_when_not_supplied()
     {
         var client = await AdminClientAsync();
         var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
@@ -242,12 +274,17 @@ public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTes
         var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
         var id = generated.GetProperty("id").GetString();
 
-        var regenResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate",
+        var previewResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate-preview",
             new { sourceText = "A riper kiwi." });
+        var preview = await previewResp.Content.ReadFromJsonAsync<JsonElement>();
+        var dataUrl = preview.GetProperty("dataUrl").GetString();
 
-        var regenerated = await regenResp.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("a kiwi fruit", regenerated.GetProperty("content").GetString());
-        Assert.Contains(regenerated.GetProperty("tags").EnumerateArray(), t => t.GetString() == "fruit");
+        var confirmResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate-confirm",
+            new { dataUrl, sourceText = "A riper kiwi." });
+
+        var confirmed = await confirmResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("a kiwi fruit", confirmed.GetProperty("content").GetString());
+        Assert.Contains(confirmed.GetProperty("tags").EnumerateArray(), t => t.GetString() == "fruit");
     }
 
     [Fact]

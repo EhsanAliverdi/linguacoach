@@ -3,6 +3,7 @@ using AngleSharp;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using LinguaCoach.Application.Ai;
+using LinguaCoach.Application.FormIo;
 using LinguaCoach.Application.Lessons;
 using LinguaCoach.Application.Storage;
 using LinguaCoach.Domain.Entities;
@@ -58,10 +59,12 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
 
         var blocks = await ParseBodyAsync(lesson.Body, ct);
         var images = await LoadImageAttachmentsAsync(blocks, ct);
-        var exercises = await _db.Exercises
+        var exercises = (await _db.Exercises
             .Where(e => e.LessonId == lessonId && !e.IsArchived)
-            .Select(e => new { e.Title, e.ActivityType, e.Description, e.Instructions })
-            .ToListAsync(ct);
+            .Select(e => new { e.Title, e.ActivityType, e.Description, e.FormSchemaJson })
+            .ToListAsync(ct))
+            .Select(e => new { e.Title, e.ActivityType, e.Description, Instructions = FormIoInstructionsExtractor.Extract(e.FormSchemaJson) })
+            .ToList();
 
         var variables = new Dictionary<string, string>
         {
@@ -73,6 +76,7 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
             ["bodyText"] = BuildBodyText(blocks),
             ["examples"] = JoinOrNone(ParseJsonArray(lesson.ExamplesJson)),
             ["commonMistakes"] = JoinOrNone(ParseJsonArray(lesson.CommonMistakesJson)),
+            ["remember"] = JoinOrNone(ParseJsonArray(lesson.RememberJson)),
             ["usageNotes"] = lesson.UsageNotes ?? "(none)",
             ["images"] = images.Count > 0
                 ? $"{images.Count} image(s) attached below for visual inspection."

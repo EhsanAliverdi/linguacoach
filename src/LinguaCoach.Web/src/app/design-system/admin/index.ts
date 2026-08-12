@@ -6,6 +6,8 @@ export * from './components/theme-toggle/sp-admin-theme-toggle.component';
 export * from './services/admin-theme.service';
 export * from './components/alert/sp-admin-alert.component';
 export * from './components/badge/sp-admin-badge.component';
+export * from './components/taxonomy-badge/sp-admin-taxonomy-badge.component';
+export * from './utils/taxonomy-colors';
 export * from './components/button/sp-admin-button.component';
 export * from './components/card/sp-admin-card.component';
 export * from './components/data-table/sp-admin-data-table.component';

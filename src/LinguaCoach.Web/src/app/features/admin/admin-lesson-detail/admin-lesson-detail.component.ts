@@ -11,6 +11,8 @@ import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProp
 import { ExerciseTypeDefinition } from '../../../core/models/admin.models';
 import { DiagnosticIssue } from '../../../core/models/admin-repair.models';
 import { SpLessonStudentPreviewComponent } from './lesson-student-preview/sp-lesson-student-preview.component';
+import { SpAdminSkillGraphNodeDetailsModalComponent } from '../admin-skill-graph/node-details-modal/sp-admin-skill-graph-node-details-modal.component';
+import { FormioRendererComponent } from '../../../shared/formio/formio-renderer.component';
 import {
   SpAdminAlertComponent,
   SpAdminBadgeComponent,
@@ -23,7 +25,13 @@ import {
   SpAdminNumberInputComponent,
   SpAdminPageBodyComponent,
   SpAdminPageHeaderComponent,
+  SpAdminRowAction,
   SpAdminSectionHeaderComponent,
+  SpAdminTableActionsComponent,
+  SpAdminTableColumn,
+  SpAdminTableComponent,
+  SpAdminTableFilter,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
 
@@ -91,8 +99,13 @@ interface ExerciseTypeCount {
     SpAdminPageBodyComponent,
     SpAdminPageHeaderComponent,
     SpAdminSectionHeaderComponent,
+    SpAdminTableActionsComponent,
+    SpAdminTableComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
     SpLessonStudentPreviewComponent,
+    SpAdminSkillGraphNodeDetailsModalComponent,
+    FormioRendererComponent,
   ],
   templateUrl: './admin-lesson-detail.component.html',
 })
@@ -106,6 +119,7 @@ export class AdminLessonDetailComponent implements OnInit {
   rejectReasonDraft = '';
   approving = signal(false);
   rejecting = signal(false);
+  rejectModalOpen = signal(false);
   archiving = signal(false);
   exportingPdf = signal(false);
 
@@ -129,6 +143,24 @@ export class AdminLessonDetailComponent implements OnInit {
   studentPreviewOpen = signal(false);
   openStudentPreview(): void { this.studentPreviewOpen.set(true); }
   closeStudentPreview(): void { this.studentPreviewOpen.set(false); }
+
+  // ── Skill Graph node — "what is this Lesson linked to": what it unlocks and what it needs as a
+  // prerequisite. Opens as a modal (not the Skill Graph page's own slide-over) and drops the
+  // Lesson section — every caller here IS already on this Lesson's own page. ────────────────────
+  skillGraphNodeDetailsOpen = signal(false);
+  openSkillGraphNodeDetails(): void {
+    if (!this.item()?.skillGraphNodeId) return;
+    this.skillGraphNodeDetailsOpen.set(true);
+  }
+  closeSkillGraphNodeDetails(): void { this.skillGraphNodeDetailsOpen.set(false); }
+  viewSkillGraphNode(id: string): void {
+    this.skillGraphNodeDetailsOpen.set(false);
+    this.router.navigateByUrl(`/admin/skill-graph/nodes/${id}`);
+  }
+  editSkillGraphNode(id: string): void {
+    this.skillGraphNodeDetailsOpen.set(false);
+    this.router.navigateByUrl(`/admin/skill-graph/nodes/${id}/edit`);
+  }
 
   // ── Phase K8 — "Fix with AI" repair ──────────────────────────────────────
   issues = signal<DiagnosticIssue[]>([]);
@@ -253,6 +285,7 @@ export class AdminLessonDetailComponent implements OnInit {
       body: proposal.body,
       examples: proposal.examples,
       commonMistakes: proposal.commonMistakes,
+      remember: proposal.remember,
       usageNotes: proposal.usageNotes,
       cefrLevel: current.cefrLevel,
       skill: current.skill,
@@ -304,6 +337,101 @@ export class AdminLessonDetailComponent implements OnInit {
   // Exercises generated from (mandatorily linked via Exercise.LessonId) this Lesson.
   linkedExercises = signal<LessonLinkedExerciseDto[]>([]);
 
+  // ── Linked Exercises table (2026-08-12) — same sp-admin-table shape (search/filter/row-actions)
+  // every other admin list uses, instead of a hand-rolled <ul>. All-client-side: the full list is
+  // already loaded via getLinkedExercises() above, so there's no separate paginated endpoint to
+  // call — search/filter just narrow the in-memory array. ──────────────────────────────────────
+  readonly exerciseColumns: SpAdminTableColumn[] = [
+    { key: 'title', label: 'Title', titleColumn: true },
+    { key: 'activityType', label: 'Type' },
+    { key: 'reviewStatus', label: 'Status' },
+    { key: 'actions', label: 'Actions', align: 'right' },
+  ];
+
+  exerciseSearchQuery = signal('');
+  exerciseTypeFilter = signal('all');
+  exerciseStatusFilter = signal('all');
+
+  onExerciseSearchChange(value: string): void {
+    this.exerciseSearchQuery.set(value);
+  }
+
+  exerciseTypeOptions = computed(() => {
+    const types = Array.from(new Set(this.linkedExercises().map(e => e.activityType))).sort();
+    return [{ value: 'all', label: 'All types' }, ...types.map(t => ({ value: t, label: t }))];
+  });
+
+  exerciseStatusOptions = computed(() => {
+    const statuses = Array.from(new Set(this.linkedExercises().map(e => e.reviewStatus))).sort();
+    return [{ value: 'all', label: 'All statuses' }, ...statuses.map(s => ({ value: s, label: s }))];
+  });
+
+  exercisesFilters = computed<SpAdminTableFilter[]>(() => [
+    { key: 'activityType', label: 'Type', options: this.exerciseTypeOptions(), value: this.exerciseTypeFilter() },
+    { key: 'reviewStatus', label: 'Status', options: this.exerciseStatusOptions(), value: this.exerciseStatusFilter() },
+  ]);
+
+  onExercisesFilterChange(event: { key: string; value: string }): void {
+    if (event.key === 'activityType') this.exerciseTypeFilter.set(event.value);
+    else if (event.key === 'reviewStatus') this.exerciseStatusFilter.set(event.value);
+  }
+
+  filteredLinkedExercises = computed(() => {
+    const query = this.exerciseSearchQuery().trim().toLowerCase();
+    const type = this.exerciseTypeFilter();
+    const status = this.exerciseStatusFilter();
+    return this.linkedExercises().filter(e =>
+      (type === 'all' || e.activityType === type) &&
+      (status === 'all' || e.reviewStatus === status) &&
+      (!query || e.title.toLowerCase().includes(query)));
+  });
+
+  exerciseRowActions(_ex: LessonLinkedExerciseDto): SpAdminRowAction[] {
+    return [
+      { id: 'view', label: 'View', icon: 'view' },
+      { id: 'viewAsStudent', label: 'View as Student', icon: 'eye' },
+    ];
+  }
+
+  onExerciseRowAction(actionId: string, ex: LessonLinkedExerciseDto): void {
+    switch (actionId) {
+      case 'view': this.router.navigate(['/admin/exercises', ex.id]); break;
+      case 'viewAsStudent': this.openExerciseStudentPreview(ex); break;
+    }
+  }
+
+  onExerciseRowClick(row: unknown): void {
+    this.router.navigate(['/admin/exercises', (row as LessonLinkedExerciseDto).id]);
+  }
+
+  // "View as Student" — same idea as the Lesson's own preview modal, but for one linked Exercise:
+  // renders its student-safe FormSchemaJson read-only via the shared Form.io renderer, exactly
+  // like admin-exercise-detail's own inline preview (no answer key/scoring data ever touches this).
+  exerciseStudentPreviewOpen = signal(false);
+  exerciseStudentPreviewTitle = signal('');
+  exerciseStudentPreviewSchema = signal<unknown>(null);
+  exerciseStudentPreviewError = signal('');
+
+  openExerciseStudentPreview(ex: LessonLinkedExerciseDto): void {
+    this.exerciseStudentPreviewTitle.set(ex.title);
+    this.exerciseStudentPreviewError.set('');
+    this.exerciseStudentPreviewSchema.set(null);
+    if (ex.formSchemaJson) {
+      try {
+        this.exerciseStudentPreviewSchema.set(JSON.parse(ex.formSchemaJson));
+      } catch {
+        this.exerciseStudentPreviewError.set('This Exercise\'s form could not be parsed for preview.');
+      }
+    } else {
+      this.exerciseStudentPreviewError.set('This Exercise has no form to preview yet.');
+    }
+    this.exerciseStudentPreviewOpen.set(true);
+  }
+
+  closeExerciseStudentPreview(): void {
+    this.exerciseStudentPreviewOpen.set(false);
+  }
+
   get autoFixableIssues(): DiagnosticIssue[] {
     return this.issues().filter(i => i.autoFixable);
   }
@@ -328,6 +456,7 @@ export class AdminLessonDetailComponent implements OnInit {
 
   examplesFor(item: LessonDto): string[] { return parseJsonArray(item.examplesJson); }
   commonMistakesFor(item: LessonDto): string[] { return parseJsonArray(item.commonMistakesJson); }
+  rememberFor(item: LessonDto): string[] { return parseJsonArray(item.rememberJson); }
   contextTagsFor(item: LessonDto): string[] { return parseJsonArray(item.contextTagsJson); }
   focusTagsFor(item: LessonDto): string[] { return parseJsonArray(item.focusTagsJson); }
 
@@ -356,6 +485,10 @@ export class AdminLessonDetailComponent implements OnInit {
     const item = this.item();
     return item ? this.commonMistakesFor(item).map(m => this.trustHtml(m)) : [];
   });
+  rememberHtmls = computed<SafeHtml[]>(() => {
+    const item = this.item();
+    return item ? this.rememberFor(item).map(r => this.trustHtml(r)) : [];
+  });
 
   statusTone(status: string): 'success' | 'neutral' | 'danger' | 'warning' {
     if (status === 'Approved') return 'success';
@@ -379,6 +512,16 @@ export class AdminLessonDetailComponent implements OnInit {
     });
   }
 
+  openRejectModal(): void {
+    this.rejectReasonDraft = '';
+    this.actionError.set('');
+    this.rejectModalOpen.set(true);
+  }
+
+  closeRejectModal(): void {
+    this.rejectModalOpen.set(false);
+  }
+
   rejectSelected(): void {
     const item = this.item();
     if (!item) return;
@@ -393,6 +536,7 @@ export class AdminLessonDetailComponent implements OnInit {
         this.rejecting.set(false);
         this.item.set(updated);
         this.actionSuccess.set('Lesson rejected.');
+        this.rejectModalOpen.set(false);
       },
       error: err => { this.rejecting.set(false); this.actionError.set(err.error?.error ?? 'Could not reject.'); },
     });

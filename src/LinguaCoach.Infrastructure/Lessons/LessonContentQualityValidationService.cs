@@ -138,6 +138,14 @@ public sealed class LessonContentQualityValidationService : ILessonContentQualit
             var normalizedTranscript = NormalizeSpokenForm(transcript);
             foreach (var exercise in exercises)
             {
+                // 2026-08-13 — pre-existing bug found while checking this endpoint's logs during
+                // an unrelated change: AnswerKeyJson is null for plenty of legitimate Exercises
+                // (e.g. any type with no deterministic answer key), and JsonSerializer.Deserialize
+                // throws ArgumentNullException — not JsonException — for a null json string, so
+                // this crashed the whole endpoint on the very first listening-skill Lesson with any
+                // such Exercise linked, rather than just skipping that one row.
+                if (string.IsNullOrWhiteSpace(exercise.AnswerKeyJson)) continue;
+
                 Dictionary<string, string>? answers;
                 try
                 {

@@ -33,6 +33,7 @@ import {
   SpAdminTableColumn,
   SpAdminTableComponent,
   SpAdminTableFilter,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
 
@@ -65,6 +66,7 @@ interface BulkItemResult { success: boolean; title: string; error: string | null
     SpAdminSelectComponent,
     SpAdminTableActionsComponent,
     SpAdminTableComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
   ],
   templateUrl: './admin-modules.component.html',

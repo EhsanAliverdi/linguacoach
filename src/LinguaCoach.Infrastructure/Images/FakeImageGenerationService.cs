@@ -32,6 +32,22 @@ internal sealed class FakeImageGenerationService : IImageGenerationService
             DurationMs: sw.ElapsedMilliseconds));
     }
 
+    /// <summary>Fake edit: same real-PNG trick as <see cref="GenerateImageAsync"/>, seeded from the
+    /// instruction text so different edit messages visibly differ — good enough for tests/dev,
+    /// never a real edit of the input bytes.</summary>
+    public Task<ImageEditResult> EditImageAsync(
+        IReadOnlyList<ImageEditTurn> history, string message, byte[] referenceImageBytes,
+        string referenceImageContentType, ImageGenerationOptions options, CancellationToken ct = default)
+    {
+        var sw = Stopwatch.StartNew();
+        var bytes = BuildSolidColorPng(message);
+        sw.Stop();
+
+        return Task.FromResult(new ImageEditResult(
+            Success: true, ImageBytes: bytes, ImageContentType: "image/png",
+            ResponseText: $"(fake) Edited: {message}", Provider: "Fake", DurationMs: sw.ElapsedMilliseconds));
+    }
+
     /// <summary>Builds a minimal valid 8x8 solid-color PNG entirely by hand (no imaging library
     /// dependency) — the color is derived from the prompt so different prompts visibly differ.</summary>
     private static byte[] BuildSolidColorPng(string prompt)

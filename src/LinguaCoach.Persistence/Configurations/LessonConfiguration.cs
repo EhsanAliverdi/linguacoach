@@ -20,6 +20,7 @@ internal sealed class LessonConfiguration : IEntityTypeConfiguration<Lesson>
         builder.Property(e => e.Body).HasColumnName("body").IsRequired();
         builder.Property(e => e.ExamplesJson).HasColumnName("examples_json").HasDefaultValue("[]").IsRequired();
         builder.Property(e => e.CommonMistakesJson).HasColumnName("common_mistakes_json").HasDefaultValue("[]").IsRequired();
+        builder.Property(e => e.RememberJson).HasColumnName("remember_json").HasDefaultValue("[]").IsRequired();
         builder.Property(e => e.UsageNotes).HasColumnName("usage_notes");
 
         builder.Property(e => e.CefrLevel).HasColumnName("cefr_level").HasMaxLength(10);

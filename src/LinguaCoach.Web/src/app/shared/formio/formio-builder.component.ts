@@ -2,6 +2,7 @@ import { Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ViewChild, 
 import { CommonModule } from '@angular/common';
 import { Formio } from '@formio/js';
 import { QUIZ_EDIT_FORM_OVERRIDES } from './quiz-edit-tab';
+import { isNumberableQuestion } from './quiz-scoring-rule.model';
 
 /**
  * The "Premium" Form.io palette group (signature, datamap, and other components requiring a
@@ -106,6 +107,13 @@ export class FormioBuilderComponent implements OnChanges, OnDestroy {
    *  default — placement items are always single-schema and never pass this input. */
   showDisplayModeToggle = input(false);
 
+  /** 2026-08-13 — opt-in: numbers every scorable question 1, 2, 3… directly on the builder canvas
+   *  (same badge/rule as FormioRendererComponent.showQuestionNumbers, including gapFillCloze
+   *  numbering each blank individually) — so an admin editing an Exercise can tell which question
+   *  is which without leaving the builder to check the Answer key. Off by default; Placement/
+   *  Onboarding weren't asked for this. */
+  showQuestionNumbers = input(false);
+
   /** Emitted whenever the admin switches display mode via the toggle above. */
   displayModeChange = output<'form' | 'wizard'>();
 
@@ -174,7 +182,10 @@ export class FormioBuilderComponent implements OnChanges, OnDestroy {
         // nulled out `this.builder` for, which would otherwise throw here.
         if (this.builder !== instance) return;
         this.schemaChange.emit(instance.schema);
+        if (this.showQuestionNumbers()) this.numberQuestions(instance);
       });
+
+      if (this.showQuestionNumbers()) this.numberQuestions(instance);
 
       // formiojs appends .formio-dialog directly to <body> (component settings modal) — toggle a
       // body class so surrounding chrome (sidebar/header) can't receive clicks while it's open.
@@ -186,6 +197,42 @@ export class FormioBuilderComponent implements OnChanges, OnDestroy {
 
       this.installWizardHeaderEditing();
     });
+  }
+
+  /** Same numbering rule as FormioRendererComponent.numberQuestions() (kept in sync manually) —
+   *  applied to the builder's own live canvas preview (`instance.webform`, a real `Webform`
+   *  instance @formio/js's WebformBuilder renders each drop zone's component into — same class
+   *  `Formio.createForm()` produces, so `everyComponent`/`.element`/`GapFillClozeComponent.
+   *  numberBlanks()` all work identically). Re-run on every builder 'change' (drag/drop/reorder/
+   *  edit) via a microtask — WebformBuilder recreates parts of its DOM synchronously with the
+   *  'change' event in some cases, so numbering immediately can stamp a badge Form.io then
+   *  discards; deferring one tick lets its own re-render settle first. */
+  private numberQuestions(instance: any): void {
+    setTimeout(() => {
+      if (this.builder !== instance) return;
+      const webform = instance.webform;
+      if (!webform?.everyComponent) return;
+      let n = 0;
+      webform.everyComponent((component: any) => {
+        const type = component?.component?.type;
+        if (type === 'gapFillCloze' && typeof component.numberBlanks === 'function') {
+          n = component.numberBlanks(n);
+          return;
+        }
+        if (!isNumberableQuestion(component?.component)) return;
+        const el: HTMLElement | undefined = component.element;
+        if (!el) return;
+        n++;
+        el.classList.add('sf-question-numbered');
+        let badge = el.querySelector(':scope > .sf-question-number') as HTMLElement | null;
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'sf-question-number';
+          el.insertBefore(badge, el.firstChild);
+        }
+        badge.textContent = String(n);
+      });
+    }, 0);
   }
 
   private destroyBuilder(): void {

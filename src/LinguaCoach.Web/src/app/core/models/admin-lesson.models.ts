@@ -20,6 +20,7 @@ export interface LessonDto {
   body: string;
   examplesJson: string;
   commonMistakesJson: string;
+  rememberJson: string;
   usageNotes: string | null;
   cefrLevel: string | null;
   skill: string | null;
@@ -47,6 +48,9 @@ export interface LessonDto {
   aiReviewedAtUtc: string | null;
   aiReviewProvider: string | null;
   aiReviewModel: string | null;
+  /** The Skill Graph leaf node this Lesson is assigned to (Lesson.AssignToLeaf), if any — see
+   *  sp-admin-skill-graph-node-details for what "linked to" means (prerequisites/unlocks). */
+  skillGraphNodeId: string | null;
 }
 
 export interface LessonAiReviewFinding {
@@ -83,6 +87,7 @@ export interface LessonAiFixProposal {
   body: string;
   examples: string[];
   commonMistakes: string[];
+  remember: string[];
   usageNotes: string | null;
   provider: string;
   model: string | null;
@@ -115,6 +120,7 @@ export interface CreateLessonRequestBody {
   focusTags?: string[] | null;
   examples?: string[] | null;
   commonMistakes?: string[] | null;
+  remember?: string[] | null;
   usageNotes?: string | null;
   difficultyBand?: number | null;
   estimatedMinutes?: number | null;
@@ -126,6 +132,7 @@ export interface UpdateLessonRequestBody {
   body: string;
   examples?: string[] | null;
   commonMistakes?: string[] | null;
+  remember?: string[] | null;
   usageNotes?: string | null;
   cefrLevel?: string | null;
   skill?: string | null;

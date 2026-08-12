@@ -1,5 +1,6 @@
 using LinguaCoach.Application.ExerciseLaunch;
 using LinguaCoach.Application.Exercises;
+using LinguaCoach.Application.FormIo;
 using LinguaCoach.Domain.Entities;
 
 namespace LinguaCoach.Infrastructure.Exercises;
@@ -10,7 +11,7 @@ internal static class ExerciseMappers
     {
         var eligibility = ExerciseLaunchEligibility.EvaluateContentSupport(item);
         return new(
-            item.Id, item.Title, item.Description, item.Instructions, item.ActivityType, item.PatternKey,
+            item.Id, item.Title, item.Description, FormIoInstructionsExtractor.Extract(item.FormSchemaJson), item.ActivityType, item.PatternKey,
             item.RendererType.ToString(), item.FormSchemaJson, item.AnswerKeyJson, item.ScoringRulesJson,
             item.FeedbackPlanJson, item.CefrLevel, item.Skill, item.Subskill, item.ContextTagsJson, item.FocusTagsJson,
             item.DifficultyBand, item.EstimatedMinutes, item.LessonId, item.SourceMode.ToString(),
@@ -18,7 +19,7 @@ internal static class ExerciseMappers
             item.ReviewedByUserId, item.ApprovedAtUtc, item.RejectedAtUtc, item.RejectionReason, item.ReviewNotes,
             item.CreatedAt, item.UpdatedAtUtc,
             links.Select(ToLinkDto).ToList(),
-            eligibility.CanLaunch, eligibility.UnsupportedReason, item.IsArchived);
+            eligibility.CanLaunch, eligibility.UnsupportedReason, item.IsArchived, item.AuthoringSchemaJson);
     }
 
     public static ExerciseResourceLinkDto ToLinkDto(ExerciseResourceLink link) => new(

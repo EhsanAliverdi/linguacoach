@@ -546,7 +546,12 @@ public sealed class ActivityGenerationService : IGenerateActivityFromLessonHandl
 
     /// <summary>Shows the resource's own definition/description, asks the student to type the
     /// term back — needs no distractor pool, so it's the safe default for any Vocabulary/Grammar
-    /// resource regardless of how much other bank content exists.</summary>
+    /// resource regardless of how much other bank content exists.
+    ///
+    /// 2026-08-12 — unified onto the same <c>gapFillCloze</c> component <see cref="BuildCloze"/>
+    /// uses (a single-blank cloze is still a cloze), instead of a separate "definition paragraph +
+    /// unrelated text box below" layout — every gap_fill-named Exercise type now shares one visual
+    /// language.</summary>
     private static (string Instructions, string FormSchemaJson, string AnswerKeyJson, string ScoringRulesJson, string FeedbackPlanJson)
         ComposeGapFill(LessonResourceSnapshot primary)
     {
@@ -558,8 +563,12 @@ public sealed class ActivityGenerationService : IGenerateActivityFromLessonHandl
         {
             components = new object[]
             {
-                new { type = "content", key = "prompt", html = $"<p>{System.Net.WebUtility.HtmlEncode(definition)}</p>" },
-                new { type = "textfield", key = "answer", label = "Your answer", input = true },
+                new
+                {
+                    type = "gapFillCloze", key = "cloze", input = false, label = "Fill in the blank",
+                    template = $"{definition}\nYour answer: {{{{answer}}}}",
+                    blanks = new object[] { new { key = "answer", widthCh = Math.Clamp(term.Length + 2, 6, 22) } },
+                },
             }
         });
         var answerKeyJson = JsonSerializer.Serialize(new Dictionary<string, string> { ["answer"] = term });
@@ -850,7 +859,7 @@ public sealed class ActivityGenerationService : IGenerateActivityFromLessonHandl
             : primary.Body;
 
         return BuildCloze(sourceText, primary.Title,
-            "Read the passage below and fill in each numbered blank.", "use 'short_answer' instead");
+            "Read the passage below and fill in each blank.", "use 'short_answer' instead");
     }
 
     /// <summary>Phase K17 — same deterministic cloze algorithm as
@@ -863,7 +872,8 @@ public sealed class ActivityGenerationService : IGenerateActivityFromLessonHandl
     private static (string Instructions, string FormSchemaJson, string AnswerKeyJson, string ScoringRulesJson, string FeedbackPlanJson)
         ComposeListeningFillInBlanks(LessonResourceSnapshot primary) =>
         BuildCloze(primary.Body, primary.Title,
-            "Read the transcript below and fill in each numbered blank.", "publish a transcript, or use a different Exercise type");
+            "Listen to the audio and fill in each blank.", "publish a transcript, or use a different Exercise type",
+            includeAudioPlayer: true);
 
     /// <summary>Phase K21 — see <see cref="ActivityTypeHighlightIncorrectWords"/>'s doc comment
     /// for the full rationale. Picks up to <see cref="MaxHighlightAlteredWords"/> distinct
@@ -1188,51 +1198,87 @@ public sealed class ActivityGenerationService : IGenerateActivityFromLessonHandl
     /// <summary>Shared deterministic cloze-building core: blanks out up to
     /// <see cref="MaxClozeBlanks"/> distinct content words (length &gt;= <see cref="MinClozeWordLength"/>,
     /// alphabetic) from <paramref name="sourceText"/>, text_normalized scoring per blank. Rejects
-    /// rather than degrades when fewer than 2 usable content words exist.</summary>
+    /// rather than degrades when fewer than 2 usable content words exist.
+    ///
+    /// 2026-08-12 rewrite — previously flattened the entire source text into one
+    /// <c>string.Join(' ', words)</c> blob (losing a dialogue transcript's line breaks) with blanks
+    /// rendered as a "(1) _____" text marker, followed by a completely separate stack of
+    /// <c>textfield</c> components below the passage — the actual "doesn't feel like a real
+    /// gap-fill" bug: the blank position in the text and the box you typed into were two unrelated
+    /// pieces of UI. Now emits ONE <c>gapFillCloze</c> component (see
+    /// shared/formio/components/gap-fill-cloze.component.ts) whose <c>template</c> keeps the
+    /// source's own line breaks (so a multi-line conversation still reads as separate lines, book-
+    /// style) and marks each blank inline as <c>{{answer_N}}</c> — the component renders a real
+    /// input exactly at that position in the sentence. AnswerKeyJson/ScoringRulesJson keep the
+    /// exact same <c>answer_0</c>/<c>answer_1</c>/… shape as before, since scoring reads submission
+    /// data by flat top-level key regardless of how the student's browser produced it — the
+    /// component's nested textfields still write into that same top-level submission data (see
+    /// GapFillClozeComponent's use of Form.io's NestedComponent data-sharing, same mechanism
+    /// stock layout components like Table/Panel use for their own children).
+    ///
+    /// <paramref name="includeAudioPlayer"/> — true for listening_fill_in_blanks: prepends an
+    /// <c>audioPlayer</c> component (student's browser resolves the real URL client-side, same as
+    /// highlight_incorrect_words/write_from_dictation). This was a real, separate bug: the
+    /// "listening" cloze previously had NO audio component in its schema at all — a student could
+    /// complete it from the transcript alone, with nothing to actually listen to.</summary>
     private static (string Instructions, string FormSchemaJson, string AnswerKeyJson, string ScoringRulesJson, string FeedbackPlanJson)
-        BuildCloze(string? sourceText, string resourceTitle, string instructions, string rejectionHint)
+        BuildCloze(string? sourceText, string resourceTitle, string instructions, string rejectionHint, bool includeAudioPlayer = false)
     {
         if (string.IsNullOrWhiteSpace(sourceText))
             throw new ExerciseValidationException(
                 $"Resource '{resourceTitle}' has no source text to build a cloze from — {rejectionHint}.");
 
-        var words = sourceText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var blankIndexes = new List<int>();
+        var lines = sourceText.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         var seenWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < words.Length && blankIndexes.Count < MaxClozeBlanks; i++)
+        var answerKey = new Dictionary<string, string>();
+        var scoringComponents = new Dictionary<string, ComponentScoringRule>();
+        var blankSpecs = new List<object>();
+        var templateLines = new List<string>();
+        var blankCount = 0;
+
+        foreach (var rawLine in lines)
         {
-            var clean = words[i].Trim('.', ',', ';', ':', '!', '?', '"', '\'', '(', ')');
-            if (clean.Length < MinClozeWordLength || !clean.All(char.IsLetter)) continue;
-            if (!seenWords.Add(clean)) continue;
-            blankIndexes.Add(i);
+            var line = rawLine.Trim();
+            if (line.Length == 0) continue; // don't emit an empty paragraph for a blank separator line
+
+            var words = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            var lineBuilder = new System.Text.StringBuilder();
+            for (var i = 0; i < words.Length; i++)
+            {
+                if (i > 0) lineBuilder.Append(' ');
+                var clean = words[i].Trim('.', ',', ';', ':', '!', '?', '"', '\'', '(', ')');
+                var eligible = blankCount < MaxClozeBlanks && clean.Length >= MinClozeWordLength
+                    && clean.All(char.IsLetter) && seenWords.Add(clean);
+                if (eligible)
+                {
+                    var key = $"answer_{blankCount}";
+                    answerKey[key] = clean;
+                    scoringComponents[key] = new ComponentScoringRule(ScoringRuleKinds.TextNormalized, CorrectAnswer: clean, Points: 1.0);
+                    blankSpecs.Add(new { key, widthCh = Math.Clamp(clean.Length + 2, 6, 22) });
+                    lineBuilder.Append("{{").Append(key).Append("}}");
+                    blankCount++;
+                }
+                else
+                {
+                    lineBuilder.Append(words[i]);
+                }
+            }
+            if (lineBuilder.Length > 0) templateLines.Add(lineBuilder.ToString());
         }
 
-        if (blankIndexes.Count < 2)
+        if (blankCount < 2)
             throw new ExerciseValidationException(
                 $"Resource '{resourceTitle}' does not have enough distinct content words to build a cloze — {rejectionHint}.");
 
-        var answerKey = new Dictionary<string, string>();
-        var scoringComponents = new Dictionary<string, ComponentScoringRule>();
-        var displayWords = new List<string>(words);
-        for (var b = 0; b < blankIndexes.Count; b++)
+        var componentsList = new List<object>();
+        if (includeAudioPlayer) componentsList.Add(new { type = "audioPlayer", key = "listening_audio" });
+        componentsList.Add(new
         {
-            var idx = blankIndexes[b];
-            var clean = words[idx].Trim('.', ',', ';', ':', '!', '?', '"', '\'', '(', ')');
-            var key = $"answer_{b}";
-            answerKey[key] = clean;
-            scoringComponents[key] = new ComponentScoringRule(ScoringRuleKinds.TextNormalized, CorrectAnswer: clean, Points: 1.0);
-            displayWords[idx] = $"({b + 1}) _____";
-        }
+            type = "gapFillCloze", key = "cloze", input = false, label = "Fill in the blanks",
+            template = string.Join('\n', templateLines), blanks = blankSpecs,
+        });
 
-        var clozeHtml = System.Net.WebUtility.HtmlEncode(string.Join(' ', displayWords));
-        var components = new List<object>
-        {
-            new { type = "content", key = "passage", html = $"<p>{clozeHtml}</p>" },
-        };
-        for (var b = 0; b < blankIndexes.Count; b++)
-            components.Add(new { type = "textfield", key = $"answer_{b}", label = $"Blank {b + 1}", input = true });
-
-        var formSchemaJson = JsonSerializer.Serialize(new { components });
+        var formSchemaJson = JsonSerializer.Serialize(new { components = componentsList });
         var answerKeyJson = JsonSerializer.Serialize(answerKey);
         var scoringRulesJson = JsonSerializer.Serialize(new ScoringRulesDocument(scoringComponents));
         var feedbackPlanJson = JsonSerializer.Serialize(new
