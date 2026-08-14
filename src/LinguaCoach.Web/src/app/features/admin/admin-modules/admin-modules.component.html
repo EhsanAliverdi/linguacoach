@@ -4,6 +4,9 @@
   <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="loadAll()">
     Refresh
   </sp-admin-button>
+  <sp-admin-button [variant]="totalAuditIssueCount() > 0 ? 'primary' : 'neutral'" appearance="outline" size="sm" (clicked)="openAudit()">
+    🔍 Module Audit{{ totalAuditIssueCount() > 0 ? ' (' + totalAuditIssueCount() + ')' : '' }}
+  </sp-admin-button>
   <sp-admin-button variant="primary" size="sm" (clicked)="openCreateModal()">
     Create Module
   </sp-admin-button>
@@ -67,10 +70,10 @@
       }
       <ng-template #cell let-row let-col="col">
         @switch (col.key) {
-          @case ('cefrLevel') { {{ $any(row).cefrLevel ?? '—' }} }
+          @case ('cefrLevel') { <sp-admin-taxonomy-badge type="cefr" [value]="$any(row).cefrLevel" showEmptyDash /> }
           @case ('skill') {
-            {{ $any(row).skill ?? '—' }}
-            @if ($any(row).subskill) { <div class="sp-admin-text-muted">{{ $any(row).subskill }}</div> }
+            <sp-admin-taxonomy-badge type="skill" [value]="$any(row).skill" showEmptyDash />
+            @if ($any(row).subskill) { <div style="margin-top:4px;"><sp-admin-taxonomy-badge type="subskill" [value]="$any(row).subskill" [skill]="$any(row).skill" /></div> }
           }
           @case ('tags') {
             @if (allTags($any(row)).length === 0) {
@@ -92,6 +95,13 @@
           @case ('sourceMode') { <sp-admin-badge tone="neutral">{{ $any(row).sourceMode }}</sp-admin-badge> }
           @case ('reviewStatus') {
             <sp-admin-badge [tone]="statusTone($any(row).reviewStatus)">{{ $any(row).reviewStatus }}</sp-admin-badge>
+          }
+          @case ('aiReview') {
+            @if (aiReviewHasIssues($any(row))) {
+              <span [title]="aiReviewTooltip($any(row))" style="cursor:help; font-size:16px;">
+                ⚠️ {{ aiReviewFindingsCount($any(row)) }}
+              </span>
+            }
           }
           @case ('actions') {
             <span (click)="$event.stopPropagation()">

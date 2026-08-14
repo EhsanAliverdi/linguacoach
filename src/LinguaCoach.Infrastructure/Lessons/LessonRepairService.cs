@@ -134,7 +134,8 @@ public sealed class LessonRepairService : ILessonRepairService
         entity.UpdateDraft(
             entity.Title, body, examplesJson, entity.CommonMistakesJson, entity.UsageNotes,
             entity.CefrLevel, entity.Skill, entity.Subskill, entity.ContextTagsJson, entity.FocusTagsJson,
-            entity.DifficultyBand, entity.EstimatedMinutes);
+            entity.DifficultyBand, entity.EstimatedMinutes,
+            rememberJson: entity.RememberJson);
 
         return (fixedIssues, providerName, modelName);
     }

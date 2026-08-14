@@ -14,8 +14,13 @@ import {
   ExercisePreviewSubmitRequestBody,
   ExercisePreviewSubmitResult,
   ExerciseRepairResult,
+  ExerciseAiFixProposal,
+  ExerciseAiFixAudioPreview,
+  ExerciseAiFixAudioConfirmRequest,
+  ExerciseFullFixProposal,
 } from '../models/admin-exercise.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
+import { AiReviewFinding, AiReviewResult } from '../models/ai-review.models';
 
 @Injectable({ providedIn: 'root' })
 export class AdminExerciseService {
@@ -100,5 +105,43 @@ export class AdminExerciseService {
 
   listWithIssues(): Observable<RepairableItemSummary[]> {
     return this.http.get<RepairableItemSummary[]>(`${this.base}/with-issues`);
+  }
+
+  /** 2026-08-13 — on-demand AI Review, mirroring AdminLessonService's own pair. */
+  aiReview(id: string): Observable<AiReviewResult> {
+    return this.http.post<AiReviewResult>(`${this.base}/${id}/ai-review`, {});
+  }
+
+  proposeAiFix(id: string, finding: AiReviewFinding): Observable<ExerciseAiFixProposal> {
+    return this.http.post<ExerciseAiFixProposal>(`${this.base}/${id}/ai-review/fix`, finding);
+  }
+
+  /** 2026-08-13 — previews what the Exercise's existing audio would sound like with `script`.
+   *  Nothing persisted until confirmAudioFix. */
+  previewAudioFix(id: string, script: string): Observable<ExerciseAiFixAudioPreview> {
+    return this.http.post<ExerciseAiFixAudioPreview>(`${this.base}/${id}/ai-review/fix/audio-preview`, { script });
+  }
+
+  /** 2026-08-13 — persists the previously-previewed audio in place and applies the paired pending
+   *  schema/scoring in one action. */
+  confirmAudioFix(id: string, request: ExerciseAiFixAudioConfirmRequest): Observable<ExerciseDto> {
+    return this.http.post<ExerciseDto>(`${this.base}/${id}/ai-review/fix/audio-confirm`, request);
+  }
+
+  /** 2026-08-14 — "Fix All with AI": resolves every current finding in one call, returning a
+   *  complete replacement Exercise (already persisted, archived/hidden) for the admin to review. */
+  proposeFullFix(id: string, findings: AiReviewFinding[]): Observable<ExerciseFullFixProposal> {
+    return this.http.post<ExerciseFullFixProposal>(`${this.base}/${id}/ai-review/fix-all`, { findings });
+  }
+
+  /** Accepts a previously-proposed full fix — repoints every Module link, archives the original,
+   *  unarchives the draft. */
+  confirmFullFix(id: string, draftExerciseId: string): Observable<ExerciseDto> {
+    return this.http.post<ExerciseDto>(`${this.base}/${id}/ai-review/fix-all/confirm`, { draftExerciseId });
+  }
+
+  /** Rejects a previously-proposed full fix — permanently deletes the still-archived draft. */
+  discardFullFix(id: string, draftExerciseId: string): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(`${this.base}/${id}/ai-review/fix-all/discard`, { draftExerciseId });
   }
 }

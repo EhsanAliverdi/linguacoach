@@ -9,9 +9,10 @@ import {
   ExerciseDto,
   ACTIVITY_REVIEW_STATUSES,
 } from '../../../core/models/admin-exercise.models';
-import { RESOURCE_BANK_CEFR_LEVELS } from '../../../core/models/admin-resource-import.models';
+import { RESOURCE_BANK_CEFR_LEVELS, CURRICULUM_SKILLS } from '../../../core/models/admin-resource-import.models';
 import { IssuesSummary } from '../../../core/models/admin-repair.models';
 import { AdminBulkRepairService } from '../../../core/services/admin-bulk-repair.service';
+import { aiReviewFindings, aiReviewHasIssues, aiReviewTooltip } from '../../../core/models/ai-review.models';
 import {
   SpAdminAlertComponent,
   SpAdminBadgeComponent,
@@ -28,6 +29,7 @@ import {
   SpAdminTableColumn,
   SpAdminTableComponent,
   SpAdminTableFilter,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
 
@@ -59,6 +61,7 @@ interface BulkItemResult { success: boolean; title: string; error: string | null
     SpAdminPageHeaderComponent,
     SpAdminTableActionsComponent,
     SpAdminTableComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
   ],
   templateUrl: './admin-exercises.component.html',
@@ -71,11 +74,25 @@ export class AdminExercisesComponent implements OnInit {
     { key: 'activityType', label: 'Type' },
     { key: 'rendererType', label: 'Renderer' },
     { key: 'cefrLevel', label: 'Level' },
+    { key: 'skill', label: 'Skill / Subskill' },
     { key: 'lessonId', label: 'Lesson' },
     { key: 'reviewStatus', label: 'Status' },
+    { key: 'aiReview', label: 'AI Review' },
     { key: 'createdAt', label: 'Created' },
     { key: 'actions', label: 'Actions', align: 'right' },
   ];
+
+  // 2026-08-13 — per-row AI Review issue indicator, mirroring admin-lessons.component.ts's own
+  // (deliberately silent for Pass/never-reviewed — see that file's doc comment).
+  aiReviewHasIssues(item: ExerciseDto): boolean {
+    return aiReviewHasIssues(item.aiReviewVerdict, item.aiReviewFindingsJson);
+  }
+  aiReviewFindingsCount(item: ExerciseDto): number {
+    return aiReviewFindings(item.aiReviewFindingsJson).length;
+  }
+  aiReviewTooltip(item: ExerciseDto): string {
+    return aiReviewTooltip(item.aiReviewVerdict, item.aiReviewFindingsJson);
+  }
 
   exercisesBulkEditMode = signal(false);
   onExercisesBulkEditModeChange(enabled: boolean): void {
@@ -103,6 +120,7 @@ export class AdminExercisesComponent implements OnInit {
   statusFilter = signal<string>('all');
   activityTypeFilter = signal<string>('all');
   cefrLevelFilter = signal<string>('all');
+  skillFilter = signal<string>('all');
   page = signal(1);
 
   readonly pageSize = PAGE_SIZE;
@@ -111,6 +129,7 @@ export class AdminExercisesComponent implements OnInit {
 
   readonly statusOptions = [{ value: 'all', label: 'All statuses' }, ...ACTIVITY_REVIEW_STATUSES.map(s => ({ value: s, label: s }))];
   readonly cefrLevelOptions = [{ value: 'all', label: 'All levels' }, ...RESOURCE_BANK_CEFR_LEVELS.map(l => ({ value: l, label: l }))];
+  readonly skillOptions = [{ value: 'all', label: 'All skills' }, ...CURRICULUM_SKILLS.map(s => ({ value: s, label: s }))];
 
   // Sprint 12 — was a hardcoded 3-item const (gap_fill/multiple_choice_single/short_answer) that
   // never matched the real ~25+ ActivityType catalog; now pulled live from
@@ -160,6 +179,14 @@ export class AdminExercisesComponent implements OnInit {
     });
   }
 
+  // 2026-08-13 — entry point to the dedicated Exercise Audit page, mirroring the same correction
+  // already made for Lesson Library (see admin-lesson-audit.component.ts's doc comment).
+  readonly totalAuditIssueCount = computed(() => this.issuesSummary()?.itemsWithIssues ?? 0);
+
+  openAudit(): void {
+    this.router.navigate(['/admin/exercises/audit']);
+  }
+
   fixAllWithAi(): void {
     this.bulkRepair.run({
       entityLabel: 'Exercise',
@@ -175,8 +202,9 @@ export class AdminExercisesComponent implements OnInit {
     const status = this.statusFilter() === 'all' ? undefined : this.statusFilter();
     const activityType = this.activityTypeFilter() === 'all' ? undefined : this.activityTypeFilter();
     const cefrLevel = this.cefrLevelFilter() === 'all' ? undefined : this.cefrLevelFilter();
+    const skill = this.skillFilter() === 'all' ? undefined : this.skillFilter();
     this.exerciseSvc
-      .list(this.page(), this.pageSize, status, activityType, undefined, cefrLevel, undefined, undefined,
+      .list(this.page(), this.pageSize, status, activityType, undefined, cefrLevel, skill, undefined,
         undefined, undefined, undefined, undefined, this.searchQuery() || undefined)
       .subscribe({
         next: result => {
@@ -215,16 +243,24 @@ export class AdminExercisesComponent implements OnInit {
     this.loadAll();
   }
 
+  onSkillFilterChange(value: string): void {
+    this.skillFilter.set(value);
+    this.page.set(1);
+    this.loadAll();
+  }
+
   exercisesFilters = computed<SpAdminTableFilter[]>(() => [
     { key: 'status', label: 'Status', options: this.statusOptions, value: this.statusFilter() },
     { key: 'activityType', label: 'Type', options: this.activityTypeOptions(), value: this.activityTypeFilter() },
     { key: 'cefrLevel', label: 'Level', options: this.cefrLevelOptions, value: this.cefrLevelFilter() },
+    { key: 'skill', label: 'Skill', options: this.skillOptions, value: this.skillFilter() },
   ]);
 
   onExercisesFilterChange(event: { key: string; value: string }): void {
     if (event.key === 'status') this.onStatusFilterChange(event.value);
     else if (event.key === 'activityType') this.onActivityTypeFilterChange(event.value);
     else if (event.key === 'cefrLevel') this.onCefrLevelFilterChange(event.value);
+    else if (event.key === 'skill') this.onSkillFilterChange(event.value);
   }
 
   onPageChange(page: number): void {

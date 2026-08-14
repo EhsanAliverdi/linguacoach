@@ -1,0 +1,153 @@
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { AdminGeneratedMediaService } from '../../../../core/services/admin-generated-media.service';
+import { GeneratedMediaAssetDto, GeneratedMediaType } from '../../../../core/models/generated-media.models';
+import { SpAdminModalComponent } from '../modal/sp-admin-modal.component';
+import { SpAdminButtonComponent } from '../button/sp-admin-button.component';
+import { SpAdminAlertComponent } from '../alert/sp-admin-alert.component';
+import { SpAdminFormFieldComponent } from '../form-field/sp-admin-form-field.component';
+import { SpAdminInputComponent } from '../input/sp-admin-input.component';
+import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.component';
+
+/**
+ * Reusable "Generate with AI" flow: an admin types a text prompt/script, generates an
+ * image or audio preview, and either attaches it (emits `attached` with the stable serving URL,
+ * same shape `[uploadMedia]` callers already expect) or discards it (just closes — the
+ * generation itself is never deleted, it stays in the AI media library for reuse per
+ * IGeneratedMediaAssetService's contract). Deliberately generic — not aware of Lessons or any
+ * other specific feature, so any admin content-authoring surface can reuse this component.
+ */
+@Component({
+  selector: 'sp-admin-generate-media-modal',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    SpAdminModalComponent,
+    SpAdminButtonComponent,
+    SpAdminAlertComponent,
+    SpAdminFormFieldComponent,
+    SpAdminInputComponent,
+    SpAdminTextareaComponent,
+  ],
+  template: `
+    <sp-admin-modal
+      [open]="open"
+      [title]="mediaType === 'Image' ? 'Generate image with AI' : 'Generate audio with AI'"
+      subtitle="Preview before deciding whether to attach it."
+      variant="form"
+      (closed)="onClose()"
+    >
+      <div class="sp-admin-form-stack">
+        <sp-admin-form-field label="Prompt" [required]="true"
+          [hint]="mediaType === 'Image' ? 'Describe the image to generate.' : 'The exact text to read aloud.'">
+          <sp-admin-textarea [(ngModel)]="sourceText" [rows]="4" [disabled]="generating" />
+        </sp-admin-form-field>
+
+        @if (mediaType === 'Audio') {
+          <sp-admin-form-field label="Voice" hint="Leave blank to use the configured default voice.">
+            <sp-admin-input [(ngModel)]="voice" [disabled]="generating" />
+          </sp-admin-form-field>
+        }
+
+        <sp-admin-form-field label="Tags" hint="Comma-separated — helps find this again later.">
+          <sp-admin-input [(ngModel)]="tagsDraft" [disabled]="generating" />
+        </sp-admin-form-field>
+
+        @if (error) { <sp-admin-alert variant="error">{{ error }}</sp-admin-alert> }
+
+        @if (!result) {
+          <sp-admin-button variant="primary" [disabled]="generating || !sourceText.trim()" (clicked)="generate()">
+            {{ generating ? 'Generating…' : 'Generate' }}
+          </sp-admin-button>
+        } @else {
+          <div class="sp-admin-form-stack">
+            @if (mediaType === 'Image') {
+              <img [src]="result.url" alt="Generated preview" style="max-width:100%;border-radius:12px;display:block" />
+            } @else {
+              <audio [src]="result.url" controls style="width:100%"></audio>
+            }
+            <span class="sp-admin-hint">{{ result.provider }}{{ result.model ? ' · ' + result.model : '' }}</span>
+          </div>
+        }
+      </div>
+
+      <div slot="footer">
+        @if (result) {
+          <sp-admin-button variant="neutral" appearance="outline" (clicked)="tryAgain()">Try again</sp-admin-button>
+          <sp-admin-button variant="primary" (clicked)="attach()">Attach</sp-admin-button>
+        } @else {
+          <sp-admin-button variant="neutral" appearance="outline" (clicked)="onClose()">Cancel</sp-admin-button>
+        }
+      </div>
+    </sp-admin-modal>
+  `,
+})
+export class SpAdminGenerateMediaModalComponent {
+  @Input() mediaType: GeneratedMediaType = 'Image';
+  @Input() open = false;
+  @Output() attached = new EventEmitter<{ url: string; mimeType: string }>();
+  @Output() closed = new EventEmitter<void>();
+
+  sourceText = '';
+  voice = '';
+  tagsDraft = '';
+  generating = false;
+  error = '';
+  result: GeneratedMediaAssetDto | null = null;
+
+  constructor(private mediaSvc: AdminGeneratedMediaService) {}
+
+  private parseTags(): string[] {
+    return this.tagsDraft.split(',').map(t => t.trim()).filter(t => t.length > 0);
+  }
+
+  generate(): void {
+    if (!this.sourceText.trim()) return;
+    this.generating = true;
+    this.error = '';
+    this.mediaSvc.generate({
+      mediaType: this.mediaType,
+      sourceText: this.sourceText.trim(),
+      tags: this.parseTags(),
+      voice: this.mediaType === 'Audio' ? (this.voice.trim() || null) : null,
+    }).subscribe({
+      next: result => {
+        this.generating = false;
+        this.result = result;
+      },
+      error: err => {
+        this.generating = false;
+        this.error = err?.error?.error ?? 'Generation failed.';
+      },
+    });
+  }
+
+  tryAgain(): void {
+    this.result = null;
+    this.error = '';
+  }
+
+  attach(): void {
+    if (!this.result) return;
+    const { url, contentType, id } = this.result;
+    this.attached.emit({ url, mimeType: contentType });
+    this.mediaSvc.markAttached(id).subscribe({ error: () => {} });
+    this.reset();
+  }
+
+  onClose(): void {
+    this.reset();
+    this.closed.emit();
+  }
+
+  private reset(): void {
+    this.sourceText = '';
+    this.voice = '';
+    this.tagsDraft = '';
+    this.generating = false;
+    this.error = '';
+    this.result = null;
+  }
+}

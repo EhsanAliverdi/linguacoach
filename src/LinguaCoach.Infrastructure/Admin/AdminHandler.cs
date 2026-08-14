@@ -895,7 +895,8 @@ public sealed class AdminHandler :
             {
                 var input = modelSection.GetValue<decimal?>("InputPer1KTokens");
                 var output = modelSection.GetValue<decimal?>("OutputPer1KTokens");
-                var isConfigured = input.HasValue && output.HasValue && input >= 0 && output >= 0;
+                var perImage = modelSection.GetValue<decimal?>("PricePerImage");
+                var isConfigured = (input.HasValue && output.HasValue && input >= 0 && output >= 0) || perImage is >= 0;
                 results.Add(new AiModelPricingItem(
                     ProviderName: provider.ToLowerInvariant(),
                     ModelName: modelSection.Key,
@@ -903,7 +904,8 @@ public sealed class AdminHandler :
                     OutputPer1KTokens: output ?? 0m,
                     Currency: "USD",
                     Source: "Configuration",
-                    IsConfigured: isConfigured));
+                    IsConfigured: isConfigured,
+                    PerImage: perImage));
             }
         }
 
@@ -930,7 +932,8 @@ public sealed class AdminHandler :
             command.EffectiveToUtc,
             command.Notes,
             command.AdminUserId,
-            command.InputPricePer1KCharacters);
+            command.InputPricePer1KCharacters,
+            command.PricePerImage);
 
         _db.AiModelPricingOverrides.Add(entity);
 
@@ -958,7 +961,8 @@ public sealed class AdminHandler :
             command.EffectiveToUtc,
             command.Notes,
             command.AdminUserId,
-            command.InputPricePer1KCharacters);
+            command.InputPricePer1KCharacters,
+            command.PricePerImage);
 
         _db.AdminAuditLogs.Add(new AdminAuditLog(
             command.AdminUserId, "UpdatePricingOverride", "AiModelPricingOverride",
@@ -991,7 +995,8 @@ public sealed class AdminHandler :
             o.EffectiveFromUtc, o.EffectiveToUtc,
             o.Notes, o.CreatedAt, o.UpdatedAtUtc,
             o.CreatedByAdminUserId, o.UpdatedByAdminUserId,
-            o.InputPricePer1KCharacters);
+            o.InputPricePer1KCharacters,
+            o.PricePerImage);
 
     public async Task<AiConfigCategoryItem> UpdateCategoryAsync(UpdateAiConfigCategoryCommand command, CancellationToken ct = default)
     {
@@ -1128,6 +1133,9 @@ public sealed class AdminHandler :
         if (categoryKey.StartsWith("tts.", StringComparison.OrdinalIgnoreCase))
             return await TestTtsCategoryAsync(categoryKey, ct);
 
+        if (categoryKey.StartsWith("image.", StringComparison.OrdinalIgnoreCase))
+            return await TestImageCategoryAsync(categoryKey, ct);
+
         return await TestLlmCategoryAsync(categoryKey, resolved.ProviderName, resolved.ModelName, resolved.VoiceName, ct);
     }
 
@@ -1210,6 +1218,32 @@ public sealed class AdminHandler :
             result.FailureReason);
     }
 
+    private async Task<CategoryTestResult> TestImageCategoryAsync(string categoryKey, CancellationToken ct)
+    {
+        var selection = _providerResolver.ResolveImage(categoryKey, categoryKey);
+        IImageGenerationService service = selection.ProviderName.ToLowerInvariant() switch
+        {
+            "openai" => _services.GetRequiredService<LinguaCoach.Infrastructure.Images.OpenAiImageGenerationService>(),
+            "gemini" => _services.GetRequiredService<LinguaCoach.Infrastructure.Images.GeminiImageGenerationService>(),
+            _ => throw new ArgumentException($"Unsupported image generation provider '{selection.ProviderName}'.")
+        };
+
+        var started = DateTime.UtcNow;
+        var result = await service.GenerateImageAsync(
+            "A SpeakPath AI configuration test image.",
+            new ImageGenerationOptions(selection.ModelName, selection.ApiKeyOverride, selection.EndpointOverride),
+            ct);
+
+        return new CategoryTestResult(
+            categoryKey,
+            selection.ProviderName,
+            selection.ModelName,
+            null,
+            result.Success,
+            (int)Math.Clamp((DateTime.UtcNow - started).TotalMilliseconds, 0, int.MaxValue),
+            result.FailureReason);
+    }
+
     private async Task<(string? ProviderName, string? ModelName, string? VoiceName)> ResolveCategoryForTestAsync(
         AiConfigCategory category,
         CancellationToken ct)
@@ -1220,7 +1254,8 @@ public sealed class AdminHandler :
             return (category.ProviderName, category.ModelName, category.VoiceName);
         }
 
-        if (category.CategoryKey.StartsWith("tts.", StringComparison.OrdinalIgnoreCase))
+        if (category.CategoryKey.StartsWith("tts.", StringComparison.OrdinalIgnoreCase)
+            || category.CategoryKey.StartsWith("image.", StringComparison.OrdinalIgnoreCase))
             return (category.ProviderName, category.ModelName, category.VoiceName);
 
         if (!string.Equals(category.CategoryKey, "llm.default", StringComparison.OrdinalIgnoreCase))

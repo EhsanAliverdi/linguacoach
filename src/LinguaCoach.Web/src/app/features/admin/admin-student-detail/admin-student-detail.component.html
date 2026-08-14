@@ -22,7 +22,7 @@
           <sp-admin-badge [tone]="lifecycleTone(s.lifecycleStage)">{{ lifecycleLabel(s.lifecycleStage) }}</sp-admin-badge>
           <sp-admin-badge [tone]="onboardingTone(s.onboardingStatus)">{{ onboardingLabel(s.onboardingStatus) }}</sp-admin-badge>
           @if (s.cefrLevel) {
-            <sp-admin-badge tone="primary">{{ s.cefrLevel }}</sp-admin-badge>
+            <sp-admin-taxonomy-badge type="cefr" [value]="s.cefrLevel" />
           }
           @if (s.supportLanguageName || s.supportLanguageCode) {
             <sp-admin-badge tone="neutral">{{ s.supportLanguageName || s.supportLanguageCode }}</sp-admin-badge>
@@ -92,7 +92,7 @@
           <sp-admin-card title="CEFR Level">
             <div class="sp-admin-flex-row">
               @if (s.cefrLevel) {
-                <sp-admin-badge tone="primary">{{ s.cefrLevel }}</sp-admin-badge>
+                <sp-admin-taxonomy-badge type="cefr" [value]="s.cefrLevel" />
               } @else {
                 <span class="sp-admin-text-muted">Not set</span>
               }

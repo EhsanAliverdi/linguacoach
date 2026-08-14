@@ -38,9 +38,10 @@ public sealed class AnthropicProvider : IAiProvider
         var modelToUse = string.IsNullOrWhiteSpace(request.ModelHint) ? DefaultModel : request.ModelHint;
 
         var client = new AnthropicClient(apiKey);
+        var message = BuildMessage(request);
         var parameters = new MessageParameters
         {
-            Messages = [new Message(RoleType.User, request.RenderedPrompt)],
+            Messages = [message],
             Model = modelToUse,
             MaxTokens = request.MaxOutputTokens,
             Stream = false,
@@ -86,5 +87,26 @@ public sealed class AnthropicProvider : IAiProvider
         }
 
         return new AiResponse(responseText, inputTokens, outputTokens, cost, modelToUse, ProviderName);
+    }
+
+    /// <summary>Plain text when there are no image attachments (unchanged from before); otherwise
+    /// a content list mixing <see cref="TextContent"/> and <see cref="ImageContent"/> blocks, per
+    /// Anthropic's multimodal message shape.</summary>
+    private static Message BuildMessage(AiRequest request)
+    {
+        if (request.ImageAttachments is not { Count: > 0 })
+            return new Message(RoleType.User, request.RenderedPrompt);
+
+        var content = new List<ContentBase> { new TextContent { Text = request.RenderedPrompt } };
+        content.AddRange(request.ImageAttachments.Select(a => new ImageContent
+        {
+            Source = new ImageSource
+            {
+                MediaType = a.MimeType,
+                Data = Convert.ToBase64String(a.Bytes),
+            },
+        }));
+
+        return new Message { Role = RoleType.User, Content = content };
     }
 }

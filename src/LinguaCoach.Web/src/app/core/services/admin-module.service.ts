@@ -17,8 +17,11 @@ import {
   ModulePreviewSubmitResult,
   ModuleArchiveResult,
   ModuleRepairResult,
+  ModuleContentQualityIssuesResult,
+  ModuleAiFixProposal,
 } from '../models/admin-module.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
+import { AiReviewFinding, AiReviewResult } from '../models/ai-review.models';
 
 @Injectable({ providedIn: 'root' })
 export class AdminModuleService {
@@ -121,5 +124,20 @@ export class AdminModuleService {
 
   listWithIssues(): Observable<RepairableItemSummary[]> {
     return this.http.get<RepairableItemSummary[]>(`${this.base}/with-issues`);
+  }
+
+  /** 2026-08-13 — Module Audit's cross-entity section: Lesson+Exercise pairs linked into the
+   *  same Module whose answer keys aren't traceable to the Lesson's audio transcript. */
+  contentQualityIssues(): Observable<ModuleContentQualityIssuesResult> {
+    return this.http.get<ModuleContentQualityIssuesResult>(`${this.base}/content-quality-issues`);
+  }
+
+  /** 2026-08-13 — on-demand AI Review, mirroring AdminLessonService's own pair. */
+  aiReview(id: string): Observable<AiReviewResult> {
+    return this.http.post<AiReviewResult>(`${this.base}/${id}/ai-review`, {});
+  }
+
+  proposeAiFix(id: string, finding: AiReviewFinding): Observable<ModuleAiFixProposal> {
+    return this.http.post<ModuleAiFixProposal>(`${this.base}/${id}/ai-review/fix`, finding);
   }
 }

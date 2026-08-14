@@ -543,6 +543,88 @@
   max-width: none;
 }
 
+/* ── Classification-style field grid (2026-08-12) — a wider auto-fit grid instead of a fixed
+   2/3-col row, so a card with 3-5 short badge fields (CEFR/Skill/Subskill/Difficulty/Estimated
+   minutes) lays them out side by side on desktop and wraps cleanly on narrow screens, instead of
+   the old fixed-column rows leaving one field alone in a row or forcing everything into a tall,
+   sparse single-column stack. ── */
+.sp-admin-classification-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 16px 20px;
+}
+
+/* A field that's structurally different from the grid above (its own click target + a longer
+   explanatory hint) — set apart with its own tinted block + divider instead of squeezed into a
+   generic form row where the hint text crowds neighboring fields. */
+.sp-admin-classification-node {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sp-admin-surface-subtle, #FAFAFE);
+  border: 1px solid var(--sp-admin-border, #ECE9F5);
+}
+.sp-admin-classification-node-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sp-admin-text-muted, #8B85A0);
+  margin-right: 2px;
+}
+.sp-admin-classification-node-hint {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--sp-admin-text-muted, #8B85A0);
+  line-height: 1.5;
+}
+
+/* ── Answer key — one styled block per scored question (Exercise detail + Preview as Student
+   results), replacing a raw JSON dump or flat table with something laid out like the question it
+   describes. ────────────────────────────────────────────────────────────────────────────────── */
+.sp-admin-answer-key-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  margin: 0;
+  list-style: none;
+}
+.sp-admin-answer-key-question {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--sp-admin-surface-subtle, #FAFAFE);
+  border: 1px solid var(--sp-admin-border, #ECE9F5);
+}
+.sp-admin-answer-key-question-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sp-admin-answer-key-question-prompt {
+  font-weight: 600;
+  margin-right: auto;
+}
+.sp-admin-answer-key-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sp-admin-answer-key-row-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sp-admin-text-muted, #8B85A0);
+  white-space: nowrap;
+}
+
 /* ── Shared metric strip — ring + breakdown side-by-side ────────────────── */
 .sp-admin-metric-strip {
   display: flex;
@@ -1453,6 +1535,10 @@
   font-size: 13px;
   font-weight: 700;
   color: var(--sp-admin-text-secondary, #4B4462);
-  white-space: nowrap;
+  /* 2026-08-13 — was `white-space: nowrap`, which forced a horizontal scrollbar on any modal
+     (e.g. "Review All with AI") whose hint text was a full sentence instead of a short label.
+     Short hints still render on one line naturally; long ones now wrap instead of overflowing. */
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 

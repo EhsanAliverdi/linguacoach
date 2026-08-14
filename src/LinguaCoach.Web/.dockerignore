@@ -1,0 +1,17 @@
+# 2026-08-13 — this file was missing entirely. docker-compose.yml's `web` service build context is
+# ./src/LinguaCoach.Web (not the repo root), so the root .dockerignore's node_modules/dist/.angular
+# exclusions never applied here — every `docker compose build web` was shipping the FULL
+# node_modules/.angular/dist/playwright artifacts into the build context (confirmed live: 25+ GB,
+# taking over an hour to transfer and twice crashing Docker Desktop's engine outright). This is what
+# actually caused every "the web build seems stuck" incident this session, not just overlapping
+# builds. Keep this in sync with the root .dockerignore's equivalent entries.
+node_modules
+dist
+.angular
+playwright-report
+test-results
+e2e/test-results
+.git
+.vscode
+*.md
+coverage

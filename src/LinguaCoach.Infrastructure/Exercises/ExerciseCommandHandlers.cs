@@ -1,5 +1,8 @@
 using System.Text.Json;
 using LinguaCoach.Application.Exercises;
+using LinguaCoach.Application.FormIo;
+using LinguaCoach.Application.Onboarding;
+using LinguaCoach.Application.Placement;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
 using LinguaCoach.Infrastructure.Lessons;
@@ -55,22 +58,77 @@ public sealed class AdminCreateExerciseHandler : IAdminCreateExerciseHandler
 public sealed class AdminUpdateExerciseHandler : IAdminUpdateExerciseHandler
 {
     private readonly LinguaCoachDbContext _db;
+    private readonly IFormIoQuizSchemaSplitter _splitter;
+    private readonly IFormIoSchemaValidationService _validator;
 
-    public AdminUpdateExerciseHandler(LinguaCoachDbContext db) => _db = db;
+    public AdminUpdateExerciseHandler(
+        LinguaCoachDbContext db, IFormIoQuizSchemaSplitter splitter, IFormIoSchemaValidationService validator)
+    {
+        _db = db;
+        _splitter = splitter;
+        _validator = validator;
+    }
 
+    /// <summary>2026-08-12 — when the admin edit page sends <see cref="UpdateExerciseCommand.AuthoringSchemaJson"/>
+    /// (the builder's live schema, with inline "quiz" annotations from its Quiz tab), that schema
+    /// is the source of truth: it's split into the student-safe FormSchemaJson + backend-only
+    /// ScoringRulesJson here, exactly like <c>AdminUpdatePlacementItemHandler</c>. The command's own
+    /// FormSchemaJson/ScoringRulesJson are ignored in that case — sending both would let a stale
+    /// pass-through silently win over what the admin just set in the builder.
+    ///
+    /// AnswerKeyJson/FeedbackPlanJson are likewise *derived* from the split ScoringRulesJson here,
+    /// not taken from the command — there is no separate UI for authoring either anymore (both used
+    /// to be raw-JSON textareas nobody could use safely). AnswerKeyJson stays a flat
+    /// componentKey→answer map for <c>LessonContentQualityValidationService</c>'s existing
+    /// listening-transcript cross-check; FeedbackPlanJson is a componentKey→{correctFeedback,
+    /// incorrectFeedback} map sourced from the same per-component "quiz" annotation.</summary>
     public async Task<ExerciseDto> HandleAsync(UpdateExerciseCommand command, CancellationToken ct = default)
     {
         var item = await _db.Exercises.FirstOrDefaultAsync(a => a.Id == command.Id, ct)
             ?? throw new ExerciseValidationException($"Activity '{command.Id}' was not found.");
 
+        string? formSchemaJson = command.FormSchemaJson;
+        string? scoringRulesJson = command.ScoringRulesJson;
+        string? answerKeyJson = command.AnswerKeyJson;
+        string? feedbackPlanJson = command.FeedbackPlanJson;
+
+        if (command.AuthoringSchemaJson is not null)
+        {
+            var split = _splitter.Split(command.AuthoringSchemaJson);
+            formSchemaJson = split.StudentSchemaJson;
+            scoringRulesJson = split.ScoringRulesJson;
+
+            var schemaResult = _validator.ValidateSchema(formSchemaJson);
+            if (!schemaResult.IsValid)
+                throw new ExerciseValidationException(schemaResult.Error ?? "Invalid Form.io schema.");
+
+            var rules = FormIoQuizAnnotationCodec.ParseScoringRules(scoringRulesJson);
+            answerKeyJson = ExerciseScoringDerivation.DeriveAnswerKeyJson(rules);
+            feedbackPlanJson = ExerciseScoringDerivation.DeriveFeedbackPlanJson(rules);
+        }
+        else if (!string.IsNullOrWhiteSpace(scoringRulesJson))
+        {
+            // 2026-08-13 — any caller providing ScoringRulesJson directly (not via the Quiz-tab
+            // AuthoringSchemaJson path) must still get AnswerKeyJson/FeedbackPlanJson derived from
+            // it, or those denormalized fields silently go stale relative to the real scoring data.
+            // Found live: ExerciseAiFixService's "Apply this fix" flow updates ScoringRulesJson
+            // directly (it has no AuthoringSchemaJson to derive from) — without this, a fix that
+            // added new scored questions left AnswerKeyJson showing only the original question.
+            var rules = FormIoQuizAnnotationCodec.ParseScoringRules(scoringRulesJson);
+            answerKeyJson = ExerciseScoringDerivation.DeriveAnswerKeyJson(rules);
+            feedbackPlanJson = ExerciseScoringDerivation.DeriveFeedbackPlanJson(rules);
+        }
+
         try
         {
             item.UpdateDraft(
-                command.Title, command.Instructions, command.Description,
-                command.FormSchemaJson, command.AnswerKeyJson, command.ScoringRulesJson, command.FeedbackPlanJson,
+                command.Title, command.Description,
+                formSchemaJson, answerKeyJson, scoringRulesJson, feedbackPlanJson,
                 command.CefrLevel, command.Skill, command.Subskill,
                 ToJsonArray(command.ContextTags), ToJsonArray(command.FocusTags),
                 command.DifficultyBand, command.EstimatedMinutes);
+            if (command.AuthoringSchemaJson is not null)
+                item.SetAuthoringSchema(command.AuthoringSchemaJson);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -166,3 +224,4 @@ internal static class ExerciseLinkBuilder
         return links;
     }
 }
+

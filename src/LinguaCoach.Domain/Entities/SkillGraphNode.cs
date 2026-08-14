@@ -182,6 +182,7 @@ public sealed class SkillGraphNode : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
+
     /// <summary>Editability audit (2026-07-23) — edits core content/taxonomy fields. Blocked once
     /// approved, same policy as <see cref="Module.UpdateDraft"/>/<c>Lesson.UpdateDraft</c>/
     /// <c>Exercise.UpdateDraft</c>: reject first to reopen editing; editing a rejected node

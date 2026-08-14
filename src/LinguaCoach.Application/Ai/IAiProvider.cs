@@ -17,13 +17,21 @@ public interface IAiProvider
 }
 
 /// <summary>Input to an AI provider call.</summary>
+/// <param name="ImageAttachments">Optional images to send alongside the prompt (2026-08-10, the
+/// Lesson AI Review feature) — GeminiProvider/OpenAiProvider/AnthropicProvider all attach these
+/// using their own native multimodal message format; a provider that ignores them (or has none
+/// configured) simply reviews on text alone rather than failing the whole call.</param>
 public sealed record AiRequest(
     string PromptKey,
     string RenderedPrompt,
     int MaxOutputTokens,
     string ModelHint = "",
     string? ApiKeyOverride = null,
-    string? EndpointOverride = null);
+    string? EndpointOverride = null,
+    IReadOnlyList<AiImageAttachment>? ImageAttachments = null);
+
+/// <summary>One image to send alongside an <see cref="AiRequest"/> prompt for multimodal review.</summary>
+public sealed record AiImageAttachment(byte[] Bytes, string MimeType);
 
 /// <summary>Output from an AI provider call.</summary>
 public sealed record AiResponse(

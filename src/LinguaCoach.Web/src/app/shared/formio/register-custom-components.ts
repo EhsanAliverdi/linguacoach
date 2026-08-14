@@ -2,6 +2,8 @@ import { Formio } from '@formio/js';
 import { AudioPlayerComponent } from './components/audio-player.component';
 import { SpeakingResponseComponent } from './components/speaking-response.component';
 import { HighlightWordsComponent } from './components/highlight-words.component';
+import { GapFillClozeComponent } from './components/gap-fill-cloze.component';
+import { SpellingDrillComponent } from './components/spelling-drill.component';
 
 let registered = false;
 
@@ -20,4 +22,6 @@ export function registerCustomFormioComponents(): void {
   (Formio as any).Components.addComponent('audioPlayer', AudioPlayerComponent);
   (Formio as any).Components.addComponent('speakingResponse', SpeakingResponseComponent);
   (Formio as any).Components.addComponent('highlightWords', HighlightWordsComponent);
+  (Formio as any).Components.addComponent('gapFillCloze', GapFillClozeComponent);
+  (Formio as any).Components.addComponent('spellingDrill', SpellingDrillComponent);
 }

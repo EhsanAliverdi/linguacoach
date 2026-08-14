@@ -65,33 +65,44 @@ function parseJsonStringArray(json: string | null | undefined): string[] {
       <h2 style="font-size:18px;font-weight:800;color:var(--sp-ink);letter-spacing:-.01em;margin:0">{{ lesson.title }}</h2>
 
       <div class="sp-card" style="padding:18px">
-        <div style="font-size:14.5px;color:var(--sp-text);line-height:1.65" [innerHTML]="trustHtml(lesson.body)"></div>
+        <div style="font-size:14.5px;color:var(--sp-text);line-height:1.65" [innerHTML]="bodyHtml"></div>
       </div>
 
-      @if (examples().length > 0) {
+      @if (exampleHtmls.length > 0) {
         <div style="display:flex;flex-direction:column;gap:8px">
           <p style="font-size:12px;font-weight:700;color:var(--sp-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Examples</p>
-          @for (example of examples(); track $index) {
+          @for (example of exampleHtmls; track $index) {
             <div class="sp-card" style="padding:14px;border-left:3px solid var(--sp-listening,#0369a1)">
-              <div style="font-size:14px;color:var(--sp-ink)" [innerHTML]="trustHtml(example)"></div>
+              <div style="font-size:14px;color:var(--sp-ink)" [innerHTML]="example"></div>
             </div>
           }
         </div>
       }
 
-      @if (lesson.usageNotes) {
+      @if (usageNotesHtml) {
         <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 16px;background:var(--sp-canvas2);border-radius:12px">
           <svg style="flex-shrink:0;margin-top:2px" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
-          <div style="font-size:13px;color:var(--sp-text);line-height:1.6"><strong>Usage:</strong> <span [innerHTML]="trustHtml(lesson.usageNotes)"></span></div>
+          <div style="font-size:13px;color:var(--sp-text);line-height:1.6"><strong>Usage:</strong> <span [innerHTML]="usageNotesHtml"></span></div>
         </div>
       }
 
-      @if (commonMistakes().length > 0) {
+      @if (commonMistakeHtmls.length > 0) {
         <div class="sp-alert-info" style="font-size:13px">
           <strong>Watch out for:</strong>
           <ul style="margin:6px 0 0;padding-left:18px">
-            @for (mistake of commonMistakes(); track $index) {
-              <li [innerHTML]="trustHtml(mistake)"></li>
+            @for (mistake of commonMistakeHtmls; track $index) {
+              <li [innerHTML]="mistake"></li>
+            }
+          </ul>
+        </div>
+      }
+
+      @if (rememberHtmls.length > 0) {
+        <div class="sp-card" style="padding:14px;border-left:3px solid var(--sp-vocabulary,#6d28d9)">
+          <p style="font-size:12px;font-weight:700;color:var(--sp-muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px">Remember</p>
+          <ul style="margin:0;padding-left:18px;font-size:14px;color:var(--sp-ink)">
+            @for (point of rememberHtmls; track $index) {
+              <li [innerHTML]="point"></li>
             }
           </ul>
         </div>
@@ -102,26 +113,47 @@ function parseJsonStringArray(json: string | null | undefined): string[] {
   `,
 })
 export class SpLessonStudentPreviewComponent {
-  @Input({ required: true }) lesson!: LessonDto;
+  private _lesson!: LessonDto;
+
+  // 2026-08-06 — "Show transcript doesn't work" (live user report, confirmed with a failing test
+  // before this fix): the old template called trustHtml(lesson.body) inline in [innerHTML], which
+  // ran on *every* change-detection pass, not just when the Lesson actually changed.
+  // bypassSecurityTrustHtml() returns a new SafeHtml wrapper object each call, so Angular saw a
+  // "changed" binding on every CD tick and re-set element.innerHTML — destroying and recreating
+  // the whole subtree, including any <details open> state a student had just toggled. A click is
+  // itself a zone.js-patched event that schedules CD, so the reset happened within the same tick
+  // as the click, making the disclosure look permanently broken. Fix: compute every SafeHtml value
+  // exactly once, when `lesson` is actually set, and bind the template to those cached fields.
+  bodyHtml: SafeHtml = '';
+  usageNotesHtml: SafeHtml | null = null;
+  exampleHtmls: SafeHtml[] = [];
+  commonMistakeHtmls: SafeHtml[] = [];
+  rememberHtmls: SafeHtml[] = [];
+
+  @Input({ required: true })
+  set lesson(value: LessonDto) {
+    this._lesson = value;
+    this.bodyHtml = this.trustHtml(value.body);
+    this.usageNotesHtml = value.usageNotes ? this.trustHtml(value.usageNotes) : null;
+    this.exampleHtmls = parseJsonStringArray(value.examplesJson).map(e => this.trustHtml(e));
+    this.commonMistakeHtmls = parseJsonStringArray(value.commonMistakesJson).map(m => this.trustHtml(m));
+    this.rememberHtmls = parseJsonStringArray(value.rememberJson).map(r => this.trustHtml(r));
+  }
+  get lesson(): LessonDto {
+    return this._lesson;
+  }
 
   constructor(private sanitizer: DomSanitizer) {}
 
   get badge(): SkillBadge {
-    const key = (this.lesson.skill ?? '').trim().toLowerCase();
+    const key = (this._lesson.skill ?? '').trim().toLowerCase();
     return SKILL_BADGES[key] ?? DEFAULT_BADGE;
   }
 
-  examples(): string[] {
-    return parseJsonStringArray(this.lesson.examplesJson);
-  }
-
-  commonMistakes(): string[] {
-    return parseJsonStringArray(this.lesson.commonMistakesJson);
-  }
-
   /** Body/UsageNotes/Examples/CommonMistakes are rich-text HTML, sanitized server-side on every
-   *  save (see LessonHtmlSanitizer) — safe to render as trusted HTML here. */
-  trustHtml(html: string | null | undefined): SafeHtml {
+   *  save (see LessonHtmlSanitizer) — safe to render as trusted HTML here. Called once per value
+   *  from the `lesson` setter above, never from the template — see the class-doc note on why. */
+  private trustHtml(html: string | null | undefined): SafeHtml {
     return this.sanitizer.bypassSecurityTrustHtml(html ?? '');
   }
 }

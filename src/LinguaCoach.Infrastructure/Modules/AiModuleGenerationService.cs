@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LinguaCoach.Application.Ai;
+using LinguaCoach.Application.FormIo;
 using LinguaCoach.Application.Modules;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
@@ -74,7 +75,7 @@ public sealed class AiModuleGenerationService : IGenerateModuleFromResourceWithA
             ["lessonTitle"] = lesson.Title,
             ["lessonBody"] = Truncate(HtmlTextExtractor.ToPlainText(lesson.Body)),
             ["exerciseTitle"] = activity.Title,
-            ["exerciseInstructions"] = Truncate(activity.Instructions),
+            ["exerciseInstructions"] = Truncate(FormIoInstructionsExtractor.Extract(activity.FormSchemaJson)),
             ["activityType"] = activity.ActivityType,
             ["cefrLevel"] = lesson.CefrLevel ?? activity.CefrLevel ?? "",
             ["skill"] = lesson.Skill ?? activity.Skill ?? "",

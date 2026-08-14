@@ -20,6 +20,7 @@ internal sealed class LessonConfiguration : IEntityTypeConfiguration<Lesson>
         builder.Property(e => e.Body).HasColumnName("body").IsRequired();
         builder.Property(e => e.ExamplesJson).HasColumnName("examples_json").HasDefaultValue("[]").IsRequired();
         builder.Property(e => e.CommonMistakesJson).HasColumnName("common_mistakes_json").HasDefaultValue("[]").IsRequired();
+        builder.Property(e => e.RememberJson).HasColumnName("remember_json").HasDefaultValue("[]").IsRequired();
         builder.Property(e => e.UsageNotes).HasColumnName("usage_notes");
 
         builder.Property(e => e.CefrLevel).HasColumnName("cefr_level").HasMaxLength(10);
@@ -43,6 +44,12 @@ internal sealed class LessonConfiguration : IEntityTypeConfiguration<Lesson>
         builder.Property(e => e.ReviewNotes).HasColumnName("review_notes");
         builder.Property(e => e.IsArchived).HasColumnName("is_archived").IsRequired().HasDefaultValue(false);
         builder.Property(e => e.SkillGraphNodeId).HasColumnName("skill_graph_node_id");
+
+        builder.Property(e => e.AiReviewVerdict).HasColumnName("ai_review_verdict").HasMaxLength(32);
+        builder.Property(e => e.AiReviewFindingsJson).HasColumnName("ai_review_findings_json");
+        builder.Property(e => e.AiReviewedAtUtc).HasColumnName("ai_reviewed_at_utc");
+        builder.Property(e => e.AiReviewProvider).HasColumnName("ai_review_provider").HasMaxLength(100);
+        builder.Property(e => e.AiReviewModel).HasColumnName("ai_review_model").HasMaxLength(100);
 
         builder.HasIndex(e => e.ReviewStatus).HasDatabaseName("ix_lessons_review_status");
         builder.HasIndex(e => e.CefrLevel).HasDatabaseName("ix_lessons_cefr_level");

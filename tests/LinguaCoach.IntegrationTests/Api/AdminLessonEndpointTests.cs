@@ -66,6 +66,40 @@ public sealed class AdminLessonEndpointTests : IClassFixture<ApiTestFactory>
     }
 
     [Fact]
+    public async Task Admin_can_see_exercises_linked_to_a_lesson()
+    {
+        var token = await _factory.CreateAdminAndGetTokenAsync();
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var createResp = await client.PostAsJsonAsync("/api/admin/lessons", new
+        {
+            title = $"Linked Exercises Test {Guid.NewGuid():N}",
+            body = "<p>Body.</p>",
+        });
+        Assert.Equal(HttpStatusCode.OK, createResp.StatusCode);
+        var lessonId = (await createResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LinguaCoachDbContext>();
+            db.Exercises.Add(new Exercise(
+                "Practice for Linked Lesson", "Do the thing.", "gap_fill",
+                ExerciseRendererType.Custom, ExerciseSourceMode.Manual, lessonId: lessonId));
+            await db.SaveChangesAsync();
+        }
+
+        var response = await client.GetAsync($"/api/admin/lessons/{lessonId}/linked-exercises");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Single(body.EnumerateArray());
+        var first = body.EnumerateArray().First();
+        Assert.Equal("Practice for Linked Lesson", first.GetProperty("title").GetString());
+        Assert.Equal("gap_fill", first.GetProperty("activityType").GetString());
+    }
+
+    [Fact]
     public async Task Admin_can_generate_lesson_from_resource_bank_row()
     {
         var vocabId = await SeedVocabularyAsync($"word-{Guid.NewGuid():N}");
@@ -168,4 +202,29 @@ public sealed class AdminLessonEndpointTests : IClassFixture<ApiTestFactory>
 
     // Phase 4.2 — the H2 content-imports endpoint this regression test targeted was removed (see
     // AdminResourceImportEndpointTests for the replacement plan-gated pipeline coverage).
+
+    // ── 2026-08-07 Starter/A1 audit — GET .../content-quality-issues ────────────────────────────
+    [Fact]
+    public async Task ContentQualityIssues_Unauthenticated_Returns401()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.GetAsync("/api/admin/lessons/content-quality-issues");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_can_read_content_quality_issues()
+    {
+        var token = await _factory.CreateAdminAndGetTokenAsync();
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var response = await client.GetAsync("/api/admin/lessons/content-quality-issues");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.TryGetProperty("totalCount", out var totalCount));
+        Assert.True(body.TryGetProperty("issues", out var issues));
+        Assert.Equal(totalCount.GetInt32(), issues.GetArrayLength());
+    }
 }

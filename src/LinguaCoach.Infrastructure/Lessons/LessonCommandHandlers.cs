@@ -26,7 +26,8 @@ public sealed class AdminCreateLessonHandler : IAdminCreateLessonHandler
                 ToJsonArray(LessonHtmlSanitizer.SanitizeAll(command.CommonMistakes)),
                 command.UsageNotes is null ? null : LessonHtmlSanitizer.Sanitize(command.UsageNotes),
                 command.DifficultyBand, command.EstimatedMinutes,
-                generationProvider: null, generationModel: null, createdByUserId: command.CreatedByUserId);
+                generationProvider: null, generationModel: null, createdByUserId: command.CreatedByUserId,
+                rememberJson: ToJsonArray(LessonHtmlSanitizer.SanitizeAll(command.Remember)));
         }
         catch (ArgumentException ex)
         {
@@ -67,7 +68,8 @@ public sealed class AdminUpdateLessonHandler : IAdminUpdateLessonHandler
                 command.UsageNotes is null ? null : LessonHtmlSanitizer.Sanitize(command.UsageNotes),
                 command.CefrLevel, command.Skill, command.Subskill,
                 ToJsonArray(command.ContextTags), ToJsonArray(command.FocusTags),
-                command.DifficultyBand, command.EstimatedMinutes);
+                command.DifficultyBand, command.EstimatedMinutes,
+                rememberJson: ToJsonArray(LessonHtmlSanitizer.SanitizeAll(command.Remember)));
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {

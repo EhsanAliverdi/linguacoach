@@ -11,6 +11,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { Formio } from '@formio/js';
 import { PlacementFormioContext } from './placement-context.model';
+import { isNumberableQuestion } from './quiz-scoring-rule.model';
 
 /**
  * Thin standalone wrapper around @formio/js's plain Formio.createForm() API — used to render
@@ -42,6 +43,13 @@ export class FormioRendererComponent implements OnChanges, OnDestroy {
   /** Supplies the vanilla "speakingResponse" Form.io component with a way to upload its
    *  recording — see PlacementFormioContext for why this can't just be Angular's HttpClient. */
   placementContext = input<PlacementFormioContext | null>(null);
+  /** 2026-08-13 — opt-in: numbers every scorable top-level question (radio/select/selectboxes/
+   *  checkbox/textfield/textarea/gapFillCloze) 1, 2, 3… in schema order, with the number shown at
+   *  the question's top-left corner (see `.sf-question-number` in styles.css). Off by default —
+   *  Placement/Onboarding render one item/step at a time and were never asked for this; turned on
+   *  explicitly by Exercise-rendering callers (admin preview + the real student runtime), where an
+   *  Exercise can contain several scored questions in one form. */
+  showQuestionNumbers = input(false);
 
   /** Emits the Form.io submission's `.data` object whenever the form is submitted. */
   submit = output<any>();
@@ -103,6 +111,7 @@ export class FormioRendererComponent implements OnChanges, OnDestroy {
 
       this.formReady.emit(instance);
       this.applyAudioSrc();
+      if (this.showQuestionNumbers()) this.numberQuestions();
     });
   }
 
@@ -113,6 +122,40 @@ export class FormioRendererComponent implements OnChanges, OnDestroy {
       if (component?.component?.type === 'audioPlayer' && typeof component.setAudioSrc === 'function') {
         component.setAudioSrc(this.audioSrc());
       }
+    });
+  }
+
+  /** Numbers every scorable question 1, 2, 3… in the order Form.io walks them (which matches
+   *  schema/visual order), continuing the same running count across the whole form.
+   *
+   *  Most types get one number each, stamped as a `.sf-question-number` badge at the top-left
+   *  corner of their rendered element (`.sf-question-numbered` makes that element the positioning
+   *  context). "gapFillCloze" is different: each of its blanks is its own independently-scored
+   *  answer (its own top-level submission key — see GapFillClozeComponent's own doc comment), so
+   *  each blank gets its own small number at its own top-left corner instead of one number for the
+   *  whole passage — delegated to GapFillClozeComponent.numberBlanks(), which also returns the
+   *  updated running count. Re-run per schema rebuild since Form.io recreates its DOM. */
+  private numberQuestions(): void {
+    if (!this.formInstance?.everyComponent) return;
+    let n = 0;
+    this.formInstance.everyComponent((component: any) => {
+      const type = component?.component?.type;
+      if (type === 'gapFillCloze' && typeof component.numberBlanks === 'function') {
+        n = component.numberBlanks(n);
+        return;
+      }
+      if (!isNumberableQuestion(component?.component)) return;
+      const el: HTMLElement | undefined = component.element;
+      if (!el) return;
+      n++;
+      el.classList.add('sf-question-numbered');
+      let badge = el.querySelector(':scope > .sf-question-number') as HTMLElement | null;
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'sf-question-number';
+        el.insertBefore(badge, el.firstChild);
+      }
+      badge.textContent = String(n);
     });
   }
 

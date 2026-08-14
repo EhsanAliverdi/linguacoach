@@ -596,6 +596,15 @@ export const UNIFIED_RESOURCE_BANK_TYPES: { value: UnifiedResourceBankItemType; 
 
 export const RESOURCE_BANK_CEFR_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 
+/** 2026-08-14 — mirrors CurriculumSkillConstants.All (backend, LinguaCoach.Domain) — the 10 known
+ *  top-level skills used to filter Lessons/Exercises/Modules by Skill in the admin list pages.
+ *  Lowercase keys match what's stored on Lesson.Skill/Exercise.Skill/Module.Skill and what
+ *  taxonomy-colors.ts's SKILL_COLORS map keys off — keep both in sync if a skill is ever added. */
+export const CURRICULUM_SKILLS = [
+  'writing', 'reading', 'listening', 'speaking',
+  'vocabulary', 'grammar', 'pronunciation', 'fluency', 'confidence', 'collocation',
+] as const;
+
 export const RESOURCE_IMPORT_MODES = ['Csv', 'Json', 'Jsonl'] as const;
 export const RESOURCE_CANDIDATE_TYPES = [
   'Unknown', 'VocabularyEntry', 'GrammarProfileEntry', 'ReadingPassage', 'ActivityTemplateCandidate',

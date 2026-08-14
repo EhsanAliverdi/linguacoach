@@ -1,6 +1,6 @@
 ---
 status: current
-lastUpdated: 2026-07-17 (Phase 4.8 — security, concurrency and idempotency)
+lastUpdated: 2026-08-07 (Starter/A1 curriculum audit Phase A — fixed the phone-number/email lesson mismatch)
 owner: product
 supersedes:
 supersededBy:
@@ -8,7 +8,229 @@ supersededBy:
 
 # SpeakPath — Current Product State
 
-Last updated: 2026-07-17 (Phase 4.8 — security, concurrency and idempotency)
+Last updated: 2026-08-07 (Starter/A1 curriculum audit Phase A — fixed the phone-number/email lesson mismatch)
+
+## Starter/A1 curriculum audit — Phase A (2026-08-07)
+
+Full review: `docs/reviews/2026-08-07-starter-a1-full-audit-and-batch-plan.md`.
+
+Audited all 103 Starter/A1 Lessons and their Skill Graph nodes against a private course-material
+guide (never referenced by name/identifier anywhere in the app or docs, per the governing
+constraint). Grammar/vocabulary/functional-language coverage was found already comprehensive and
+well-scoped; **Listening is too broad** (only 2 leaves for the whole course) — flagged as the top
+Phase B item, not fixed this round.
+
+**Fixed the confirmed broken lesson**: `listening.everyday_situations.completing_information_
+from_a_conversation` had a body describing an unrelated interrogation scenario ("Daniel Cole," "a
+nurse," "Baker Street") while its real, already-correct Gemini-generated audio and both linked
+Exercises' answer keys were about a phone number and email address. Rewrote the Lesson body to
+teach oh=zero/double/at/dot/number-grouping aligned with the existing audio, lowered
+`DifficultyBand` from 5 to 2, and rewrote both Exercises to test the real audio content. No
+media regeneration was needed — the audio was already correct and confirmed reachable via the
+live MinIO-backed media endpoint. Applied via a direct DB update (bypassing the sanitized Lesson
+PUT endpoint, per the established `figure`/`audio` embed landmine) and mirrored into
+`data/seed-json/listening-seed.json` as the source of truth for future installs.
+
+**New validator**: `ILessonContentQualityValidator` (`LessonContentQualityValidationService`) —
+deterministic checks for scored-content-in-a-Lesson, transcript/audio-script mismatches, and
+listening-exercise answers unsupported by their transcript (spoken-form-normalized so it doesn't
+false-positive on legitimate phone-number/email content). 6 new unit tests, all passing. Not yet
+wired into an admin UI — Phase B item.
+
+**Confirmed already in place before this session** (from earlier uncommitted work): both image and
+audio generation now resolve to Gemini (`gemini-2.5-flash-image` "Nano Banana" /
+`gemini-2.5-flash-preview-tts`) via the DB-driven `AiConfigCategory` mechanism, with a valid stored
+API key and real per-unit pricing — closing the earlier "$0.00 cost ceiling" gap from the
+2026-08-05 audit.
+
+2635 unit (+6) / 1434 integration (unchanged) / 30 architecture (unchanged) tests pass. No frontend
+file touched this round — Angular gates not run. Playwright not run, per instruction.
+
+## Fix: "Show transcript" reset itself right after opening (2026-08-06)
+
+Live user report: clicking "Show transcript" in the "View as Student" preview appeared to do
+nothing. Root cause was **not** the `<details>` markup (that was already verified working in
+isolation) — it was an Angular anti-pattern in three places: `[innerHTML]="trustHtml(lesson.body)"`
+called `trustHtml()` (→ `sanitizer.bypassSecurityTrustHtml()`) directly from the template.
+`bypassSecurityTrustHtml()` returns a *new* `SafeHtml` wrapper object every call, and a template
+expression re-runs on *every* change-detection pass — not just when the underlying Lesson actually
+changed. A click is itself a zone.js-patched event that schedules CD, so Angular saw a "changed"
+`[innerHTML]` binding within the same tick as the click, re-set `element.innerHTML`, and destroyed
+the DOM subtree — silently closing the `<details>` a moment after the student opened it.
+
+Confirmed live before fixing: a Karma spec that opens the `<details>` then calls a second, unrelated
+`fixture.detectChanges()` (simulating the CD pass zone.js schedules after any click) failed —
+`details.open` reverted to `false`. Same test passes after the fix.
+
+**Fixed in three places**, all with the same shape — compute every `SafeHtml`/derived value exactly
+once when the source data changes, never inline in the template:
+- `SpLessonStudentPreviewComponent` — `@Input() lesson` is now a setter that pre-computes
+  `bodyHtml`/`usageNotesHtml`/`exampleHtmls`/`commonMistakeHtmls` once per Lesson assignment;
+  the template binds to those cached fields.
+- `AdminLessonDetailComponent` — same values, now `computed()` signals derived from the `item`
+  signal (only re-runs when `item` actually changes).
+- `AdminLessonEditComponent.previewLesson` — was a *getter* that spread `{...this.item, ...}` into
+  a brand-new object on every access, which would have re-triggered the same bug through the
+  `[lesson]` input binding even after the component-level fix above. Changed from a live getter to
+  a snapshot taken once, in `openStudentPreview()` — matches the actual UX anyway ("preview what
+  I'd see if I saved now", not a live mirror of further edits made while the modal is open).
+
+Also fixed while touching this: `admin-lesson-edit.component.spec.ts` was missing an HttpClient
+test provider, causing all 6 of its specs to fail in isolation (`AdminGeneratedMediaService`, added
+during the Phase 3 media-editor work, needs `HttpClient`) — pre-existing before this session's
+Lesson-content work, unrelated to it, fixed alongside since it was found here. Full frontend suite
+diffed before/after this whole change: identical 234 pre-existing failing spec names before and
+after (a separate, long-standing cross-spec pollution issue, e.g. `spyOn` re-registration in
+`VoiceRecorderComponent` specs — not touched, out of scope), zero new failures, 8 more passing.
+
+## Lesson body reformat: plain text → semantic HTML (2026-08-06)
+
+Every one of the 103 seeded Lesson bodies was plain text (blank-line paragraphs, "• " bullets,
+zero HTML) despite the renderer/sanitizer both fully supporting `<p>`/`<strong>`/`<ul><li>` —
+so paragraphs and bullets both collapsed to a wall of unstyled text in the "View as Student"
+preview. Root-caused to `tools/LinguaCoach.ContentSeeder/RichContentSeeder.cs`, which wrote
+`lessonBody` from the seed JSON straight into `Lesson.Body` with no conversion.
+
+**Fixed both ends**, per the user's explicit ask to make sure this doesn't happen again on future
+imports:
+- New `LessonBodyFormatter` (`src/LinguaCoach.Infrastructure/Lessons/LessonBodyFormatter.cs`) —
+  deterministic, wording-preserving: blank-line blocks → `<p>`, all-bullet blocks →
+  `<ul><li>`, a short "Heading:" line → `<p><strong>Heading:</strong></p>`. Idempotent — a
+  block that already starts with `<` passes through unchanged.
+- `RichContentSeeder.SeedLeafAsync` now runs every new Lesson's body through the formatter before
+  construction — future seed imports land already-styled.
+- New `Lesson.ReformatBody(string)` domain method — a structural-only rewrite allowed on
+  Approved Lessons (unlike `UpdateDraft`, which is blocked once approved) and doesn't reopen
+  review, since it never changes wording, only markup.
+- New `reformat-lesson-bodies` ContentSeeder command backfilled all 103 existing Lessons in place:
+  `dotnet run --project tools/LinguaCoach.ContentSeeder -- reformat-lesson-bodies`.
+- `LessonHtmlSanitizer`'s tag allowlist gained `figure`/`figcaption`/`details`/`summary` and the
+  `class` attribute — closes the standing landmine from the 2026-08-06 media-consolidation
+  review (the allowlist gap that let a normal Lesson edit silently delete an entire media embed).
+
+**Audio framing + collapsible transcript** (same request — a bare `<audio>` player with a raw
+transcript underneath, e.g. a listening dialogue dropped into a "Giving directions" speaking
+lesson, had no explanation of why it was there): every audio embed now gets a
+"🎧 **Listen:** play the audio, then check the transcript below if you need it." lead-in
+paragraph, and the transcript is folded into a `<details><summary>Show transcript</summary>...`
+disclosure — hidden until the student clicks it, not shown by default. New
+`AudioTranscriptFolder` (`src/LinguaCoach.Infrastructure/Lessons/AudioTranscriptFolder.cs`) does
+this for the backfill; `LessonMediaGapFillService.BuildEmbedHtml` produces the same shape directly
+for future gap-fill audio, so it's not just a post-hoc pass.
+
+**Verification** (live, not assumed): `tests/LinguaCoach.UnitTests/Lessons/LessonBodyFormatterTests.cs`
+uses the real "Giving directions" Lesson body pulled from the dev DB as its fixture. A Playwright
+script rendered that same real DB row through the actual `styles.css` `.lesson-media` rules after
+the backfill — confirmed via `document.body.innerText` (not Playwright's `isVisible()`, which
+turned out to report `true` for closed-`<details>` content even in a minimal isolated test — a
+Playwright heuristic quirk, not a real rendering signal) that the transcript text is absent before
+the click and present after. DB-wide check after the backfill: 103/103 lessons reformatted, 38
+media-bearing lessons unchanged in count, every one still has exactly one `<figure>` block (no
+duplication/loss), all 17 audio embeds have the `<details>` fold. Full CSV backup of pre-backfill
+`(id, title, body)` taken before running (scratchpad, not committed — the backfill is
+structural-only and easily reproducible from the pre-image if ever needed).
+
+Also fixed as part of the same investigation:
+
+## Fix: Lesson "View as Student" audio embeds invisible (2026-08-06)
+
+`.lesson-media audio` shared the same `img, audio { height:auto; object-fit:contain; }` rule as
+`.lesson-media img`. Live-tested with Playwright against the actual CSS: `<audio>` has no
+intrinsic aspect ratio for `object-fit` to resolve against (unlike `<img>`/`<video>`), so Chromium
+collapsed the element to `height: 0px` — controls existed in the DOM but were never visible. Images
+were unaffected (their embed markup already worked, verified by the AEF Starter consolidation
+above). Split into separate `img`/`audio` rules; audio now gets a fixed `height: 40px` instead of
+`auto`. Verified via a standalone Playwright script against the exact CSS: bounding box height
+went from `0` to `40` after the fix. File: `src/LinguaCoach.Web/src/styles.css` (`.lesson-media`
+block).
+
+Also confirmed while investigating: real students never see `Lesson.Body`/media at all today — the
+only renderer of Lesson HTML (images, audio, figcaptions) anywhere in the app is the admin "View as
+Student" preview modal (`SpLessonStudentPreviewComponent`, used from both
+`admin-lesson-detail` and `admin-lesson-edit`). The actual student Teach page
+(`activity-teach-page.component.html`'s `stagedLearning` case) renders AI-generated
+`teach.learn.*` fields as plain interpolated text, not `Lesson.Body` HTML, and has no image/audio
+slots at all. So the fix above corrects the admin preview accurately, but there's no real-student
+surface yet for Lesson media to actually reach a live learner — flagged as a separate gap, not
+touched in this fix (out of scope: no new product surface was asked for).
+
+## AEF Starter media consolidation (2026-08-06)
+
+Full review: `docs/reviews/2026-08-06-aef-starter-media-consolidation.md`.
+
+Consolidated the 14 vocabulary lessons still carrying the old multi-image split (2 images each, 4 for
+"Months") into one regenerated image per lesson, per the one-image-per-Lesson policy. No new
+units/lessons/exercises this round — pure cleanup, user-scoped. `generated_media_assets`: 53 → 37.
+Verified globally: every media-bearing Lesson now has exactly one embed. Cost: $1.05 this round, $7.05
+media spend total to date. 65 lessons (mostly pronunciation/grammar/reading/writing) still have no
+media at all — out of scope this round, left untouched.
+
+**Real bug found and fixed along the way:** the general `PUT /api/admin/lessons/{id}` endpoint runs
+`Body` through `LessonHtmlSanitizer`, whose allowlist excludes `figure`/`figcaption`/HTML comments —
+going through it silently deletes an entire media embed, not just the part being edited. Caught live on
+the first lesson touched, repaired, and the consolidation script rewritten to write `Lesson.Body`
+directly via SQL (matching how `AttachGeneratedMedia` already bypasses the sanitizer). Documented in
+the review doc as a standing landmine for any future Lesson-body-editing code.
+
+## Media editor — Phases 1-3 shipped (2026-08-06)
+
+## Media editor — Phases 1-3 shipped, editor is Photopea (2026-08-06)
+
+Full plan: `docs/architecture/2026-08-06-media-editor-and-single-image-lessons-plan.md`.
+
+Replaced the old metadata-only slide-over with a full-page editor at
+`/admin/media-library/:id/edit`: properties (Content/Prompt/Tags), replace-with-upload,
+replace-with-AI-regenerate (both preserve the asset's existing `StorageKey`, so Lesson embeds never
+break), Used-in-Lessons navigation, and a full canvas editor opened as a full-viewport modal (does
+not close on outside click).
+
+**Editor choice changed twice:** the plan's original pick, Filerobot, turned out to be a React
+component under the hood — ruled out. Pintura checked at the user's request, confirmed
+commercial-only. Landed on TOAST UI (`tui-image-editor`, MIT) first, but the user found it too
+limited (no move tool, no selection-based editing, no background removal) and asked for something
+IMG.LY-class and free. Live-tested against the real photopea.com and swapped to an embedded
+**Photopea** (genuine Photoshop-class editor: move/lasso/magic-wand/layers/masks/clone-stamp/AI
+background removal) — free to embed, closed-source, confirmed working end-to-end via postMessage
+(open via ArrayBuffer, export via `saveToOE`, light theme via `environment.theme=0`). No image
+leaves the browser to Photopea's servers — the app fetches the asset itself and ships bytes into the
+iframe via `postMessage`. `tui-image-editor` was removed entirely, fully superseded.
+
+Media Library's "View" (previously a slide-over) now also opens this same full page — no more
+separate read-only preview panel to maintain.
+
+Phase 4 (`@imgly/background-removal` fast-follow) not started — optional; Photopea's own built-in
+one-click background removal may already cover this without it.
+
+## AEF Starter media gap-fill — Phase 1 pilot (2026-08-05)
+
+Investigated the user's report of AEF Starter import data corruption — found none locally (145
+SkillGraphNodes / 230 Lessons, all Approved / 103 Exercises / 103 Modules, no duplicate GUIDs in the
+DB or `data/seed-json/*.json`; the curriculum already comprehensively covers the book's topics). The
+real gap is purely the **media layer**: no Lesson carries an image/audio, confirmed by the prior
+session's Lesson-editor rebuild noting `Lesson.ImageUrl` was dead — never set by any seed data.
+
+Built a reusable, idempotent gap-fill pipeline: `Lesson.AttachGeneratedMedia` (domain method, allowed
+regardless of `ReviewStatus` — additive illustration, not a content re-review), `ILessonMediaGapFillService`
+(reuses the existing `IGeneratedMediaAssetService`/AI providers, cost-ceilinged, marker-idempotent),
+wired into `tools/LinguaCoach.ContentSeeder` as a new `lesson-media` command, and a File 1 pilot data
+file (`data/seed-json/lesson-media-gaps-unit1.json`, 3 image + 2 audio gaps, every prompt originally
+written for this app — never the book's own text/images, given copyright).
+
+**Ran the File 1 pilot against `linguacoach_dev`:** 3 real, good-quality, original Gemini
+(`gemini-2.5-flash-image`) images were generated and attached; the 2 audio items skipped harmlessly
+(`tts.media-generation` is still the `fake` provider). **Two real gaps surfaced and must be closed
+before scaling to more units:** no `PerImage` pricing is configured for `gemini-2.5-flash-image`, so
+the cost ceiling logged $0.00 for real spend (didn't actually enforce a dollar limit); and the
+`ContentSeeder` ran on the host, so the 3 generated images landed in local disk storage, not the
+Docker/MinIO volume the running `api` container serves from — the 3 Lessons' `<img>` tags currently
+point at storage the live app can't resolve. Full detail, including the unresolved question of where
+the working Gemini API key came from (not found in any env var/config this session checked):
+`docs/reviews/2026-08-05-aef-starter-media-gap-audit-plan.md`.
+
+**Deferred to the user before continuing:** confirm the API key source, add real per-image pricing,
+re-run (or verify) File 1 from inside the `api` container so storage matches production, decide
+whether to point `tts.media-generation` at a real provider. Files 2–7 plus the Vocabulary Bank
+appendix pages are not yet audited.
 
 ## Phase 4.8: Security, concurrency and idempotency (2026-07-17)
 

@@ -42,6 +42,7 @@ using LinguaCoach.Infrastructure.Sessions;
 using LinguaCoach.Infrastructure.Speaking;
 using LinguaCoach.Application.PracticeGym;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using LinguaCoach.Application.Profile;
 using LinguaCoach.Application.Storage;
 using LinguaCoach.Infrastructure.Profile;
@@ -335,12 +336,36 @@ public static class DependencyInjection
         // Pattern Evaluation Engine — skill update (Phase 5), evaluators (Phases 2 & 4) + router (Phase 3)
         services.AddScoped<PatternSkillUpdateService>();
         services.AddScoped<IMultiSkillProgressService, MultiSkillProgressService>();
-        services.AddScoped<IPatternEvaluator, ExactMatchEvaluator>();
-        services.AddScoped<IPatternEvaluator, KeyedSelectionEvaluator>();
+
+        // 2026-08-14 — the three deterministic evaluators (ExactMatch, KeyedSelection,
+        // FormIoScored) are registered under their own concrete type here, then wrapped by
+        // AiJudgedPatternEvaluator below so AI — not raw exact-match string comparison — decides
+        // each item's correct/incorrect and writes its feedback. See AiJudgedPatternEvaluator's
+        // doc comment and docs/reviews/2026-08-14-ai-judged-pattern-feedback-review.md. Each
+        // decorator instance falls back to its own inner evaluator's deterministic result whenever
+        // the AI call fails, so a submission is never blocked by an AI outage.
+        services.AddScoped<ExactMatchEvaluator>();
+        services.AddScoped<KeyedSelectionEvaluator>();
+        services.AddScoped<FormIoPatternEvaluator>();
+        services.AddScoped<IPatternEvaluator>(sp => new AiJudgedPatternEvaluator(
+            sp.GetRequiredService<ExactMatchEvaluator>(),
+            sp.GetRequiredService<IAiContextBuilder>(),
+            sp.GetRequiredService<AiExecutionService>(),
+            sp.GetRequiredService<ILogger<AiJudgedPatternEvaluator>>()));
+        services.AddScoped<IPatternEvaluator>(sp => new AiJudgedPatternEvaluator(
+            sp.GetRequiredService<KeyedSelectionEvaluator>(),
+            sp.GetRequiredService<IAiContextBuilder>(),
+            sp.GetRequiredService<AiExecutionService>(),
+            sp.GetRequiredService<ILogger<AiJudgedPatternEvaluator>>()));
+        services.AddScoped<IPatternEvaluator>(sp => new AiJudgedPatternEvaluator(
+            sp.GetRequiredService<FormIoPatternEvaluator>(),
+            sp.GetRequiredService<IAiContextBuilder>(),
+            sp.GetRequiredService<AiExecutionService>(),
+            sp.GetRequiredService<ILogger<AiJudgedPatternEvaluator>>()));
+
         services.AddScoped<IPatternEvaluator, NoMarkingEvaluator>();
         services.AddScoped<IPatternEvaluator, AiStructuredEvaluator>();
         services.AddScoped<IPatternEvaluator, AiOpenEndedEvaluator>();
-        services.AddScoped<IPatternEvaluator, FormIoPatternEvaluator>();
         services.AddScoped<IPatternEvaluationRouter, PatternEvaluationRouter>();
 
         // STT: Phase 4 (2026-07-15) — OpenAiSpeechToTextService activates when OpenAI:ApiKey /
@@ -363,6 +388,28 @@ public static class DependencyInjection
         services.AddScoped<GeminiTextToSpeechService>();
         services.AddScoped<QwenTextToSpeechService>();
         services.AddScoped<TtsProviderResolver>();
+
+        // Image generation: mirrors the TTS block above exactly — FakeImageGenerationService is
+        // the default (no API key needed), ImageProviderResolver reads the DB config (AI Config
+        // → "image.media-generation") and returns the correct implementation.
+        services.AddScoped<LinguaCoach.Application.Ai.IImageGenerationService,
+            LinguaCoach.Infrastructure.Images.FakeImageGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Images.FakeImageGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Images.OpenAiImageGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Images.GeminiImageGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Images.ImageProviderResolver>();
+
+        // Reusable AI media generation (image/audio, video reserved for later) — backs the
+        // Lesson rich-text editor's "Generate with AI" flow and any future admin surface.
+        services.AddScoped<LinguaCoach.Application.Media.IGeneratedMediaAssetService,
+            LinguaCoach.Infrastructure.Media.GeneratedMediaAssetService>();
+
+        // Book-driven Lesson media gap-fill (AEF Starter audit, 2026-08-05) — attaches AI-generated
+        // illustrative images/audio to already-approved Lessons that the book's own layout implies
+        // need one (e.g. a vocabulary Lesson for "Countries" gets a flags image). Idempotent, so
+        // it's safe to run repeatedly from the content seeder.
+        services.AddScoped<LinguaCoach.Application.Media.ILessonMediaGapFillService,
+            LinguaCoach.Infrastructure.Media.LessonMediaGapFillService>();
 
         // Speaking sessions
         services.AddScoped<ICreateSpeakingSessionHandler, SpeakingSessionHandler>();
@@ -530,6 +577,10 @@ public static class DependencyInjection
             LinguaCoach.Infrastructure.Lessons.AdminLessonListQueryHandler>();
         services.AddScoped<LinguaCoach.Application.Lessons.IAdminLessonGetQuery,
             LinguaCoach.Infrastructure.Lessons.AdminLessonGetQueryHandler>();
+        // 2026-08-10 — Exercises directly linked to a Lesson (Exercise.LessonId), shown on the
+        // Lesson detail page and folded into the AI Review/PDF export contexts.
+        services.AddScoped<LinguaCoach.Application.Lessons.ILessonLinkedExercisesQuery,
+            LinguaCoach.Infrastructure.Lessons.LessonLinkedExercisesQueryHandler>();
         services.AddScoped<LinguaCoach.Application.Lessons.IAdminCreateLessonHandler,
             LinguaCoach.Infrastructure.Lessons.AdminCreateLessonHandler>();
         services.AddScoped<LinguaCoach.Application.Lessons.IAdminUpdateLessonHandler,
@@ -551,6 +602,19 @@ public static class DependencyInjection
         // Rich-text rebuild — image/audio/video upload+serving for the admin Lesson editor.
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonMediaService,
             LinguaCoach.Infrastructure.Lessons.LessonMediaService>();
+        // Starter/A1 audit (2026-08-07) — deterministic Lesson-only consistency checks.
+        services.AddScoped<LinguaCoach.Application.Lessons.ILessonContentQualityValidator,
+            LinguaCoach.Infrastructure.Lessons.LessonContentQualityValidationService>();
+        // 2026-08-13 — the cross-entity (Lesson+Exercise) half of that same audit, scoped to pairs
+        // linked into the same Module — see IModuleContentQualityValidator's doc comment.
+        services.AddScoped<LinguaCoach.Application.Modules.IModuleContentQualityValidator,
+            LinguaCoach.Infrastructure.Modules.ModuleContentQualityValidationService>();
+        // 2026-08-10 — on-demand, AI-judged Lesson audit (content/media/structure/style/pedagogy).
+        services.AddScoped<LinguaCoach.Application.Lessons.ILessonAiReviewService,
+            LinguaCoach.Infrastructure.Lessons.LessonAiReviewService>();
+        // 2026-08-10 — targeted single-finding fix proposal following an AI Review.
+        services.AddScoped<LinguaCoach.Application.Lessons.ILessonAiFixService,
+            LinguaCoach.Infrastructure.Lessons.LessonAiFixService>();
 
         // Phase H4 — Activity foundation (reviewable, editable practice task designs generated
         // from published Resource Bank rows or a Lesson).
@@ -586,6 +650,11 @@ public static class DependencyInjection
         // text (never scoring/answer-key/schema — see ExerciseRepairService's doc comment).
         services.AddScoped<LinguaCoach.Application.Exercises.IExerciseRepairService,
             LinguaCoach.Infrastructure.Exercises.ExerciseRepairService>();
+        // 2026-08-13 — Exercise AI Review + Fix, mirroring Lesson's own pair.
+        services.AddScoped<LinguaCoach.Application.Exercises.IExerciseAiReviewService,
+            LinguaCoach.Infrastructure.Exercises.ExerciseAiReviewService>();
+        services.AddScoped<LinguaCoach.Application.Exercises.IExerciseAiFixService,
+            LinguaCoach.Infrastructure.Exercises.ExerciseAiFixService>();
 
         // Phase H5 — Module foundation (reusable, reviewable learning units combining
         // Lessons + Exercises + a module-level feedback plan).
@@ -627,6 +696,11 @@ public static class DependencyInjection
         // Phase K8 — "diagnose then AI-repair" for a Module missing its Description.
         services.AddScoped<LinguaCoach.Application.Modules.IModuleRepairService,
             LinguaCoach.Infrastructure.Modules.ModuleRepairService>();
+        // 2026-08-13 — Module AI Review + Fix, the cross-entity Lesson+Exercise coherence check.
+        services.AddScoped<LinguaCoach.Application.Modules.IModuleAiReviewService,
+            LinguaCoach.Infrastructure.Modules.ModuleAiReviewService>();
+        services.AddScoped<LinguaCoach.Application.Modules.IModuleAiFixService,
+            LinguaCoach.Infrastructure.Modules.ModuleAiFixService>();
 
         // Phase H6 (renamed I4 Pass 3) — Today Plan Module Pipeline (deterministic, read-only
         // module selection for Today + the one write path for its assignment bookkeeping).

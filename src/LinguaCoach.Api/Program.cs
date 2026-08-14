@@ -289,6 +289,8 @@ if (!app.Environment.IsEnvironment("Testing"))
     await LearningActivitySeeder.SeedAsync(db, seederLogger);
     await ExercisePatternSeeder.SeedAsync(db, seederLogger);
     await ExerciseTypeDefinitionSeeder.SeedAsync(db, seederLogger);
+    await LinguaCoach.Persistence.Seed.ExerciseAuthoringSchemaBackfillSeeder.SeedAsync(db, seederLogger);
+    await LinguaCoach.Persistence.Seed.ExerciseAnswerKeyBackfillSeeder.SeedAsync(db, seederLogger);
     await PlacementItemBankSeeder.SeedAsync(db);
     // CurriculumObjectiveSeeder retired in Adaptive Curriculum Sprint 7 — replaced by
     // SkillGraphDraftingService's AI-drafted, admin-approved skill graph (Sprint 1).

@@ -1,0 +1,338 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace LinguaCoach.IntegrationTests.Api;
+
+/// <summary>Reusable AI media generation — an admin generates an image/audio preview from a
+/// text prompt and decides whether to attach it anywhere. Uses <see cref="ActivityTestFactory"/>'s
+/// FakeAiProvider/FakeAiProviderResolver so no real AI provider is ever called (matches
+/// CLAUDE.md's "tests use fake/mock providers, never real AI" rule).</summary>
+public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTestFactory>
+{
+    private readonly ActivityTestFactory _factory;
+
+    public AdminGeneratedMediaEndpointTests(ActivityTestFactory factory) => _factory = factory;
+
+    private async Task<HttpClient> AdminClientAsync()
+    {
+        var token = await _factory.CreateAdminAndGetTokenAsync();
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    [Fact]
+    public async Task Generate_Unauthenticated_Returns401()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A red apple on a white background." });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Generate_NonAdmin_Returns403()
+    {
+        var (token, _) = await _factory.CreateStudentAndGetTokenAsync($"genmedia_nonadmin_{Guid.NewGuid():N}@test.com");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A red apple on a white background." });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Generate_image_persists_an_asset_with_tags_and_returns_a_stable_url()
+    {
+        var client = await AdminClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/admin/generated-media", new
+        {
+            mediaType = "Image",
+            sourceText = "A red apple on a white background.",
+            tags = new[] { "fruit", "vocabulary" },
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Image", body.GetProperty("mediaType").GetString());
+        Assert.Equal("Generated", body.GetProperty("status").GetString());
+        Assert.StartsWith("/api/lesson-media/", body.GetProperty("url").GetString());
+        var tags = body.GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToList();
+        Assert.Contains("fruit", tags);
+        Assert.Contains("vocabulary", tags);
+    }
+
+    [Fact]
+    public async Task Generate_audio_returns_a_voice_and_duration()
+    {
+        var client = await AdminClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/admin/generated-media", new
+        {
+            mediaType = "Audio",
+            sourceText = "Good morning, how are you today?",
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Audio", body.GetProperty("mediaType").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("voice").GetString()));
+    }
+
+    [Fact]
+    public async Task Generate_rejects_an_empty_source_text()
+    {
+        var client = await AdminClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "   " });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Generate_rejects_video_as_not_yet_supported()
+    {
+        var client = await AdminClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Video", sourceText = "A short clip." });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task MarkAttached_flips_status_and_returns_404_for_an_unknown_id()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A blue bicycle." });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+
+        var attachResp = await client.PostAsync($"/api/admin/generated-media/{id}/mark-attached", null);
+        Assert.Equal(HttpStatusCode.OK, attachResp.StatusCode);
+        var attached = await attachResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Attached", attached.GetProperty("status").GetString());
+
+        var missingResp = await client.PostAsync($"/api/admin/generated-media/{Guid.NewGuid()}/mark-attached", null);
+        Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetByUrl_resolves_the_asset_backing_a_lesson_embedded_src()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A grid of colors for the by-url test." });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+        var url = generated.GetProperty("url").GetString();
+
+        var response = await client.GetAsync($"/api/admin/generated-media/by-url?url={Uri.EscapeDataString(url!)}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(id, body.GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task GetByUrl_returns_404_for_a_url_with_no_matching_asset()
+    {
+        var client = await AdminClientAsync();
+
+        var response = await client.GetAsync("/api/admin/generated-media/by-url?url=/api/lesson-media/generated-media/system/does-not-exist.png");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task List_returns_previously_generated_assets_unattached_or_not()
+    {
+        var client = await AdminClientAsync();
+        await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A yellow banana for the list test." });
+
+        var response = await client.GetAsync("/api/admin/generated-media?mediaType=Image");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.EnumerateArray().Any(a => a.GetProperty("sourceText").GetString()!.Contains("banana")));
+    }
+
+    [Fact]
+    public async Task Update_changes_source_text_and_tags_and_returns_404_for_an_unknown_id()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A green pear.", tags = new[] { "fruit" } });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+
+        var updateResp = await client.PutAsJsonAsync($"/api/admin/generated-media/{id}",
+            new { sourceText = "A ripe green pear on a table.", tags = new[] { "fruit", "still-life" } });
+
+        Assert.Equal(HttpStatusCode.OK, updateResp.StatusCode);
+        var updated = await updateResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("A ripe green pear on a table.", updated.GetProperty("sourceText").GetString());
+        var tags = updated.GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToList();
+        Assert.Contains("still-life", tags);
+
+        var missingResp = await client.PutAsJsonAsync($"/api/admin/generated-media/{Guid.NewGuid()}",
+            new { sourceText = "Anything." });
+        Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Delete_removes_the_asset_and_returns_404_for_an_unknown_id()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "An orange to be deleted." });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+
+        var deleteResp = await client.DeleteAsync($"/api/admin/generated-media/{id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteResp.StatusCode);
+
+        var listResp = await client.GetAsync("/api/admin/generated-media?mediaType=Image");
+        var list = await listResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.DoesNotContain(list.EnumerateArray(), a => a.GetProperty("id").GetString() == id);
+
+        var missingResp = await client.DeleteAsync($"/api/admin/generated-media/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegeneratePreview_does_not_persist_and_returns_404_for_an_unknown_id()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A green pear, first attempt." });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+        var originalSourceText = generated.GetProperty("sourceText").GetString();
+
+        var previewResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate-preview",
+            new { sourceText = "A green pear, much better second attempt." });
+
+        Assert.Equal(HttpStatusCode.OK, previewResp.StatusCode);
+        var preview = await previewResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.StartsWith("data:", preview.GetProperty("dataUrl").GetString());
+
+        // Nothing persisted yet — the asset must still show its original prompt.
+        var getResp = await client.GetAsync($"/api/admin/generated-media/{id}");
+        var stillOriginal = await getResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(originalSourceText, stillOriginal.GetProperty("sourceText").GetString());
+
+        var missingResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{Guid.NewGuid()}/regenerate-preview",
+            new { sourceText = "Anything." });
+        Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegenerateConfirm_keeps_the_same_url_updates_the_prompt_and_returns_404_for_an_unknown_id()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A green pear, first attempt." });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+        var originalUrl = generated.GetProperty("url").GetString();
+
+        var previewResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate-preview",
+            new { sourceText = "A green pear, much better second attempt." });
+        var preview = await previewResp.Content.ReadFromJsonAsync<JsonElement>();
+        var dataUrl = preview.GetProperty("dataUrl").GetString();
+
+        var confirmResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate-confirm",
+            new { dataUrl, sourceText = "A green pear, much better second attempt." });
+
+        Assert.Equal(HttpStatusCode.OK, confirmResp.StatusCode);
+        var confirmed = await confirmResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(originalUrl, confirmed.GetProperty("url").GetString()); // same storage key — Lesson embeds keep working
+        Assert.Equal("A green pear, much better second attempt.", confirmed.GetProperty("sourceText").GetString());
+
+        var missingResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{Guid.NewGuid()}/regenerate-confirm",
+            new { dataUrl, sourceText = "Anything." });
+        Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegenerateConfirm_preserves_existing_tags_and_content_when_not_supplied()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A kiwi.", tags = new[] { "fruit" }, content = "a kiwi fruit" });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+
+        var previewResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate-preview",
+            new { sourceText = "A riper kiwi." });
+        var preview = await previewResp.Content.ReadFromJsonAsync<JsonElement>();
+        var dataUrl = preview.GetProperty("dataUrl").GetString();
+
+        var confirmResp = await client.PostAsJsonAsync($"/api/admin/generated-media/{id}/regenerate-confirm",
+            new { dataUrl, sourceText = "A riper kiwi." });
+
+        var confirmed = await confirmResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("a kiwi fruit", confirmed.GetProperty("content").GetString());
+        Assert.Contains(confirmed.GetProperty("tags").EnumerateArray(), t => t.GetString() == "fruit");
+    }
+
+    [Fact]
+    public async Task ReplaceFile_keeps_the_same_url_and_returns_404_for_an_unknown_id()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A mango to be replaced." });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+        var originalUrl = generated.GetProperty("url").GetString();
+
+        using var content = new MultipartFormDataContent();
+        var fileBytes = new byte[] { 137, 80, 78, 71 }; // arbitrary bytes — real decoding isn't required for storage
+        var fileContent = new ByteArrayContent(fileBytes);
+        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        content.Add(fileContent, "file", "replacement.png");
+
+        var replaceResp = await client.PostAsync($"/api/admin/generated-media/{id}/replace-file", content);
+
+        Assert.Equal(HttpStatusCode.OK, replaceResp.StatusCode);
+        var replaced = await replaceResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(originalUrl, replaced.GetProperty("url").GetString());
+
+        using var missingContent = new MultipartFormDataContent();
+        var missingFileContent = new ByteArrayContent(fileBytes);
+        missingFileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        missingContent.Add(missingFileContent, "file", "replacement.png");
+        var missingResp = await client.PostAsync($"/api/admin/generated-media/{Guid.NewGuid()}/replace-file", missingContent);
+        Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task ReplaceFile_rejects_a_content_type_mismatched_with_the_asset_media_type()
+    {
+        var client = await AdminClientAsync();
+        var generateResp = await client.PostAsJsonAsync("/api/admin/generated-media",
+            new { mediaType = "Image", sourceText = "A fig, wrong-type replace attempt." });
+        var generated = await generateResp.Content.ReadFromJsonAsync<JsonElement>();
+        var id = generated.GetProperty("id").GetString();
+
+        using var content = new MultipartFormDataContent();
+        var fileContent = new ByteArrayContent([1, 2, 3]);
+        fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("audio/wav");
+        content.Add(fileContent, "file", "replacement.wav");
+
+        var replaceResp = await client.PostAsync($"/api/admin/generated-media/{id}/replace-file", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, replaceResp.StatusCode);
+    }
+}

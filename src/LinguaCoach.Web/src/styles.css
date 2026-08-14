@@ -1186,6 +1186,55 @@ li.active .wizard-page-label,
 }
 .sf-highlight-token-selected { @apply bg-amber-200 text-amber-900 hover:bg-amber-300; }
 
+.sf-spelling-drill { @apply rounded-xl bg-slate-50 px-4 py-3; }
+.sf-spelling-label { @apply mb-2 text-sm font-medium text-slate-800; }
+.sf-spelling-boxes { @apply flex gap-2; }
+.sf-spelling-box {
+  @apply h-10 w-10 rounded-lg border-2 border-slate-300 bg-white text-center text-lg font-semibold
+    uppercase text-indigo-700 focus:border-indigo-600 focus:outline-none;
+}
+
+/* ── gapFillCloze (2026-08-12) — book-style inline gap fill: each blank is a real Form.io
+   textfield mounted inline at its own {{key}} position (see gap-fill-cloze.component.ts), so this
+   only needs to style the wrapping paragraph rhythm + the mounted <input>'s look, not lay out any
+   inputs itself. `.sf-gapfill-blank input.form-control` targets the textfield Form.io itself
+   renders inside our placeholder span — an actual page-native underline-style blank rather than a
+   boxed input, the same convention as a printed workbook. */
+.sf-gapfill { @apply rounded-xl bg-slate-50 px-5 py-4; }
+.sf-gapfill-line {
+  @apply mb-3 text-[15px] leading-loose text-slate-800;
+}
+.sf-gapfill-line:last-child { @apply mb-0; }
+.sf-gapfill-blank { @apply relative inline-block; }
+.sf-gapfill-blank .formio-component-textfield { @apply m-0 inline-block align-baseline; }
+.sf-gapfill-blank input.form-control {
+  @apply mx-1 inline-block rounded-none border-0 border-b-2 border-slate-400 bg-transparent
+    px-1 py-0 text-center text-[15px] font-medium text-indigo-700
+    focus:border-indigo-600 focus:outline-none focus:ring-0;
+  min-width: 4ch;
+}
+.sf-gapfill-blank input.form-control::placeholder { @apply text-slate-300; }
+/* Form.io wraps every field in a validation-message slot even when nothing's invalid — keep it
+   from adding stray vertical space inline in the middle of a sentence. */
+.sf-gapfill-blank .formio-errors { @apply hidden; }
+
+/* ── Question numbers (2026-08-13) — FormioRendererComponent's opt-in showQuestionNumbers,
+   stamped onto every scorable question (see numberQuestions()). `.sf-question-numbered` makes the
+   question's own wrapper the positioning context and reserves space at its top-left so the badge
+   never overlaps the question's own content; `.sf-question-number` is the badge itself. */
+.sf-question-numbered { @apply relative pt-2 pl-7; }
+.sf-question-number {
+  @apply absolute left-0 top-0 inline-flex h-6 w-6 items-center justify-center rounded-full
+    bg-indigo-100 text-xs font-semibold text-indigo-700;
+}
+/* gapFillCloze is different — each *blank* is its own scored answer (GapFillClozeComponent.
+   numberBlanks()), so it gets a small badge at its own top-left corner instead of one badge for
+   the whole passage. `.sf-gapfill-blank` is already `position: relative` (see above). */
+.sf-blank-number {
+  @apply absolute -left-1.5 -top-2 inline-flex h-4 w-4 items-center justify-center rounded-full
+    bg-indigo-100 text-[10px] font-semibold text-indigo-700 leading-none;
+}
+
 /* ── Phase E3 — resource candidate rendered preview: student-visible vs admin-only panels ───
    Visually/structurally distinct per spec — a colored left border + tinted background per panel,
    not just two unlabeled blocks of similar-looking text. */
@@ -1209,4 +1258,62 @@ li.active .wizard-page-label,
 }
 .sp-e3-passage-text {
   @apply whitespace-pre-wrap text-sm leading-relaxed;
+}
+
+/* Lesson rich-text content rendered via [innerHTML] (admin detail, student preview, student
+   learn page) has no Angular-scoped styling of its own — object-fit:cover thumbnails and
+   unconstrained native-size <img> tags were both cropping/overflowing the AI-generated media
+   embedded via LessonMediaGapFillService (2026-08-05 finding). Global, not component-scoped,
+   since every rendering surface needs it and Angular's emulated view encapsulation wouldn't
+   otherwise reach across components. */
+.lesson-media {
+  margin: 12px 0;
+}
+.lesson-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+/* `height:auto` + `object-fit:contain` collapses <audio> to 0px rendered height in Chromium
+   (live-tested 2026-08-06 — <audio> is a replaced element but has no intrinsic aspect ratio for
+   object-fit to resolve against, unlike <img>/<video>). Audio needs its own rule: a fixed height
+   matching the native controls bar, not `auto`. */
+.lesson-media audio {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 40px;
+  border-radius: 8px;
+}
+.lesson-media figcaption {
+  margin-top: 6px;
+  font-size: 0.85em;
+  color: var(--sp-admin-text-muted, #6b7280);
+}
+/* 2026-08-10 — the image-caption <figcaption><ol>…item list is no longer shown: every vocabulary
+   image generated since the "bake labels into images" rework (see the 2026-08-07 batch docs) has
+   its labels drawn directly into the pixels, so the app-rendered list duplicated what's already
+   visible in the image. The underlying <figcaption> markup stays in Lesson.Body untouched — the
+   AI Review/PDF export/content-quality validator all still read it — this only hides it from
+   normal rendering. Scoped to figcaptions containing an <ol> specifically (the image-caption
+   shape) so the audio transcript figcaption (a <details> disclosure, not a list) is unaffected. */
+.lesson-media figcaption:has(> ol) {
+  display: none;
+}
+/* Audio transcript disclosure (2026-08-06) — hidden by default, only the "Show transcript" toggle
+   is visible until a student clicks it. */
+.lesson-media figcaption summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--sp-listening, #0369a1);
+  list-style: none;
+}
+.lesson-media figcaption summary::-webkit-details-marker {
+  display: none;
+}
+.lesson-media figcaption details[open] summary {
+  margin-bottom: 6px;
 }

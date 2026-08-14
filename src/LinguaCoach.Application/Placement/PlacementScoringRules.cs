@@ -49,4 +49,17 @@ public sealed record ComponentScoringRule(
     /// their correct order. Backend-only; never serialized into the student-facing Form.io schema.
     /// "Points" is applied per correctly-placed position (so the component's max score is
     /// CorrectOrder.Count * Points).</summary>
-    IReadOnlyList<string>? CorrectOrder = null);
+    IReadOnlyList<string>? CorrectOrder = null,
+    /// <summary>2026-08-12 — optional per-component feedback text, authored via the same Quiz tab
+    /// as the answer itself (see quiz-edit-tab.ts). Backend-only. Not wired into any runtime
+    /// display path yet for any consumer (Exercise/Placement/Onboarding) — this only replaces
+    /// hand-typed raw-JSON feedback authoring with a friendly per-question field for when that
+    /// wiring lands.</summary>
+    string? CorrectFeedback = null,
+    string? IncorrectFeedback = null,
+    /// <summary>2026-08-13 — optional feedback per wrong single_choice/multiple_choice option
+    /// (keyed by the Form.io option value), authored via the Quiz tab's "Feedback per wrong
+    /// answer" grid. When the student's answer matches a key here, this wins over the generic
+    /// <see cref="IncorrectFeedback"/>. Not used for text_exact/text_normalized/ordered_sequence
+    /// (no fixed option set to key off).</summary>
+    IReadOnlyDictionary<string, string>? OptionFeedback = null);

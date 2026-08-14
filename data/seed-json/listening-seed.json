@@ -3,7 +3,10 @@
   "versionNotes": [
     "2026-08-04 — first curated Listening-comprehension seed file (a genuinely new domain; the legacy CEFR-J-CSV-driven 'listening' CLI path, which also does real TTS audio generation, is untouched and unrelated).",
     "Text-transcript based, not audio/video — no audio or video files are bundled with this content, per the seeding rules' copyright exclusion. The transcript below stands in for spoken audio the same way a listening script would.",
-    "Every leaf's lessonBody/examples/exercises/questions — including the transcript used for comprehension practice — are newly authored, not copied from any external material."
+    "Every leaf's lessonBody/examples/exercises/questions — including the transcript used for comprehension practice — are newly authored, not copied from any external material.",
+    "2026-08-07 — rewrote 'completing_information_from_a_conversation': the lesson body previously described an interrogation-style dialogue (name/job/address/time) while the linked audio and exercises were actually about a phone number and email address — a content/media mismatch. Retitled to 'Understanding phone numbers and email addresses', rewrote the body to teach oh=zero/double/at/dot/number-grouping and align with the existing (already-correct) audio, lowered difficultyBand from 5 to 2 (foundational A1 content, not advanced), and rewrote both exercises to test the actual audio content. The audio/media asset itself was not regenerated — it already matched this topic and needed no change.",
+    "2026-08-07 — rewrote 'understanding_a_description': the lesson body and both exercises described a family (mother/father/siblings) while the linked audio was actually a short apartment description — a second instance of the same content/media mismatch class. Rewrote the body and both exercises to align with the existing (already-correct) apartment audio. The audio/media asset itself was not regenerated.",
+    "2026-08-07 — added 3 new precise receptive-listening leaves (recognizing_a_spoken_price, recognizing_a_spoken_time, recognizing_a_spoken_date), closing part of the 'Listening is too broad' audit finding (only 2 leaves existed for the whole course before this). Each has its own newly-authored real Gemini-generated audio. Also fixed a lessonBody-formatting bug found while authoring these: a 'Heading:' line immediately followed by '• ' bullet lines (no blank line between them) renders as one inline paragraph with literal bullet characters instead of a real <ul><li> list — LessonBodyFormatter only turns a block into a list when every line in that block is a bullet line. Fixed here and in the phone-number lesson's 'How the spoken form matches the written form' section retroactively (matching what the live DB already has via a direct-SQL fix, keeping this file a true source of truth for a fresh install)."
   ],
   "containers": [
     { "key": "listening.everyday_situations", "title": "Everyday situations", "cefrLevel": "A1" }
@@ -15,59 +18,142 @@
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "listening.everyday_situations",
-      "lessonBody": "In this lesson, you'll practice listening for both the general idea and specific facts in a short spoken description — a common real-life listening task, like hearing someone describe their family.\n\nRead the transcript below as if you were listening to someone describe their family, then answer the questions about it.\n\n\"This is my family. My mother is from Brazil. My father is from Peru. I have two brothers and one sister. My sister is ten years old. My brothers are eight and thirteen years old.\"\n\nWhen you listen (or read a transcript) for the first time, focus on the general picture — is the family big or small? When you listen again, focus on the exact numbers and details.\n\nBy the end of this lesson, you'll be able to understand a short spoken description and answer both general and detail questions about it.",
-      "examples": ["General question: Is the family big or small?", "Detail question: How old is the sister?"],
-      "commonMistakes": ["Don't try to remember every word — focus on the general picture first, then listen again for details.", "Don't confuse similar-sounding numbers (thirteen/thirty) — this connects to what you practiced in the number pronunciation lesson."],
+      "lessonBody": "In this lesson, you'll practice listening for both the general idea and specific facts in a short spoken description — a common real-life listening task, like hearing someone describe their home.\n\nListen to the audio below, then check the transcript to see how what's said matches what you'd note down.\n\nWhen you listen for the first time, focus on the general picture — is it a small home or a big one? When you listen again, focus on the exact details: how many rooms, and what's nearby.\n\nBy the end of this lesson, you'll be able to understand a short spoken description and answer both general and detail questions about it.",
+      "examples": ["General question: Is the home described as small or big?", "Detail question: What is across the street?"],
+      "commonMistakes": ["Don't try to remember every word — focus on the general picture first, then listen again for details.", "Don't mix up what's inside the home (bedroom, kitchen, living room) with what's nearby outside it (park, supermarket)."],
       "exercises": [
         {
           "title": "Answer the questions",
-          "instructions": "Based on the description, answer each question.",
+          "instructions": "Listen to the audio above, then answer each question.",
           "kind": "text",
           "questions": [
-            { "prompt": "How many brothers does the speaker have?", "answer": "two" },
-            { "prompt": "How old is the sister?", "answer": "ten" },
-            { "prompt": "Where is the mother from?", "answer": "Brazil" }
+            { "prompt": "How many bedrooms does the apartment have?", "answer": "one" },
+            { "prompt": "What is across the street?", "answer": "a park" },
+            { "prompt": "What is around the corner?", "answer": "a supermarket" }
           ]
         },
         {
           "title": "Choose the correct answer",
-          "instructions": "Choose the answer that matches the description.",
+          "instructions": "Choose the answer that matches the audio.",
           "kind": "choice",
           "questions": [
-            { "prompt": "Is the father from Peru or Brazil?", "options": ["Peru", "Brazil"], "correctIndex": 0 },
-            { "prompt": "How many sisters does the speaker have?", "options": ["0", "1", "2"], "correctIndex": 1 },
-            { "prompt": "How old are the brothers?", "options": ["eight and thirteen", "eight and thirty", "eighteen and thirty"], "correctIndex": 0 }
+            { "prompt": "Is the apartment described as small or big?", "options": ["Small", "Big"], "correctIndex": 0 },
+            { "prompt": "Which rooms are mentioned?", "options": ["Bedroom, kitchen, living room", "Bedroom, bathroom, office", "Kitchen, garage, living room"], "correctIndex": 0 },
+            { "prompt": "What is near the apartment?", "options": ["A park and a supermarket", "A school and a hospital", "A train station"], "correctIndex": 0 }
           ]
         }
       ]
     },
     {
       "key": "listening.everyday_situations.completing_information_from_a_conversation",
-      "title": "Completing information from a conversation",
+      "title": "Understanding phone numbers and email addresses",
       "cefrLevel": "A1",
-      "difficultyBand": 5,
+      "difficultyBand": 2,
       "parentKey": "listening.everyday_situations",
-      "lessonBody": "In this lesson, you'll practice a common real-life listening task: filling in missing information — like a name, address, or job — while following a conversation, similar to taking notes during a phone call or interview.\n\nRead the transcript below as if you were listening to an interview, then complete the missing information.\n\nOfficer: What's the person's name?\nWitness: His name is Daniel Cole.\nOfficer: And his job?\nWitness: He's a nurse.\nOfficer: Where does he live?\nWitness: On Baker Street, I think — near the old cinema.\nOfficer: What time did you see him?\nWitness: About six o'clock in the evening.\n\nWhen completing information from a conversation, listen for the answer immediately after the question — the key information is usually a short phrase right after it's asked.\n\nBy the end of this lesson, you'll be able to pick out and note down specific pieces of information as you follow a conversation.",
-      "examples": ["Question: 'What's his job?' Answer (right after): 'He's a nurse.'", "Question: 'What time?' Answer: 'About six o'clock.'"],
-      "commonMistakes": ["Don't wait too long after a question to note the answer — in real speech, the key information often comes immediately.", "Watch for hedging words like 'I think' — they signal the speaker isn't fully certain, which can matter for accuracy."],
+      "lessonBody": "In this lesson, you'll learn how English speakers say phone numbers and email addresses out loud — a skill you need anytime you give your own contact details or write down someone else's.\n\nSpoken numbers are usually said in short groups, with a small pause between each group. The number 0 is usually called \"oh,\" not \"zero.\" When the same digit or letter repeats right after itself, speakers often say \"double\" instead of repeating it — \"double five\" means \"5, 5.\" In an email address, \"at\" stands for the @ symbol and \"dot\" stands for a period (.).\n\nListen to Anna give her phone number and email address at a front desk, then check the transcript below to see how what she says matches what you'd write down.\n\nHow the spoken form matches the written form:\n\n• \"oh-four-one-two\" → 0412\n• \"five-five-six\" → 556\n• \"seven-eight-nine\" → 789\n• \"anna dot lee at mail dot com\" → anna.lee@mail.com\n\nHere's another example using \"double\": \"oh-seven-oh, double-two, four-one-five\" is written 070 22 415 (\"double-two\" means the digit 2 said twice: 22). And an email example: \"j dot kim at homemail dot com\" is written j.kim@homemail.com.\n\nBy the end of this lesson, you'll be able to understand a spoken phone number or email address and write it down correctly.",
+      "examples": ["Phone: \"oh-seven-oh, double-two, four-one-five\" → 070 22 415", "Email: \"j dot kim at homemail dot com\" → j.kim@homemail.com"],
+      "commonMistakes": ["Writing \"oh\" as the letter O instead of the number 0.", "Missing that \"double\" means a digit or letter is repeated, not said once.", "Forgetting the dot between parts of an email domain (e.g. writing \"mailcom\" instead of \"mail.com\").", "Waiting too long after a question to write down the answer — in real speech, the answer usually comes right away."],
       "exercises": [
         {
           "title": "Complete the information",
-          "instructions": "Based on the conversation, complete each piece of information.",
+          "instructions": "Listen to the audio above, then complete each piece of information.",
           "kind": "text",
           "questions": [
-            { "prompt": "Name: ___", "answer": "Daniel Cole" },
-            { "prompt": "Job: ___", "answer": "nurse" },
-            { "prompt": "Time seen: ___", "answer": "six o'clock" }
+            { "prompt": "Phone number: ___", "answer": "0412 556 789" },
+            { "prompt": "Email address: ___", "answer": "anna.lee@mail.com" }
           ]
         },
         {
           "title": "Choose the correct answer",
-          "instructions": "Choose the answer that matches the conversation.",
+          "instructions": "Choose the answer that matches the audio.",
           "kind": "choice",
           "questions": [
-            { "prompt": "Where does the witness think Daniel lives?", "options": ["On Baker Street", "On Main Street", "She doesn't say"], "correctIndex": 0 },
-            { "prompt": "How certain is the witness about the address?", "options": ["Completely certain", "Not fully certain (says 'I think')", "She doesn't know at all"], "correctIndex": 1 }
+            { "prompt": "What does Anna say instead of the number 0?", "options": ["oh", "zero", "circle"], "correctIndex": 0 },
+            { "prompt": "What word does Anna use for the period (.) in her email address?", "options": ["dot", "point", "period"], "correctIndex": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "listening.everyday_situations.recognizing_a_spoken_price",
+      "title": "Recognising a spoken price",
+      "cefrLevel": "A1",
+      "difficultyBand": 2,
+      "parentKey": "listening.everyday_situations",
+      "lessonBody": "In this lesson, you'll practice recognising a price the moment you hear it spoken aloud, without seeing it written down — a skill you need at a shop, market, or cafe counter.\n\nA spoken price is usually one number followed by the currency word, with the decimal part said as a short second number straight after it — for example, \"fourteen ninety-five\" for $14.95. There's no separate word for the decimal point. Listen closely, since similar-sounding numbers (like fourteen and forty) are easy to mix up.\n\nListen to the audio below, then check the transcript to see how the spoken price matches the written price.\n\nCommon mistakes:\n\n• Writing \"forty\" when you heard \"fourteen,\" or the reverse — listen for the stress on the second syllable in \"fourteen.\"\n• Forgetting the decimal part — a price almost always has two parts, a whole number and a smaller amount right after it.\n• Missing which currency was said, when more than one is possible.\n\nRemember:\n\n• A price = a number, then the currency word.\n• The decimal part is a second short number, said right after the first.\n• Listen twice if two numbers sound similar.\n\nOn the Practice page, you'll listen to other spoken prices and write down what you hear.",
+      "examples": ["\"Fourteen ninety-five\" → $14.95", "\"Sixty pence\" → 60p"],
+      "commonMistakes": ["Writing \"forty\" when you heard \"fourteen,\" or the reverse.", "Forgetting the decimal part of a price.", "Missing which currency was said."],
+      "exercises": [
+        {
+          "title": "Write the price",
+          "instructions": "Listen to the audio above, then write the price you heard.",
+          "kind": "text",
+          "questions": [
+            { "prompt": "Price: ___", "answer": "$8.50" }
+          ]
+        },
+        {
+          "title": "Choose the correct answer",
+          "instructions": "Choose the price that matches the audio.",
+          "kind": "choice",
+          "questions": [
+            { "prompt": "How much is it?", "options": ["$8.50", "$80.50", "$8.15"], "correctIndex": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "listening.everyday_situations.recognizing_a_spoken_time",
+      "title": "Recognising a spoken time",
+      "cefrLevel": "A1",
+      "difficultyBand": 2,
+      "parentKey": "listening.everyday_situations",
+      "lessonBody": "In this lesson, you'll practice recognising a clock time the moment you hear it spoken aloud — a skill you need for announcements, appointments, and timetables.\n\nA spoken time can name the hour and minutes directly (\"six forty-five\"), or describe minutes before or after the hour (\"a quarter past three,\" \"ten to five\"). Listen for whether the time is described as after the hour (past) or before the next one (to).\n\nListen to the audio below, then check the transcript to see how the spoken time matches the written time.\n\nCommon mistakes:\n\n• Confusing \"past\" and \"to\" — \"past\" means after the hour, \"to\" means before the next hour.\n• Missing whether it's a quarter, half, or a specific number of minutes.\n• Writing the wrong hour when the time is described as \"to\" the next hour (e.g. \"ten to five\" is 4:50, not 5:10).\n\nRemember:\n\n• Past = after the hour. To = before the next hour.\n• A quarter = 15 minutes. Half = 30 minutes.\n• Listen for the exact number of minutes if one is given.\n\nOn the Practice page, you'll listen to other spoken times and write down what you hear.",
+      "examples": ["\"Six forty-five\" → 6:45", "\"A quarter past three\" → 3:15"],
+      "commonMistakes": ["Confusing \"past\" and \"to.\"", "Missing whether it's a quarter, half, or a specific number of minutes.", "Writing the wrong hour for a \"to\" time."],
+      "exercises": [
+        {
+          "title": "Write the time",
+          "instructions": "Listen to the audio above, then write the time you heard.",
+          "kind": "text",
+          "questions": [
+            { "prompt": "What time does the bus leave? ___", "answer": "5:15" }
+          ]
+        },
+        {
+          "title": "Choose the correct answer",
+          "instructions": "Choose the time that matches the audio.",
+          "kind": "choice",
+          "questions": [
+            { "prompt": "Which time did you hear?", "options": ["5:15", "5:50", "4:15"], "correctIndex": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "listening.everyday_situations.recognizing_a_spoken_date",
+      "title": "Recognising a spoken date",
+      "cefrLevel": "A1",
+      "difficultyBand": 2,
+      "parentKey": "listening.everyday_situations",
+      "lessonBody": "In this lesson, you'll practice recognising a date the moment you hear it spoken aloud — a skill you need for appointments, forms, and travel bookings.\n\nA spoken date names the month and an ordinal number for the day, in either order (\"April first\" or \"the second of June\"). Listen for the month name first, then the ordinal number (first, second, third, ninth) that tells you the day.\n\nListen to the audio below, then check the transcript to see how the spoken date matches the written date.\n\nCommon mistakes:\n\n• Missing the ordinal ending and hearing a cardinal number instead (hearing \"nine\" instead of \"ninth\").\n• Mixing up similar month names when listening quickly.\n• Forgetting that British English often says \"the second of June\" (day first) while American English says \"June second\" (month first) — both describe the same date.\n\nRemember:\n\n• A date = a month name + an ordinal number for the day.\n• The day can come before or after the month — listen for both.\n• Ordinal numbers (first, second, third, ninth) sound different from cardinal numbers (one, two, three, nine).\n\nOn the Practice page, you'll listen to other spoken dates and write down what you hear.",
+      "examples": ["\"April first\" → April 1st", "\"The second of June\" → June 2nd"],
+      "commonMistakes": ["Missing the ordinal ending and hearing a cardinal number instead.", "Mixing up similar month names.", "Forgetting that day-first and month-first both describe the same date."],
+      "exercises": [
+        {
+          "title": "Write the date",
+          "instructions": "Listen to the audio above, then write the date you heard.",
+          "kind": "text",
+          "questions": [
+            { "prompt": "What date is the appointment? ___", "answer": "July 9" }
+          ]
+        },
+        {
+          "title": "Choose the correct answer",
+          "instructions": "Choose the date that matches the audio.",
+          "kind": "choice",
+          "questions": [
+            { "prompt": "Which date did you hear?", "options": ["July 9th", "June 9th", "July 19th"], "correctIndex": 0 }
           ]
         }
       ]

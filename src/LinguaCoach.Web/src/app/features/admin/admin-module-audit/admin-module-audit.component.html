@@ -1,0 +1,235 @@
+<sp-admin-page-header title="Module Audit" subtitle="AI Review findings, missing core fields, and Lesson+Exercise content-quality mismatches — Module is the entity that bundles them together, so cross-entity checks live here.">
+  <sp-admin-button variant="neutral" appearance="outline" (clicked)="refreshAll()">Refresh</sp-admin-button>
+  <sp-admin-button variant="neutral" appearance="outline" (clicked)="back()">← Back</sp-admin-button>
+</sp-admin-page-header>
+
+<sp-admin-page-body>
+
+  @if (aiReviewModules().length === 0 && repairItems().length === 0 && (contentQualityIssues()?.totalCount ?? 0) === 0) {
+    <sp-admin-alert variant="success">No issues found across AI Review, missing fields, or content-quality checks.</sp-admin-alert>
+  }
+
+  <!-- ══ AI Review findings ═══════════════════════════════════════════════════════════════════ -->
+  <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+    <sp-admin-section-header
+      slot="header" title="AI Review findings"
+      description="Content, media, structure, style, and pedagogy issues an AI audit found on this Module's linked Lesson+Exercise bundle."
+      [count]="aiReviewModules().length" countLabel="Module(s) with issues" countTone="warning">
+      <span slot="actions" style="display:flex; gap:8px; align-items:center;">
+        <sp-admin-button variant="primary" appearance="outline" size="sm" [disabled]="bulkAiReview.running()" (clicked)="openReviewAllModal()">
+          {{ bulkAiReview.running() ? 'Reviewing…' : '🤖 Review All with AI' }}
+        </sp-admin-button>
+        <sp-admin-help-icon key="admin.module.aiReview" title="AI Review criteria" />
+        <sp-admin-button variant="neutral" appearance="outline" size="sm" [disabled]="loadingAiReview()" (clicked)="loadAiReviewIssues()">
+          {{ loadingAiReview() ? 'Refreshing…' : 'Refresh' }}
+        </sp-admin-button>
+      </span>
+    </sp-admin-section-header>
+
+    @if (aiReviewModules().length === 0) {
+      <div style="padding: 16px 18px;">
+        <sp-admin-alert variant="success">No Modules have an open AI Review finding.</sp-admin-alert>
+      </div>
+    } @else {
+      <sp-admin-table
+        [flush]="true" variant="data" density="comfortable" minWidth="700px"
+        [searchable]="true" searchPlaceholder="Search Module title…"
+        [searchValue]="aiReviewSearch()" (searchChange)="setAiReviewSearch($event)"
+        [columns]="aiReviewColumns" [rows]="pagedAiReviewModules()"
+        [isRowExpanded]="isAiReviewRowExpanded"
+        emptyMessage="No Modules match this search."
+        [paginationPage]="aiReviewPage()" [paginationTotalPages]="aiReviewTotalPages()"
+        [paginationLabel]="filteredAiReviewModules().length + ' Module(s).'"
+        (paginationPageChange)="aiReviewPage.set($event)"
+      >
+        <ng-template #cell let-row let-col="col">
+          @switch (col.key) {
+            @case ('title') {
+              <a href="javascript:void(0)" (click)="openModule($any(row).id)">{{ $any(row).title }}</a>
+            }
+            @case ('verdict') {
+              <sp-admin-badge [tone]="aiReviewVerdictTone($any(row).aiReviewVerdict)">{{ $any(row).aiReviewVerdict }}</sp-admin-badge>
+            }
+            @case ('issueCount') { {{ aiReviewFindings($any(row)).length }} }
+            @case ('actions') {
+              <span style="display:flex; justify-content:flex-end; gap:6px;">
+                <sp-admin-button size="sm" variant="neutral" appearance="outline" (clicked)="toggleAiReviewExpand($any(row))">
+                  {{ isAiReviewRowExpanded($any(row)) ? 'Hide' : 'Review' }}
+                </sp-admin-button>
+              </span>
+            }
+          }
+        </ng-template>
+
+        <ng-template #rowDetail let-row>
+          <div style="display:flex; flex-direction:column; gap:10px; padding: 4px 12px 16px;">
+            @if (aiFixError()) { <sp-admin-alert variant="error">{{ aiFixError() }}</sp-admin-alert> }
+
+            @for (f of aiReviewFindings(row); track $index) {
+              <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:12px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <sp-admin-badge [tone]="aiReviewSeverityTone(f.severity)">{{ f.severity }}</sp-admin-badge>
+                    <sp-admin-badge tone="neutral" appearance="soft">{{ f.category }}</sp-admin-badge>
+                  </div>
+                  @if (f.category !== 'Media' && f.category !== 'Structure') {
+                    <sp-admin-button size="sm" variant="primary" appearance="ghost" [disabled]="proposingFix()" (clicked)="proposeFix(row, f)">
+                      {{ proposingFix() && aiFixTargetFinding() === f ? 'Thinking…' : '✨ Fix with AI' }}
+                    </sp-admin-button>
+                  }
+                </div>
+                <p style="margin:0; font-weight:600;">{{ f.summary }}</p>
+                @if (f.detail) { <p class="sp-admin-hint" style="margin:4px 0 0;">{{ f.detail }}</p> }
+                @if (f.category === 'Structure') {
+                  <p class="sp-admin-hint" style="margin:4px 0 0;">A wrong/missing link can't be fixed by AI — relink the correct Lesson/Exercise manually.</p>
+                }
+
+                @if (aiFixTargetFinding() === f && aiFixProposal(); as proposal) {
+                  <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--sp-admin-border, #ECE9F5);" class="sp-admin-form-stack">
+                    <p class="sp-admin-hint" style="margin:0;">
+                      <strong>Proposed fix</strong> ({{ proposal.provider }}{{ proposal.model ? ' · ' + proposal.model : '' }}): {{ proposal.explanation }}
+                    </p>
+                    @if (proposal.title !== row.title) {
+                      <div>
+                        <p class="sp-admin-hint" style="margin:0 0 2px;">Title</p>
+                        <p style="margin:0; text-decoration:line-through; opacity:.6;">{{ row.title }}</p>
+                        <p style="margin:0; font-weight:600;">{{ proposal.title }}</p>
+                      </div>
+                    }
+                    <div class="sp-admin-form-actions">
+                      <sp-admin-button size="sm" variant="primary" appearance="solid" [loading]="applyingFix()" [disabled]="applyingFix()" (clicked)="applyFix(row)">
+                        Apply this fix
+                      </sp-admin-button>
+                      <sp-admin-button size="sm" variant="neutral" appearance="outline" [disabled]="applyingFix()" (clicked)="discardFix()">
+                        Discard
+                      </sp-admin-button>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="sp-admin-form-actions" style="padding:0; background:none; border:none;">
+              <sp-admin-button size="sm" variant="neutral" appearance="outline" [disabled]="bulkAiReview.running()" (clicked)="reviewOne(row)">
+                Re-review this Module
+              </sp-admin-button>
+            </div>
+          </div>
+        </ng-template>
+      </sp-admin-table>
+    }
+  </sp-admin-card>
+
+  <!-- ══ Missing core fields ══════════════════════════════════════════════════════════════════ -->
+  <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+    <sp-admin-section-header
+      slot="header" title="Missing core fields"
+      description="A required text field (e.g. a description) is empty, or no Lesson/Exercise is linked yet. 'Fix with AI' writes a concise, grounded description — an unlinked Lesson/Exercise needs a manual link, it can't be auto-fixed."
+      [count]="repairIssuesSummary()?.itemsWithIssues ?? 0" [countLabel]="'of ' + (repairIssuesSummary()?.totalItems ?? 0)"
+      countTone="warning">
+      <span slot="actions" style="display:flex; gap:8px; align-items:center;">
+        @if (repairIssuesSummary() && repairIssuesSummary()!.itemsWithIssues > 0) {
+          <sp-admin-button variant="primary" appearance="outline" size="sm" [disabled]="bulkRepair.running()" (clicked)="fixAllWithAi()">
+            {{ bulkRepair.running() ? 'Fixing…' : 'Fix All with AI (' + repairIssuesSummary()!.itemsWithIssues + ')' }}
+          </sp-admin-button>
+        }
+        <sp-admin-button variant="neutral" appearance="outline" size="sm" [disabled]="loadingRepair()" (clicked)="loadRepairIssues()">
+          {{ loadingRepair() ? 'Refreshing…' : 'Refresh' }}
+        </sp-admin-button>
+      </span>
+    </sp-admin-section-header>
+    @if (repairItems().length === 0) {
+      <div style="padding: 16px 18px;">
+        <sp-admin-alert variant="success">No Modules with a missing core field.</sp-admin-alert>
+      </div>
+    } @else {
+      <sp-admin-table
+        [flush]="true" variant="data" density="compact" minWidth="500px"
+        [searchable]="true" searchPlaceholder="Search title…"
+        [searchValue]="repairSearch()" (searchChange)="setRepairSearch($event)"
+        [columns]="repairColumns" [rows]="pagedRepairItems()"
+        emptyMessage="No Modules match this search."
+        [paginationPage]="repairPage()" [paginationTotalPages]="repairTotalPages()"
+        [paginationLabel]="filteredRepairItems().length + ' Module(s).'"
+        (paginationPageChange)="repairPage.set($event)"
+      >
+        <ng-template #cell let-row let-col="col">
+          @switch (col.key) {
+            @case ('title') {
+              <a href="javascript:void(0)" (click)="openModule($any(row).id)">{{ $any(row).title }}</a>
+            }
+            @case ('actions') {
+              <sp-admin-button size="sm" variant="primary" appearance="outline" [disabled]="isFixingRepair($any(row))" (clicked)="fixOneRepair($any(row))">
+                {{ isFixingRepair($any(row)) ? 'Fixing…' : 'Fix with AI' }}
+              </sp-admin-button>
+            }
+            @default { {{ $any(row)[col.key] }} }
+          }
+        </ng-template>
+      </sp-admin-table>
+    }
+  </sp-admin-card>
+
+  <!-- ══ Content-quality mismatches (advisory only — no automated fix) ═══════════════════════ -->
+  <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+    <sp-admin-section-header
+      slot="header" title="Content-quality mismatches"
+      description="A linked Exercise's answer key doesn't agree with its linked Lesson's audio transcript. Only checked for pairs actually linked into the same Module. No 'Fix with AI' here on purpose — a human needs to decide which side is actually wrong before anything is rewritten."
+      [count]="contentQualityIssues()?.totalCount ?? 0" countLabel="issue(s)" countTone="warning">
+      <sp-admin-button slot="actions" variant="neutral" appearance="outline" size="sm" [disabled]="loadingContentQuality()" (clicked)="loadContentQualityIssues()">
+        {{ loadingContentQuality() ? 'Refreshing…' : 'Refresh' }}
+      </sp-admin-button>
+    </sp-admin-section-header>
+    @if ((contentQualityIssues()?.totalCount ?? 0) === 0) {
+      <div style="padding: 16px 18px;">
+        <sp-admin-alert variant="success">No content-quality mismatches found.</sp-admin-alert>
+      </div>
+    } @else {
+      <sp-admin-table
+        [flush]="true" variant="data" density="compact" minWidth="800px"
+        [searchable]="true" searchPlaceholder="Search Module, Lesson, Exercise, or issue text…"
+        [searchValue]="contentQualitySearch()" (searchChange)="setContentQualitySearch($event)"
+        [columns]="contentQualityColumns" [rows]="pagedContentQualityIssues()"
+        emptyMessage="No issues match this search."
+        [paginationPage]="contentQualityPage()" [paginationTotalPages]="contentQualityTotalPages()"
+        [paginationLabel]="filteredContentQualityIssues().length + ' issue(s).'"
+        (paginationPageChange)="contentQualityPage.set($event)"
+      >
+        <ng-template #cell let-row let-col="col">
+          @switch (col.key) {
+            @case ('moduleTitle') {
+              <a href="javascript:void(0)" (click)="openModule($any(row).moduleId)">{{ $any(row).moduleTitle }}</a>
+            }
+            @case ('lessonTitle') {
+              <a href="javascript:void(0)" (click)="openLesson($any(row).lessonId)">{{ $any(row).lessonTitle }}</a>
+            }
+            @case ('exerciseTitle') {
+              <a href="javascript:void(0)" (click)="openExercise($any(row).exerciseId)">{{ $any(row).exerciseTitle }}</a>
+            }
+            @case ('code') { <sp-admin-badge tone="neutral" appearance="soft">{{ $any(row).code }}</sp-admin-badge> }
+            @default { {{ $any(row)[col.key] }} }
+          }
+        </ng-template>
+      </sp-admin-table>
+    }
+  </sp-admin-card>
+
+</sp-admin-page-body>
+
+<!-- ── Review All confirmation ─────────────────────────────────────────────────────────────── -->
+<sp-admin-modal [open]="reviewAllModalOpen()" title="Review All with AI" variant="form" (closed)="closeReviewAllModal()">
+  <div class="sp-admin-form-stack">
+    <p class="sp-admin-hint" style="margin:0;">
+      Runs the same content/media/structure/style/pedagogy audit as a single "Review with AI" on
+      every non-archived Module in the system, one at a time.
+    </p>
+    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+      <input type="checkbox" [(ngModel)]="reviewAllSkipReviewed" />
+      Skip Modules that already have a review
+    </label>
+  </div>
+  <div slot="footer">
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="closeReviewAllModal()">Cancel</sp-admin-button>
+    <sp-admin-button variant="primary" (clicked)="confirmReviewAll()">Start</sp-admin-button>
+  </div>
+</sp-admin-modal>

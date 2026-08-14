@@ -25,6 +25,14 @@ public sealed class Lesson : BaseEntity
 
     /// <summary>JSON array of common-mistake strings.</summary>
     public string CommonMistakesJson { get; private set; } = "[]";
+
+    /// <summary>2026-08-11 — JSON array of "key takeaway" recap strings, shown as its own
+    /// student-facing section (mirroring <see cref="ExamplesJson"/>/<see cref="CommonMistakesJson"/>).
+    /// Added after several Lessons were found with an inline "Remember:" recap list baked into
+    /// <see cref="Body"/> prose — that pattern class (a recap list an admin/AI naturally wants to
+    /// write) deserved the same structured treatment Examples/CommonMistakes already got, rather
+    /// than staying free-form prose that only ever lived in Body.</summary>
+    public string RememberJson { get; private set; } = "[]";
     public string? UsageNotes { get; private set; }
 
     public string? CefrLevel { get; private set; }
@@ -71,6 +79,19 @@ public sealed class Lesson : BaseEntity
     /// immediately, so every leaf it creates has exactly one Lesson in practice.</summary>
     public Guid? SkillGraphNodeId { get; private set; }
 
+    /// <summary>2026-08-10 — the latest AI Review's outcome ("Pass" / "NeedsWork" / "Fail"), or
+    /// null if this Lesson has never been reviewed. Only ever the *most recent* review — there is
+    /// no history table, matching <see cref="ReviewNotes"/>'s own "latest value only" shape.</summary>
+    public string? AiReviewVerdict { get; private set; }
+
+    /// <summary>JSON array of <c>LessonAiReviewFinding</c> objects (category/severity/summary/
+    /// detail) from the latest AI Review. Null until the first review runs.</summary>
+    public string? AiReviewFindingsJson { get; private set; }
+
+    public DateTimeOffset? AiReviewedAtUtc { get; private set; }
+    public string? AiReviewProvider { get; private set; }
+    public string? AiReviewModel { get; private set; }
+
     private Lesson() { }
 
     /// <summary>Links this Lesson to the leaf it explains. One-way and set-once by convention —
@@ -105,7 +126,8 @@ public sealed class Lesson : BaseEntity
         int? estimatedMinutes = null,
         string? generationProvider = null,
         string? generationModel = null,
-        Guid? createdByUserId = null)
+        Guid? createdByUserId = null,
+        string rememberJson = "[]")
     {
         ValidateAuthorableFields(title, body, cefrLevel, difficultyBand, estimatedMinutes);
 
@@ -119,6 +141,7 @@ public sealed class Lesson : BaseEntity
         FocusTagsJson = string.IsNullOrWhiteSpace(focusTagsJson) ? "[]" : focusTagsJson;
         ExamplesJson = string.IsNullOrWhiteSpace(examplesJson) ? "[]" : examplesJson;
         CommonMistakesJson = string.IsNullOrWhiteSpace(commonMistakesJson) ? "[]" : commonMistakesJson;
+        RememberJson = string.IsNullOrWhiteSpace(rememberJson) ? "[]" : rememberJson;
         UsageNotes = usageNotes?.Trim();
         DifficultyBand = difficultyBand;
         EstimatedMinutes = estimatedMinutes;
@@ -129,10 +152,12 @@ public sealed class Lesson : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
-    /// <summary>Edits draft content/metadata. Blocked once approved — an approved Lesson is a
-    /// reviewed, stable artifact; reject it first (which reopens editing) rather than silently
-    /// mutating already-approved content. Editing a rejected draft resubmits it (moves
-    /// <see cref="ReviewStatus"/> back to <see cref="AdminReviewStatus.PendingReview"/>).</summary>
+    /// <summary>Edits draft content/metadata. Allowed at any <see cref="ReviewStatus"/>, including
+    /// <see cref="AdminReviewStatus.Approved"/> (2026-08-07: admins may correct an approved Lesson's
+    /// content directly — e.g. fixing a typo or content mismatch found after approval — without
+    /// having to reject and resubmit it first). Approval status is left untouched by a direct edit;
+    /// editing a rejected draft still resubmits it (moves <see cref="ReviewStatus"/> back to
+    /// <see cref="AdminReviewStatus.PendingReview"/>).</summary>
     public void UpdateDraft(
         string title,
         string body,
@@ -145,18 +170,16 @@ public sealed class Lesson : BaseEntity
         string contextTagsJson,
         string focusTagsJson,
         int? difficultyBand,
-        int? estimatedMinutes)
+        int? estimatedMinutes,
+        string? rememberJson = null)
     {
-        if (ReviewStatus == AdminReviewStatus.Approved)
-            throw new InvalidOperationException(
-                $"Cannot edit Lesson '{Title}': it is already approved. Reject it first to reopen editing.");
-
         ValidateAuthorableFields(title, body, cefrLevel, difficultyBand, estimatedMinutes);
 
         Title = title.Trim();
         Body = body.Trim();
         ExamplesJson = string.IsNullOrWhiteSpace(examplesJson) ? "[]" : examplesJson;
         CommonMistakesJson = string.IsNullOrWhiteSpace(commonMistakesJson) ? "[]" : commonMistakesJson;
+        RememberJson = string.IsNullOrWhiteSpace(rememberJson) ? "[]" : rememberJson;
         UsageNotes = usageNotes?.Trim();
         CefrLevel = cefrLevel?.Trim().ToUpperInvariant();
         Skill = skill?.Trim();
@@ -197,6 +220,66 @@ public sealed class Lesson : BaseEntity
         RejectedAtUtc = DateTimeOffset.UtcNow;
         RejectionReason = reason.Trim();
         UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Appends an illustrative media block (an AI-generated image/audio embed) to the end
+    /// of <see cref="Body"/>. Deliberately allowed at any <see cref="ReviewStatus"/> — unlike
+    /// <see cref="UpdateDraft"/>, this never changes the pedagogical content an admin already
+    /// reviewed and approved, only adds supporting illustration/audio to it, so it doesn't reopen
+    /// review. Idempotency (never attaching the same media twice) is the caller's responsibility —
+    /// see <c>LessonMediaGapFillService</c>, which checks <paramref name="marker"/> against the
+    /// current Body first.</summary>
+    public void AttachGeneratedMedia(string mediaHtml, string marker)
+    {
+        if (string.IsNullOrWhiteSpace(mediaHtml))
+            throw new ArgumentException("Media HTML is required.", nameof(mediaHtml));
+        if (string.IsNullOrWhiteSpace(marker))
+            throw new ArgumentException("Marker is required.", nameof(marker));
+        if (Body.Contains(marker, StringComparison.Ordinal))
+            return; // already attached — harmless no-op, mirrors MarkAttached()'s idempotency
+
+        Body = $"{Body}\n{mediaHtml}";
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Structural-only rewrite of <see cref="Body"/> — converts existing markup (e.g.
+    /// plain text to semantic HTML, or an audio embed's transcript into a collapsible disclosure)
+    /// without changing the underlying wording, so it's allowed at any <see cref="ReviewStatus"/>
+    /// including Approved. Distinct from <see cref="UpdateDraft"/> (a real content edit, blocked
+    /// once Approved and reopens review) and <see cref="AttachGeneratedMedia"/> (appends new
+    /// content) — this only reshapes markup an admin already reviewed, so, like
+    /// AttachGeneratedMedia, it never reopens review. Caller (e.g. a one-off backfill tool) is
+    /// responsible for actually producing structure-only output.</summary>
+    public void ReformatBody(string newBody)
+    {
+        if (string.IsNullOrWhiteSpace(newBody))
+            throw new ArgumentException("Body is required.", nameof(newBody));
+        Body = newBody.Trim();
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Records the outcome of an AI Review (2026-08-10) — an on-demand audit of this
+    /// Lesson's content, media, structure, and style, run by <c>ILessonAiReviewService</c>.
+    /// Overwrites any previous review (only the latest is kept, mirroring <see cref="ReviewNotes"/>'s
+    /// shape). Allowed at any <see cref="ReviewStatus"/>, including Approved — like
+    /// <see cref="AttachGeneratedMedia"/>/<see cref="ReformatBody"/>, this records metadata *about*
+    /// the Lesson rather than changing its taught content, so it never reopens review.</summary>
+    public void RecordAiReview(string verdict, string findingsJson, string provider, string? model)
+    {
+        if (string.IsNullOrWhiteSpace(verdict))
+            throw new ArgumentException("Verdict is required.", nameof(verdict));
+        if (string.IsNullOrWhiteSpace(findingsJson))
+            throw new ArgumentException("Findings JSON is required.", nameof(findingsJson));
+        if (string.IsNullOrWhiteSpace(provider))
+            throw new ArgumentException("Provider is required.", nameof(provider));
+
+        AiReviewVerdict = verdict.Trim();
+        AiReviewFindingsJson = findingsJson;
+        AiReviewProvider = provider.Trim();
+        AiReviewModel = model?.Trim();
+        AiReviewedAtUtc = DateTimeOffset.UtcNow;
+        // Deliberately does not touch UpdatedAtUtc — that field tracks edits to the taught
+        // content itself (Title/Body/etc.), and an AI Review changes none of that.
     }
 
     public void Archive()

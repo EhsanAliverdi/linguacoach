@@ -1,0 +1,21 @@
+[
+  {
+    "skillGraphNodeKey": "vocabulary.classroom.objects",
+    "mediaType": "Image",
+    "sourceText": "A clean, simple flat-illustration of a classroom scene showing a whiteboard, a door, a window, a chair, a coat on a hook, a table, a laptop, and a dictionary, arranged naturally around the room. Bright, friendly, textbook-illustration style, no embedded text or numbers anywhere in the image, no people's faces in close-up, white background.",
+    "captionItems": ["The board", "The door", "A window", "A chair", "A coat", "A table", "A laptop", "A dictionary"],
+    "tags": ["aef-starter", "file-1", "vocabulary", "classroom"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.meeting_people.introducing_yourself",
+    "mediaType": "Audio",
+    "sourceText": "Sara: Hi, I'm Sara. Nice to meet you.\nAlex: Hello, I'm Alex. Nice to meet you too.",
+    "tags": ["aef-starter", "file-1", "listening", "meeting-people"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.meeting_people.saying_goodbye",
+    "mediaType": "Audio",
+    "sourceText": "Sara: Goodbye! See you tomorrow.\nAlex: Bye! Have a good day.",
+    "tags": ["aef-starter", "file-1", "listening", "saying-goodbye"]
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "skillGraphNodeKey": "functional_language.classroom_management.instructions",
+    "mediaType": "Audio",
+    "sourceText": "Open your books, please. Look at page ten. Work in pairs. Listen and repeat. Close your books, please.",
+    "tags": ["aef-starter", "listening", "classroom-management"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.directions.asking_for_directions",
+    "mediaType": "Audio",
+    "sourceText": "Tourist: Excuse me, how do I get to the train station?\nLocal: Go straight ahead, then turn left at the bank.\nTourist: Is it far from here?\nLocal: No, it's just a five-minute walk.",
+    "tags": ["aef-starter", "listening", "directions"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.directions.giving_directions",
+    "mediaType": "Audio",
+    "sourceText": "Visitor: Excuse me, where's the nearest supermarket?\nLocal: Go straight on, then turn right at the corner. It's on your left, next to the pharmacy. You can't miss it.",
+    "tags": ["aef-starter", "listening", "directions"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.everyday_transactions.ordering_food",
+    "mediaType": "Audio",
+    "sourceText": "Customer: Hi, can I get a coffee and a sandwich, please?\nServer: Sure, anything else?\nCustomer: No, that's all, thanks.\nServer: That's six dollars, please.",
+    "tags": ["aef-starter", "listening", "everyday-transactions"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.everyday_transactions.service_requests",
+    "mediaType": "Audio",
+    "sourceText": "Guest: Could I have a wake-up call at seven, please?\nReceptionist: Of course. Is there anything else?\nGuest: Is there Wi-Fi in the room?\nReceptionist: Yes, the password is on the desk.",
+    "tags": ["aef-starter", "listening", "everyday-transactions"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.everyday_transactions.spelling_and_alphabet",
+    "mediaType": "Audio",
+    "sourceText": "Clerk: How do you spell your name, please?\nMaria: It's Maria. M-A-R-I-A.\nClerk: Can you repeat that, please?\nMaria: Sure, M-A-R-I-A.",
+    "tags": ["aef-starter", "listening", "everyday-transactions"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.everyday_transactions.understanding_prices",
+    "mediaType": "Audio",
+    "sourceText": "Shopper: How much is this shirt?\nAssistant: It's twenty-five dollars.\nShopper: And the hat?\nAssistant: That's ten dollars.\nShopper: OK, I'll take both, please.",
+    "tags": ["aef-starter", "listening", "everyday-transactions"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.invitations_and_offers.inviting_and_responding",
+    "mediaType": "Audio",
+    "sourceText": "Ben: Would you like to come to a party on Saturday?\nMia: Yes, I'd love to. What time should I come?\nBen: Around eight o'clock.",
+    "tags": ["aef-starter", "listening", "invitations"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.invitations_and_offers.offering_food_and_drink",
+    "mediaType": "Audio",
+    "sourceText": "Host: Would you like something to drink?\nGuest: Yes, please, a glass of water.\nHost: Do you want any sugar in your coffee?\nGuest: No, thanks, just black.",
+    "tags": ["aef-starter", "listening", "invitations"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.meeting_people.short_social_exchanges",
+    "mediaType": "Audio",
+    "sourceText": "Ana: How are you today?\nLee: I'm fine, thanks, and you?\nAna: Not bad, thanks. How's your family?\nLee: They're all well, thank you.",
+    "tags": ["aef-starter", "listening", "meeting-people"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.time_and_arrangements.asking_the_time",
+    "mediaType": "Audio",
+    "sourceText": "Anna: Excuse me, what time is it?\nTom: It's a quarter past four.\nAnna: Thanks. What time does the meeting start?\nTom: At five o'clock.",
+    "tags": ["aef-starter", "listening", "time-and-arrangements"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.time_and_arrangements.saying_the_date",
+    "mediaType": "Audio",
+    "sourceText": "Jo: What's the date today?\nSam: It's the third of March.\nJo: When is your birthday?\nSam: It's on the twelfth of June.",
+    "tags": ["aef-starter", "listening", "time-and-arrangements"]
+  },
+  {
+    "skillGraphNodeKey": "functional_language.time_and_arrangements.talking_on_the_phone",
+    "mediaType": "Audio",
+    "sourceText": "Anna: Hello, this is Anna. Can I speak to Tom, please?\nReceptionist: Sorry, he's not here right now. Can I take a message?\nAnna: Yes, please ask him to call me back.",
+    "tags": ["aef-starter", "listening", "time-and-arrangements"]
+  },
+  {
+    "skillGraphNodeKey": "listening.everyday_situations.completing_information_from_a_conversation",
+    "mediaType": "Audio",
+    "sourceText": "Clerk: What's your phone number?\nAnna: It's oh-four-one-two, five-five-six, seven-eight-nine.\nClerk: And your email address?\nAnna: It's anna dot lee at mail dot com.",
+    "tags": ["aef-starter", "listening", "everyday-situations"]
+  },
+  {
+    "skillGraphNodeKey": "listening.everyday_situations.understanding_a_description",
+    "mediaType": "Audio",
+    "sourceText": "My apartment is small but nice. It has one bedroom, a kitchen, and a living room. There's a park just across the street, and a supermarket around the corner.",
+    "tags": ["aef-starter", "listening", "everyday-situations"]
+  }
+]

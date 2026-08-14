@@ -12,7 +12,7 @@ export type SpAdminIconName =
   | 'eye' | 'eye-off' | 'key' | 'lock' | 'unlock' | 'settings' | 'info'
   | 'alert-circle' | 'alert-triangle' | 'external-link' | 'link' | 'send'
   // AI / Media
-  | 'radio' | 'headphones' | 'microphone' | 'zap' | 'cpu-chip'
+  | 'radio' | 'headphones' | 'microphone' | 'zap' | 'cpu-chip' | 'image'
   // Integrations
   | 'mail' | 'webhook' | 'slack' | 'monitor'
   // Charts / Data
@@ -66,6 +66,7 @@ const PATHS: Record<SpAdminIconName, string> = {
   'microphone':    '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>',
   'zap':           '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
   'cpu-chip':      '<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/>',
+  'image':         '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
   // Integrations
   'mail':          '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 7 10-7"/>',
   'webhook':       '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',

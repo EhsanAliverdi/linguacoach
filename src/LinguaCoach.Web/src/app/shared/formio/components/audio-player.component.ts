@@ -39,6 +39,19 @@ export class AudioPlayerComponent extends FormioComponentBase {
     return [];
   }
 
+  /** 2026-08-13 — every stock Form.io component gets `.editForm` wired up explicitly by
+   *  @formio/js's own `components/builder.js`; a custom component registered via
+   *  `Components.addComponent` gets none of that and must define its own, or the builder has no
+   *  settings-dialog schema to render — breaking both "drop onto canvas" (which opens this same
+   *  dialog immediately, to configure the component before it's actually added) and "click edit"
+   *  on an existing instance. Nothing custom to author here (no audio source lives in this
+   *  component's own schema — see this file's own top doc comment), so this just delegates
+   *  straight through to the standard base tabs via `Components.baseEditForm`, the same mechanism
+   *  the shared Quiz tab (quiz-edit-tab.ts) uses to extend stock components. */
+  static editForm(...extend: unknown[]) {
+    return (Formio as any).Components.baseEditForm(...extend);
+  }
+
   get defaultSchema() {
     return AudioPlayerComponent.schema();
   }

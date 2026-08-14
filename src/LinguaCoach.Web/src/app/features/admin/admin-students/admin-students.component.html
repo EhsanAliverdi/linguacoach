@@ -54,7 +54,7 @@
           }
           @case ('cefrLevel') {
             @if ($any(row).cefrLevel) {
-              <sp-admin-badge tone="primary">{{ $any(row).cefrLevel }}</sp-admin-badge>
+              <sp-admin-taxonomy-badge type="cefr" [value]="$any(row).cefrLevel" />
             } @else {
               <span class="sp-admin-table-empty">-</span>
             }

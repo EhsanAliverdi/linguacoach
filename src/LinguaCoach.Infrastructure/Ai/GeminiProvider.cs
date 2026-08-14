@@ -54,10 +54,17 @@ public sealed class GeminiProvider : IAiProvider
                 MaxOutputTokens: request.MaxOutputTokens,
                 ThinkingConfig: BuildThinkingConfig(modelToUse));
 
+        var parts = new List<GeminiPart> { GeminiPart.ForText(request.RenderedPrompt) };
+        if (request.ImageAttachments is { Count: > 0 })
+        {
+            parts.AddRange(request.ImageAttachments.Select(
+                a => GeminiPart.ForImage(a.MimeType, Convert.ToBase64String(a.Bytes))));
+        }
+
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, uri);
         httpRequest.Headers.Add("x-goog-api-key", apiKey);
         httpRequest.Content = JsonContent.Create(new GeminiGenerateContentRequest(
-            Contents: [new GeminiContent(Parts: [new GeminiPart(request.RenderedPrompt)])],
+            Contents: [new GeminiContent(Parts: parts)],
             GenerationConfig: generationConfig),
             options: new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
 
@@ -175,8 +182,22 @@ internal sealed record GeminiGenerateContentRequest(
 internal sealed record GeminiContent(
     [property: JsonPropertyName("parts")] IReadOnlyList<GeminiPart> Parts);
 
+/// <summary>A Gemini content part — either text or an inline image (base64), never both on the
+/// same part. Gemini's request schema is a discriminated shape (one of "text" or "inlineData" set
+/// per part), so this exposes two factory methods instead of a constructor to keep that invariant
+/// impossible to violate from the call site.</summary>
 internal sealed record GeminiPart(
-    [property: JsonPropertyName("text")] string Text);
+    [property: JsonPropertyName("text")] string? Text = null,
+    [property: JsonPropertyName("inlineData")] GeminiInlineData? InlineData = null)
+{
+    public static GeminiPart ForText(string text) => new(Text: text);
+    public static GeminiPart ForImage(string mimeType, string base64Data) =>
+        new(InlineData: new GeminiInlineData(mimeType, base64Data));
+}
+
+internal sealed record GeminiInlineData(
+    [property: JsonPropertyName("mimeType")] string MimeType,
+    [property: JsonPropertyName("data")] string Data);
 
 internal sealed record GeminiGenerationConfig(
     [property: JsonPropertyName("responseMimeType")] string? ResponseMimeType,

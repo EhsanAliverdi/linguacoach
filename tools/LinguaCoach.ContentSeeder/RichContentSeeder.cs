@@ -2,6 +2,7 @@ using System.Text.Json;
 using LinguaCoach.Application.Placement;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
+using LinguaCoach.Infrastructure.Lessons;
 using LinguaCoach.Persistence;
 
 namespace LinguaCoach.ContentSeeder;
@@ -22,9 +23,12 @@ public static class RichContentSeeder
         int difficultyBand, string lessonBody, List<string>? examples, List<string>? commonMistakes,
         List<SeedExercise> exercises)
     {
+        // 2026-08-06: seed content is authored as plain text (blank-line paragraphs, "• " bullets)
+        // — format it into semantic HTML at creation time so every future import lands styled,
+        // instead of the plain-text-with-zero-HTML shape every prior seeded Lesson had.
         var lesson = new Lesson(
             title: title,
-            body: lessonBody,
+            body: LessonBodyFormatter.Format(lessonBody),
             sourceMode: LessonSourceMode.Manual,
             cefrLevel: cefrLevel,
             skill: skill,
@@ -90,22 +94,38 @@ public static class RichContentSeeder
         return module.Id;
     }
 
+    /// <summary>2026-08-12 — rewritten onto the same <c>gapFillCloze</c> component
+    /// <c>ExerciseGenerationService.BuildCloze</c> uses (see that method's own doc comment): each
+    /// question's blank now renders as a real inline input at the end of its own prompt line,
+    /// instead of a "content" block followed by a completely separate <c>textfield</c> below it.
+    /// The overall exercise instructions stay their own leading "content" component (a book of
+    /// questions still needs an instruction line above the questions themselves) — only the
+    /// per-question prompt+textfield pairs are unified.</summary>
     private static (string Instructions, string FormSchemaJson, string AnswerKeyJson, string ScoringRulesJson, string FeedbackPlanJson, string ActivityType)
         ComposeTextSet(SeedExercise ex)
     {
         var components = new List<object> { new { type = "content", key = "instructions", html = $"<p>{System.Net.WebUtility.HtmlEncode(ex.Instructions)}</p>" } };
         var answerKey = new Dictionary<string, string>();
         var scoringComponents = new Dictionary<string, ComponentScoringRule>();
+        var templateLines = new List<string>();
+        var blankSpecs = new List<object>();
 
         for (var i = 0; i < ex.Questions.Count; i++)
         {
             var key = $"q{i + 1}";
             var q = ex.Questions[i];
-            components.Add(new { type = "content", key = $"{key}_prompt", html = $"<p>{System.Net.WebUtility.HtmlEncode(q.Prompt)}</p>" });
-            components.Add(new { type = "textfield", key, label = "Your answer", input = true });
-            answerKey[key] = q.Answer ?? throw new InvalidOperationException($"Text question missing 'answer': {q.Prompt}");
-            scoringComponents[key] = new ComponentScoringRule(ScoringRuleKinds.TextNormalized, CorrectAnswer: q.Answer, Points: 1.0);
+            var answer = q.Answer ?? throw new InvalidOperationException($"Text question missing 'answer': {q.Prompt}");
+            answerKey[key] = answer;
+            scoringComponents[key] = new ComponentScoringRule(ScoringRuleKinds.TextNormalized, CorrectAnswer: answer, Points: 1.0);
+            templateLines.Add($"{i + 1}. {q.Prompt} {{{{{key}}}}}");
+            blankSpecs.Add(new { key, widthCh = Math.Clamp(answer.Length + 2, 6, 22) });
         }
+
+        components.Add(new
+        {
+            type = "gapFillCloze", key = "cloze", input = false, label = "Fill in the blanks",
+            template = string.Join('\n', templateLines), blanks = blankSpecs,
+        });
 
         var formSchemaJson = JsonSerializer.Serialize(new { components });
         var answerKeyJson = JsonSerializer.Serialize(answerKey);

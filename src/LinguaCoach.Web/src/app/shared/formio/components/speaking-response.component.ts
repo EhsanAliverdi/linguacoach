@@ -47,6 +47,15 @@ export class SpeakingResponseComponent extends FormioComponentBase {
     return [];
   }
 
+  /** 2026-08-13 — see AudioPlayerComponent.editForm's doc comment for why every custom component
+   *  needs its own `static editForm()`. Nothing custom to author on this component's schema either
+   *  (the recording/upload flow at student-fill time carries no admin-authored settings) — this
+   *  just delegates straight through to the standard base tabs, so Label/Key/Tooltip/etc. on the
+   *  Display tab are still editable, without inventing anything that doesn't exist. */
+  static editForm(...extend: unknown[]) {
+    return (Formio as any).Components.baseEditForm(...extend);
+  }
+
   get defaultSchema() {
     return SpeakingResponseComponent.schema();
   }

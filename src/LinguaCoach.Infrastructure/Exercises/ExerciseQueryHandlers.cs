@@ -50,7 +50,13 @@ public sealed class AdminExerciseListQueryHandler : IAdminExerciseListQuery
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var search = query.Search.Trim().ToLowerInvariant();
-            filtered = filtered.Where(a => a.Title.ToLower().Contains(search) || a.Instructions.ToLower().Contains(search));
+            // 2026-08-13 — Instructions is no longer its own column (see Exercise.cs); its text
+            // lives inside FormSchemaJson's own "instructions" content component, so search that
+            // raw JSON instead. Slightly broader than matching instructions text alone (also
+            // matches e.g. a component key/label containing the search term), an acceptable
+            // trade-off for an admin free-text search box.
+            filtered = filtered.Where(a => a.Title.ToLower().Contains(search)
+                || (a.FormSchemaJson != null && a.FormSchemaJson.ToLower().Contains(search)));
         }
 
         var totalCount = await filtered.CountAsync(ct);

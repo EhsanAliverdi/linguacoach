@@ -12,9 +12,10 @@ import {
 } from '../../../core/models/admin-module.models';
 import { LessonDto } from '../../../core/models/admin-lesson.models';
 import { ExerciseDto } from '../../../core/models/admin-exercise.models';
-import { RESOURCE_BANK_CEFR_LEVELS } from '../../../core/models/admin-resource-import.models';
+import { RESOURCE_BANK_CEFR_LEVELS, CURRICULUM_SKILLS } from '../../../core/models/admin-resource-import.models';
 import { IssuesSummary } from '../../../core/models/admin-repair.models';
 import { AdminBulkRepairService } from '../../../core/services/admin-bulk-repair.service';
+import { aiReviewFindings, aiReviewHasIssues, aiReviewTooltip } from '../../../core/models/ai-review.models';
 import {
   SpAdminAlertComponent,
   SpAdminBadgeComponent,
@@ -33,6 +34,7 @@ import {
   SpAdminTableColumn,
   SpAdminTableComponent,
   SpAdminTableFilter,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
 
@@ -65,6 +67,7 @@ interface BulkItemResult { success: boolean; title: string; error: string | null
     SpAdminSelectComponent,
     SpAdminTableActionsComponent,
     SpAdminTableComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
   ],
   templateUrl: './admin-modules.component.html',
@@ -82,8 +85,21 @@ export class AdminModulesComponent implements OnInit {
     { key: 'estimatedMinutes', label: 'Est. minutes' },
     { key: 'sourceMode', label: 'Source' },
     { key: 'reviewStatus', label: 'Status' },
+    { key: 'aiReview', label: 'AI Review' },
     { key: 'actions', label: 'Actions', align: 'right' },
   ];
+
+  // 2026-08-13 — per-row AI Review issue indicator, mirroring admin-lessons.component.ts's own
+  // (deliberately silent for Pass/never-reviewed — see that file's doc comment).
+  aiReviewHasIssues(item: ModuleDto): boolean {
+    return aiReviewHasIssues(item.aiReviewVerdict, item.aiReviewFindingsJson);
+  }
+  aiReviewFindingsCount(item: ModuleDto): number {
+    return aiReviewFindings(item.aiReviewFindingsJson).length;
+  }
+  aiReviewTooltip(item: ModuleDto): string {
+    return aiReviewTooltip(item.aiReviewVerdict, item.aiReviewFindingsJson);
+  }
 
   modulesBulkEditMode = signal(false);
   onModulesBulkEditModeChange(enabled: boolean): void {
@@ -110,6 +126,7 @@ export class AdminModulesComponent implements OnInit {
   searchQuery = signal('');
   statusFilter = signal<string>('all');
   cefrLevelFilter = signal<string>('all');
+  skillFilter = signal<string>('all');
   page = signal(1);
 
   readonly pageSize = PAGE_SIZE;
@@ -118,6 +135,7 @@ export class AdminModulesComponent implements OnInit {
 
   readonly statusOptions = [{ value: 'all', label: 'All statuses' }, ...MODULE_REVIEW_STATUSES.map(s => ({ value: s, label: s }))];
   readonly cefrLevelOptions = [{ value: 'all', label: 'All levels' }, ...RESOURCE_BANK_CEFR_LEVELS.map(l => ({ value: l, label: l }))];
+  readonly skillOptions = [{ value: 'all', label: 'All skills' }, ...CURRICULUM_SKILLS.map(s => ({ value: s, label: s }))];
 
   // ── Phase K4 — bulk selection + bulk actions ────────────────────────────────
   selectedIds = signal<Set<string>>(new Set());
@@ -166,6 +184,7 @@ export class AdminModulesComponent implements OnInit {
   ngOnInit(): void {
     this.loadAll();
     this.loadIssuesSummary();
+    this.loadContentQualityIssueCount();
   }
 
   loadIssuesSummary(): void {
@@ -173,6 +192,25 @@ export class AdminModulesComponent implements OnInit {
       next: summary => this.issuesSummary.set(summary),
       error: () => this.issuesSummary.set(null),
     });
+  }
+
+  // 2026-08-13 — entry point to the dedicated Module Audit page, mirroring the same correction
+  // already made for Lesson Library (see admin-lesson-audit.component.ts's doc comment). Counts
+  // both this page's own repair issues and Module Audit's cross-entity content-quality section.
+  contentQualityIssueCount = signal(0);
+
+  loadContentQualityIssueCount(): void {
+    this.moduleSvc.contentQualityIssues().subscribe({
+      next: result => this.contentQualityIssueCount.set(result.totalCount),
+      error: () => this.contentQualityIssueCount.set(0),
+    });
+  }
+
+  readonly totalAuditIssueCount = computed(() =>
+    (this.issuesSummary()?.itemsWithIssues ?? 0) + this.contentQualityIssueCount());
+
+  openAudit(): void {
+    this.router.navigate(['/admin/modules/audit']);
   }
 
   fixAllWithAi(): void {
@@ -189,8 +227,9 @@ export class AdminModulesComponent implements OnInit {
     this.error.set('');
     const status = this.statusFilter() === 'all' ? undefined : this.statusFilter();
     const cefrLevel = this.cefrLevelFilter() === 'all' ? undefined : this.cefrLevelFilter();
+    const skill = this.skillFilter() === 'all' ? undefined : this.skillFilter();
     this.moduleSvc
-      .list(this.page(), this.pageSize, status, cefrLevel, undefined, undefined, undefined, undefined,
+      .list(this.page(), this.pageSize, status, cefrLevel, skill, undefined, undefined, undefined,
         undefined, undefined, undefined, this.searchQuery() || undefined)
       .subscribe({
         next: result => {
@@ -223,14 +262,22 @@ export class AdminModulesComponent implements OnInit {
     this.loadAll();
   }
 
+  onSkillFilterChange(value: string): void {
+    this.skillFilter.set(value);
+    this.page.set(1);
+    this.loadAll();
+  }
+
   modulesFilters = computed<SpAdminTableFilter[]>(() => [
     { key: 'status', label: 'Status', options: this.statusOptions, value: this.statusFilter() },
     { key: 'cefrLevel', label: 'Level', options: this.cefrLevelOptions, value: this.cefrLevelFilter() },
+    { key: 'skill', label: 'Skill', options: this.skillOptions, value: this.skillFilter() },
   ]);
 
   onModulesFilterChange(event: { key: string; value: string }): void {
     if (event.key === 'status') this.onStatusFilterChange(event.value);
     else if (event.key === 'cefrLevel') this.onCefrLevelFilterChange(event.value);
+    else if (event.key === 'skill') this.onSkillFilterChange(event.value);
   }
 
   onPageChange(page: number): void {

@@ -1,3 +1,4 @@
+using LinguaCoach.Application.FormIo;
 using LinguaCoach.Application.Lessons;
 using LinguaCoach.Domain.Enums;
 using LinguaCoach.Persistence;
@@ -94,5 +95,29 @@ public sealed class AdminLessonGetQueryHandler : IAdminLessonGetQuery
 
         var links = await _db.LessonResourceLinks.Where(l => l.LessonId == item.Id).ToListAsync(ct);
         return LessonMappers.ToDto(item, links);
+    }
+}
+
+public sealed class LessonLinkedExercisesQueryHandler : ILessonLinkedExercisesQuery
+{
+    private readonly LinguaCoachDbContext _db;
+
+    public LessonLinkedExercisesQueryHandler(LinguaCoachDbContext db) => _db = db;
+
+    public async Task<IReadOnlyList<LessonLinkedExerciseDto>> HandleAsync(Guid lessonId, CancellationToken ct = default)
+    {
+        var rows = await _db.Exercises
+            .Where(e => e.LessonId == lessonId)
+            .OrderBy(e => e.IsArchived).ThenByDescending(e => e.CreatedAt)
+            .Select(e => new { e.Id, e.Title, e.ActivityType, e.ReviewStatus, e.IsArchived, e.Description, e.FormSchemaJson })
+            .ToListAsync(ct);
+
+        // Instructions is no longer its own column (see Exercise.cs) — derived here from
+        // FormSchemaJson's own "instructions" content component, since the PDF export
+        // (LessonPdfExportService) still prints it as its own line alongside the exercise summary.
+        return rows.Select(e => new LessonLinkedExerciseDto(
+            e.Id, e.Title, e.ActivityType, e.ReviewStatus.ToString(), e.IsArchived,
+            e.Description, FormIoInstructionsExtractor.Extract(e.FormSchemaJson), e.FormSchemaJson))
+            .ToList();
     }
 }

@@ -12,6 +12,11 @@ import {
   LessonArchiveResult,
   LessonRepairResult,
   LessonMediaUploadResult,
+  LessonContentQualityIssuesResult,
+  LessonAiReviewResult,
+  LessonAiReviewFinding,
+  LessonAiFixProposal,
+  LessonLinkedExerciseDto,
 } from '../models/admin-lesson.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
 
@@ -88,12 +93,37 @@ export class AdminLessonService {
     return this.http.get<IssuesSummary>(`${this.base}/issues-summary`);
   }
 
+  /** Runs a fresh AI Review (content/media/structure/style/pedagogy) and persists it as the
+   *  Lesson's latest — the returned Lesson (re-fetch via get()) carries the same result in its
+   *  aiReview* fields for later display without re-running. */
+  aiReview(id: string): Observable<LessonAiReviewResult> {
+    return this.http.post<LessonAiReviewResult>(`${this.base}/${id}/ai-review`, {});
+  }
+
+  /** Exercises directly linked to this Lesson (Exercise.LessonId) — the practice already built
+   *  from it, shown on the Lesson detail page and folded into the AI Review/PDF export. */
+  getLinkedExercises(id: string): Observable<LessonLinkedExerciseDto[]> {
+    return this.http.get<LessonLinkedExerciseDto[]>(`${this.base}/${id}/linked-exercises`);
+  }
+
+  /** Preview-only — proposes a fix for one finding. Apply it (or a tweaked version) via the
+   *  existing update() method below, exactly like any other manual edit. */
+  proposeAiFix(id: string, finding: LessonAiReviewFinding): Observable<LessonAiFixProposal> {
+    return this.http.post<LessonAiFixProposal>(`${this.base}/${id}/ai-review/fix`, finding);
+  }
+
   repairAll(): Observable<BulkRepairResult> {
     return this.http.post<BulkRepairResult>(`${this.base}/repair-all`, {});
   }
 
   listWithIssues(): Observable<RepairableItemSummary[]> {
     return this.http.get<RepairableItemSummary[]>(`${this.base}/with-issues`);
+  }
+
+  /** 2026-08-07 Starter/A1 audit — Lesson body/media/exercise consistency issues (the "Daniel
+   *  Cole" phone-number lesson's exact class of bug). Advisory only, no auto-fix action exists. */
+  contentQualityIssues(): Observable<LessonContentQualityIssuesResult> {
+    return this.http.get<LessonContentQualityIssuesResult>(`${this.base}/content-quality-issues`);
   }
 
   /** Uploads an image/audio/video file for embedding into a Lesson's rich-text fields (Body,

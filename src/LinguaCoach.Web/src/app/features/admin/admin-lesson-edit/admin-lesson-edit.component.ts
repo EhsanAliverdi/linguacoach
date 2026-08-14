@@ -4,9 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
-import { LessonDto } from '../../../core/models/admin-lesson.models';
+import { AdminGeneratedMediaService } from '../../../core/services/admin-generated-media.service';
+import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal } from '../../../core/models/admin-lesson.models';
 import {
   SpAdminAlertComponent,
+  SpAdminBadgeComponent,
   SpAdminButtonComponent,
   SpAdminCardComponent,
   SpAdminErrorStateComponent,
@@ -22,6 +24,7 @@ import {
   SpAdminSectionHeaderComponent,
 } from '../../../design-system/admin';
 import { SpLessonStudentPreviewComponent } from '../admin-lesson-detail/lesson-student-preview/sp-lesson-student-preview.component';
+import { AdminMediaEditorComponent } from '../admin-media-editor/admin-media-editor.component';
 
 function parseJsonArray(json: string | null | undefined): string[] {
   if (!json) return [];
@@ -31,6 +34,19 @@ function parseJsonArray(json: string | null | undefined): string[] {
   } catch {
     return [];
   }
+}
+
+/** Mirrors admin-lesson-detail.component.ts's own copy — see that file's doc comment for why
+ *  either casing must be accepted (a real bug, fixed 2026-08-10: findings saved before that fix
+ *  were PascalCase). */
+function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewFinding {
+  const get = (camel: string, pascal: string) => (raw[camel] ?? raw[pascal]) as string | undefined;
+  return {
+    category: (get('category', 'Category') ?? 'Content') as LessonAiReviewFinding['category'],
+    severity: (get('severity', 'Severity') ?? 'Suggestion') as LessonAiReviewFinding['severity'],
+    summary: get('summary', 'Summary') ?? '',
+    detail: get('detail', 'Detail') ?? null,
+  };
 }
 
 /**
@@ -44,6 +60,7 @@ function parseJsonArray(json: string | null | undefined): string[] {
     CommonModule,
     FormsModule,
     SpAdminAlertComponent,
+    SpAdminBadgeComponent,
     SpAdminButtonComponent,
     SpAdminCardComponent,
     SpAdminErrorStateComponent,
@@ -57,6 +74,7 @@ function parseJsonArray(json: string | null | undefined): string[] {
     SpAdminRichTextComponent,
     SpAdminSectionHeaderComponent,
     SpLessonStudentPreviewComponent,
+    AdminMediaEditorComponent,
   ],
   templateUrl: './admin-lesson-edit.component.html',
 })
@@ -71,6 +89,7 @@ export class AdminLessonEditComponent implements OnInit {
   body = '';
   examples: string[] = [];
   commonMistakes: string[] = [];
+  remember: string[] = [];
   usageNotes = '';
   cefrLevel = '';
   skill = '';
@@ -83,28 +102,179 @@ export class AdminLessonEditComponent implements OnInit {
   readonly uploadMedia = (file: File): Observable<SpAdminRichTextUploadResult> => this.lessonSvc.uploadMedia(file);
 
   // ── "View as Student" — previews the live, unsaved draft (not just the last-saved item) ─────
+  // 2026-08-06: previewLesson used to be a getter, re-invoked (and returning a brand-new object,
+  // via the `{...this.item, ...}` spread) on every change-detection pass the template triggered —
+  // which fed a *new* Lesson reference into SpLessonStudentPreviewComponent's `[lesson]` input on
+  // every tick, re-running its own HTML-trust computation and resetting any interactive state
+  // (e.g. an audio embed's "Show transcript" <details>) a moment after a student/admin opened it.
+  // Snapshotting the draft once, right when the preview is opened, both fixes that and matches the
+  // actual UX — the modal is a "preview what I'd see if I saved now" action, not a live mirror of
+  // further edits made while it's open.
   studentPreviewOpen = signal(false);
-  openStudentPreview(): void { this.studentPreviewOpen.set(true); }
-  closeStudentPreview(): void { this.studentPreviewOpen.set(false); }
+  previewLesson: LessonDto | null = null;
 
-  get previewLesson(): LessonDto | null {
-    if (!this.item) return null;
-    return {
+  openStudentPreview(): void {
+    this.previewLesson = this.item ? {
       ...this.item,
       title: this.title,
       body: this.body,
       examplesJson: JSON.stringify(this.examples),
       commonMistakesJson: JSON.stringify(this.commonMistakes),
+      rememberJson: JSON.stringify(this.remember),
       usageNotes: this.usageNotes || null,
       cefrLevel: this.cefrLevel || null,
       skill: this.skill || null,
       subskill: this.subskill || null,
       difficultyBand: this.difficultyBand,
-    };
+    } : null;
+    this.studentPreviewOpen.set(true);
+  }
+  closeStudentPreview(): void { this.studentPreviewOpen.set(false); }
+
+  // ── Edit embedded image (2026-08-07) — the rich-text editor's per-image toolbar emits the
+  // clicked image's src; resolve it to a GeneratedMediaAsset id and open the same editor the
+  // Media Library uses (upload-replace / AI regenerate / Photopea canvas), in a modal so the
+  // admin never leaves the Lesson draft. Replace/regenerate keep the same URL, so the embedded
+  // <img> picks up the new bytes with no change to this Lesson's body at all.
+  editingImageAssetId = signal<string | null>(null);
+  imageEditorLoadError = signal('');
+
+  onEditImage(src: string): void {
+    this.imageEditorLoadError.set('');
+    this.mediaSvc.getByUrl(src).subscribe({
+      next: asset => this.editingImageAssetId.set(asset.id),
+      error: err => this.imageEditorLoadError.set(
+        err?.status === 404
+          ? 'This image was not generated through the Media Library, so it has no editor entry.'
+          : (err?.error?.error ?? 'Failed to open the image editor.')),
+    });
+  }
+  closeImageEditor(): void { this.editingImageAssetId.set(null); }
+
+  // ── AI Review + Fix with AI (2026-08-11) — same feature as the Lesson detail page, added here
+  // so an admin can audit and apply fixes without leaving the edit form. One behavioral
+  // difference from the detail page: Review runs against the last *saved* Lesson (the backend
+  // loads it from the DB by id, not from this form's in-progress edits), and "Apply this fix"
+  // writes into this form's own fields rather than calling the update endpoint directly — the
+  // admin still reviews/tweaks in the form and clicks Save when ready, exactly like any other
+  // edit, instead of a fix silently overwriting unsaved changes underneath them.
+  aiReviewOpen = signal(false);
+  aiReviewing = signal(false);
+  aiReviewError = signal('');
+  aiReviewResult = signal<LessonAiReviewResult | null>(null);
+
+  aiFixTargetFinding = signal<LessonAiReviewFinding | null>(null);
+  aiFixProposal = signal<LessonAiFixProposal | null>(null);
+  proposingFix = signal(false);
+  aiFixError = signal('');
+  fixApplied = signal(false);
+
+  runAiReview(): void {
+    if (!this.itemId) return;
+    this.aiReviewing.set(true);
+    this.aiReviewError.set('');
+    this.lessonSvc.aiReview(this.itemId).subscribe({
+      next: result => {
+        this.aiReviewResult.set(result);
+        this.aiReviewOpen.set(true);
+        this.aiReviewing.set(false);
+        // Patch item's own aiReview* fields for the "Last review" shortcut — deliberately not
+        // this.load(), which would overwrite this form's title/body/etc. with the saved values
+        // and silently discard any unsaved edits the admin has made.
+        if (this.item) {
+          this.item = {
+            ...this.item,
+            aiReviewVerdict: result.verdict,
+            aiReviewFindingsJson: JSON.stringify(result.findings),
+            aiReviewedAtUtc: result.reviewedAtUtc,
+            aiReviewProvider: result.provider,
+            aiReviewModel: result.model,
+          };
+        }
+      },
+      error: err => {
+        this.aiReviewing.set(false);
+        this.aiReviewError.set(err?.error?.error ?? 'The AI review failed.');
+      },
+    });
+  }
+
+  openLastAiReview(): void {
+    const item = this.item;
+    if (!item?.aiReviewVerdict || !item.aiReviewFindingsJson) return;
+    let findings: LessonAiReviewResult['findings'] = [];
+    try {
+      findings = JSON.parse(item.aiReviewFindingsJson).map(normalizeAiReviewFinding);
+    } catch {
+      findings = [];
+    }
+    this.aiReviewResult.set({
+      lessonId: item.id,
+      verdict: item.aiReviewVerdict as LessonAiReviewResult['verdict'],
+      findings,
+      provider: item.aiReviewProvider ?? 'unknown',
+      model: item.aiReviewModel,
+      reviewedAtUtc: item.aiReviewedAtUtc ?? '',
+    });
+    this.aiReviewOpen.set(true);
+  }
+
+  closeAiReview(): void {
+    this.aiReviewOpen.set(false);
+    this.discardFix();
+  }
+
+  proposeFix(finding: LessonAiReviewFinding): void {
+    if (!this.itemId) return;
+    this.proposingFix.set(true);
+    this.aiFixError.set('');
+    this.aiFixTargetFinding.set(finding);
+    this.fixApplied.set(false);
+    this.lessonSvc.proposeAiFix(this.itemId, finding).subscribe({
+      next: proposal => {
+        this.aiFixProposal.set(proposal);
+        this.proposingFix.set(false);
+      },
+      error: err => {
+        this.proposingFix.set(false);
+        this.aiFixTargetFinding.set(null);
+        this.aiFixError.set(err?.error?.error ?? 'Could not propose a fix for this finding.');
+      },
+    });
+  }
+
+  discardFix(): void {
+    this.aiFixTargetFinding.set(null);
+    this.aiFixProposal.set(null);
+    this.aiFixError.set('');
+    this.fixApplied.set(false);
+  }
+
+  // Writes the proposal into this form's own fields — not saved until the admin clicks Save,
+  // same as any other edit made in this form.
+  applyFixToForm(): void {
+    const proposal = this.aiFixProposal();
+    if (!proposal) return;
+    this.title = proposal.title;
+    this.body = proposal.body;
+    this.examples = proposal.examples;
+    this.commonMistakes = proposal.commonMistakes;
+    this.remember = proposal.remember;
+    this.usageNotes = proposal.usageNotes ?? '';
+    this.fixApplied.set(true);
+  }
+
+  aiReviewVerdictTone(verdict: string): 'success' | 'warning' | 'danger' {
+    return verdict === 'Pass' ? 'success' : verdict === 'Fail' ? 'danger' : 'warning';
+  }
+
+  aiReviewSeverityTone(severity: string): 'danger' | 'warning' | 'neutral' {
+    return severity === 'Critical' ? 'danger' : severity === 'Warning' ? 'warning' : 'neutral';
   }
 
   constructor(
     private lessonSvc: AdminLessonService,
+    private mediaSvc: AdminGeneratedMediaService,
     private route: ActivatedRoute,
     private router: Router,
   ) {}
@@ -126,6 +296,7 @@ export class AdminLessonEditComponent implements OnInit {
         this.body = item.body;
         this.examples = parseJsonArray(item.examplesJson);
         this.commonMistakes = parseJsonArray(item.commonMistakesJson);
+        this.remember = parseJsonArray(item.rememberJson);
         this.usageNotes = item.usageNotes ?? '';
         this.cefrLevel = item.cefrLevel ?? '';
         this.skill = item.skill ?? '';
@@ -153,6 +324,9 @@ export class AdminLessonEditComponent implements OnInit {
   addCommonMistake(): void { this.commonMistakes = [...this.commonMistakes, '']; }
   removeCommonMistake(index: number): void { this.commonMistakes = this.commonMistakes.filter((_, i) => i !== index); }
 
+  addRemember(): void { this.remember = [...this.remember, '']; }
+  removeRemember(index: number): void { this.remember = this.remember.filter((_, i) => i !== index); }
+
   private nonEmptyHtml(items: string[]): string[] {
     return items.filter(html => html.replace(/<[^>]*>/g, '').trim().length > 0);
   }
@@ -171,6 +345,7 @@ export class AdminLessonEditComponent implements OnInit {
       body: this.body,
       examples: this.nonEmptyHtml(this.examples),
       commonMistakes: this.nonEmptyHtml(this.commonMistakes),
+      remember: this.nonEmptyHtml(this.remember),
       usageNotes: this.usageNotes.trim() || null,
       cefrLevel: this.cefrLevel.trim() || null,
       skill: this.skill.trim() || null,

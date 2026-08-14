@@ -15,11 +15,24 @@ namespace LinguaCoach.Application.ExerciseLaunch;
 /// </summary>
 public static class ExerciseLaunchEligibility
 {
-    /// <summary>Only these H4-generated activity types are supported for H10 launch. `short_answer`
-    /// and any future speaking/long-writing/manual-graded type stay unsupported until a later
-    /// phase — see <see cref="ExerciseLaunchDecision"/>'s doc comment for why.</summary>
+    /// <summary>Only these H4-generated activity types are supported for H10 launch. Any future
+    /// speaking/long-writing/manual-graded type stays unsupported until a later phase — see
+    /// <see cref="ExerciseLaunchDecision"/>'s doc comment for why.
+    ///
+    /// 2026-08-13 — added "short_answer", "reorder_words", "spelling_drill". All three are
+    /// deterministically scored the same way every other supported type is (text_normalized/
+    /// ordered_sequence via ComponentAnswerScorer, no AI/manual grading involved) — this widening
+    /// fixed 14 Exercises found mislabeled as "gap_fill" (no gapFillCloze component at all, just
+    /// free-text/reorder/spelling answers) whose actual scoring never needed the "gap_fill" label
+    /// to work; relabeling them correctly would otherwise have silently taken them offline. General
+    /// "short_answer" as a *type* can still describe an open-ended, AI/manual-graded response in
+    /// principle — this doesn't add that scoring path, it only stops gating out the
+    /// deterministically-scored ones that already exist.</summary>
     public static readonly IReadOnlyCollection<string> SupportedActivityTypes =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "gap_fill", "multiple_choice_single" };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "gap_fill", "multiple_choice_single", "short_answer", "reorder_words", "spelling_drill",
+        };
 
     public static ExerciseLaunchEligibilityResult Evaluate(Exercise exercise)
     {

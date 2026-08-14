@@ -46,6 +46,42 @@ export class HighlightWordsComponent extends FormioComponentBase {
     return [];
   }
 
+  /** 2026-08-13 — see GapFillClozeComponent.editForm's doc comment for why every custom component
+   *  needs its own `static editForm()`. Adds a "Tokens" tab for this component's own authorable
+   *  `tokens` array (id + display text — no correctness data here; which token ids are actually
+   *  correct is ScoringRulesJson's CorrectAnswers, entirely separate — see this file's own top doc
+   *  comment) plus a "Question" field for the prompt line shown above the tokens. */
+  static editForm(...extend: unknown[]) {
+    const tokensTab = {
+      key: 'highlightWords',
+      label: 'Tokens',
+      weight: 5,
+      components: [
+        {
+          type: 'textfield',
+          input: true,
+          key: 'question',
+          label: 'Question / prompt line',
+          weight: 0,
+          tooltip: 'Optional line shown above the tokens, e.g. "Select the words that are different from the audio."',
+        },
+        {
+          type: 'datagrid',
+          input: true,
+          key: 'tokens',
+          label: 'Tokens',
+          weight: 10,
+          tooltip: 'One row per clickable word/phrase the student can select. "id" must be unique within this component.',
+          components: [
+            { type: 'textfield', input: true, key: 'id', label: 'Id', weight: 0 },
+            { type: 'textfield', input: true, key: 'text', label: 'Displayed text', weight: 10 },
+          ],
+        },
+      ],
+    };
+    return (Formio as any).Components.baseEditForm([tokensTab], ...extend);
+  }
+
   get defaultSchema() {
     return HighlightWordsComponent.schema();
   }

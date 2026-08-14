@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using LinguaCoach.Domain.Common;
 using LinguaCoach.Domain.Constants;
 using LinguaCoach.Domain.Enums;
@@ -30,9 +31,6 @@ public sealed class Exercise : BaseEntity
 {
     public string Title { get; private set; } = string.Empty;
     public string? Description { get; private set; }
-
-    /// <summary>Student-facing prompt/instructions shown with the exercise.</summary>
-    public string Instructions { get; private set; } = string.Empty;
 
     /// <summary>e.g. "gap_fill", "multiple_choice_single", "short_answer" — see
     /// <see cref="Infrastructure.Lessons"/> sibling namespace's Activity generation service for
@@ -70,6 +68,15 @@ public sealed class Exercise : BaseEntity
     /// itself — no runtime wiring exists yet.</summary>
     public string? FeedbackPlanJson { get; private set; }
 
+    /// <summary>2026-08-12 — the admin-authored Form.io schema with inline per-component "quiz"
+    /// annotations (correct answers set via the shared builder's Quiz tab), mirroring
+    /// <see cref="PlacementItemDefinition.AuthoringSchemaJson"/>. Backend-only — never sent to
+    /// students. <see cref="FormSchemaJson"/>/<see cref="ScoringRulesJson"/> are always derived
+    /// from this via <c>IFormIoQuizSchemaSplitter.Split</c> when this is set; null for Exercises
+    /// authored before this field existed (their FormSchemaJson/ScoringRulesJson stay
+    /// independently correct — this is only the round-trippable "how the admin set them" record).</summary>
+    public string? AuthoringSchemaJson { get; private set; }
+
     public string? CefrLevel { get; private set; }
     public string? Skill { get; private set; }
     public string? Subskill { get; private set; }
@@ -99,6 +106,20 @@ public sealed class Exercise : BaseEntity
     public DateTimeOffset? RejectedAtUtc { get; private set; }
     public string? RejectionReason { get; private set; }
     public string? ReviewNotes { get; private set; }
+
+    /// <summary>2026-08-13 — the outcome of the latest on-demand AI Review
+    /// (<c>IExerciseAiReviewService</c>), mirroring <see cref="Lesson.AiReviewVerdict"/>. Only
+    /// ever the *most recent* review — no history table, matching <see cref="ReviewNotes"/>'s own
+    /// "latest value only" shape.</summary>
+    public string? AiReviewVerdict { get; private set; }
+
+    /// <summary>JSON array of `ExerciseAiReviewFinding` objects (category/severity/summary/detail)
+    /// from the latest AI Review. Null until the first review runs.</summary>
+    public string? AiReviewFindingsJson { get; private set; }
+
+    public DateTimeOffset? AiReviewedAtUtc { get; private set; }
+    public string? AiReviewProvider { get; private set; }
+    public string? AiReviewModel { get; private set; }
 
     public DateTime UpdatedAtUtc { get; private set; }
 
@@ -134,18 +155,17 @@ public sealed class Exercise : BaseEntity
         string? generationModel = null,
         Guid? createdByUserId = null)
     {
-        ValidateAuthorableFields(title, instructions, activityType, cefrLevel, difficultyBand, estimatedMinutes);
+        ValidateAuthorableFields(title, activityType, cefrLevel, difficultyBand, estimatedMinutes, instructions);
         if (lessonId == Guid.Empty)
             throw new ArgumentException("LessonId is required — every Exercise must have a Lesson.", nameof(lessonId));
 
         Title = title.Trim();
-        Instructions = instructions.Trim();
         ActivityType = activityType.Trim();
         RendererType = rendererType;
         SourceMode = sourceMode;
         Description = description?.Trim();
         PatternKey = patternKey?.Trim();
-        FormSchemaJson = formSchemaJson;
+        FormSchemaJson = EnsureInstructionsEmbedded(formSchemaJson, instructions);
         AnswerKeyJson = answerKeyJson;
         ScoringRulesJson = scoringRulesJson;
         FeedbackPlanJson = feedbackPlanJson;
@@ -164,13 +184,27 @@ public sealed class Exercise : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
-    /// <summary>Edits draft content/metadata. Blocked once approved — same policy as
-    /// <see cref="Lesson.UpdateDraft"/>: reject first to reopen editing. Editing a rejected
-    /// draft resubmits it (moves <see cref="ReviewStatus"/> back to
-    /// <see cref="AdminReviewStatus.PendingReview"/>).</summary>
+    /// <summary>Edits draft content/metadata. Editing an Approved or Rejected Exercise resubmits
+    /// it (moves <see cref="ReviewStatus"/> back to <see cref="AdminReviewStatus.PendingReview"/>)
+    /// — an edit to already-approved content is exactly the case that needs a fresh look before it
+    /// goes live to students again, not a reason to block the edit outright.
+    ///
+    /// 2026-08-13 — previously threw <see cref="InvalidOperationException"/> and required an
+    /// explicit Reject first. That forced admins to reject an Exercise (losing its approval
+    /// history/timestamps) just to fix a typo, and blocked the very case this session's Quiz-tab
+    /// work exists for — correcting an approved Exercise's answer key. Every Approve/Reject click
+    /// is still fully audited via ApprovedAtUtc/RejectedAtUtc/ReviewedByUserId regardless.
+    ///
+    /// 2026-08-13 — no longer takes a separate `instructions` parameter. Instructions text used to
+    /// be a standalone stored field the student page rendered as its own paragraph, ABOVE the
+    /// rendered Form.io schema — which already carries its own `key:"instructions"` content
+    /// component (every Compose* generator in ExerciseGenerationService/AiExerciseGenerationService
+    /// authors one), so students saw the same text twice. FormSchemaJson (edited directly via the
+    /// Form.io builder, including that content component) is now the single source of truth — see
+    /// <see cref="EnsureInstructionsEmbedded"/> for how the constructor still guarantees a
+    /// newly-created Exercise gets one.</summary>
     public void UpdateDraft(
         string title,
-        string instructions,
         string? description,
         string? formSchemaJson,
         string? answerKeyJson,
@@ -184,14 +218,9 @@ public sealed class Exercise : BaseEntity
         int? difficultyBand,
         int? estimatedMinutes)
     {
-        if (ReviewStatus == AdminReviewStatus.Approved)
-            throw new InvalidOperationException(
-                $"Cannot edit Activity '{Title}': it is already approved. Reject it first to reopen editing.");
-
-        ValidateAuthorableFields(title, instructions, ActivityType, cefrLevel, difficultyBand, estimatedMinutes);
+        ValidateAuthorableFields(title, ActivityType, cefrLevel, difficultyBand, estimatedMinutes);
 
         Title = title.Trim();
-        Instructions = instructions.Trim();
         Description = description?.Trim();
         FormSchemaJson = formSchemaJson;
         AnswerKeyJson = answerKeyJson;
@@ -205,12 +234,45 @@ public sealed class Exercise : BaseEntity
         DifficultyBand = difficultyBand;
         EstimatedMinutes = estimatedMinutes;
 
-        if (ReviewStatus == AdminReviewStatus.Rejected)
+        if (ReviewStatus is AdminReviewStatus.Rejected or AdminReviewStatus.Approved)
         {
             ReviewStatus = AdminReviewStatus.PendingReview;
             RejectionReason = null;
         }
 
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Sets/clears the admin-authored schema record — see <see cref="AuthoringSchemaJson"/>.
+    /// Separate from <see cref="UpdateDraft"/> since the handler computes the split
+    /// FormSchemaJson/ScoringRulesJson first and passes both into the same save.</summary>
+    public void SetAuthoringSchema(string? authoringSchemaJson)
+    {
+        AuthoringSchemaJson = authoringSchemaJson;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>2026-08-13 backfill-only setter — corrects/enriches ScoringRulesJson (e.g. filling
+    /// in per-component feedback from a pre-Quiz-tab Exercise's legacy whole-exercise
+    /// FeedbackPlanJson, see ExerciseAuthoringSchemaBackfillSeeder) without UpdateDraft's
+    /// review-status side effect of moving Approved/Rejected back to PendingReview — this corrects
+    /// existing data, it isn't an admin edit that needs re-review.</summary>
+    public void SetScoringRulesJson(string? scoringRulesJson)
+    {
+        ScoringRulesJson = scoringRulesJson;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>2026-08-14 backfill-only setter — same shape/rationale as
+    /// <see cref="SetScoringRulesJson"/> (corrects existing data without UpdateDraft's review-status
+    /// side effect): fills in the denormalized AnswerKeyJson from data that already exists in
+    /// ScoringRulesJson. Used by <c>ExerciseAnswerKeyBackfillSeeder</c> for rows where
+    /// ScoringRulesJson was written directly (bypassing <c>IAdminUpdateExerciseHandler</c>'s own
+    /// derivation — e.g. an AI Fix All draft created before that derivation existed), leaving
+    /// AnswerKeyJson null even though real, already-verified answers exist right next to it.</summary>
+    public void SetAnswerKeyJson(string? answerKeyJson)
+    {
+        AnswerKeyJson = answerKeyJson;
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
@@ -238,6 +300,28 @@ public sealed class Exercise : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
+    /// <summary>Records the outcome of an AI Review (2026-08-13) — an on-demand audit of this
+    /// Exercise's content, run by <c>IExerciseAiReviewService</c>. Overwrites any previous review
+    /// (only the latest is kept, mirroring <see cref="Lesson.RecordAiReview"/>'s shape). Allowed at
+    /// any <see cref="ReviewStatus"/>, including Approved — this records metadata *about* the
+    /// Exercise rather than changing its content, so it never reopens review.</summary>
+    public void RecordAiReview(string verdict, string findingsJson, string provider, string? model)
+    {
+        if (string.IsNullOrWhiteSpace(verdict))
+            throw new ArgumentException("Verdict is required.", nameof(verdict));
+        if (string.IsNullOrWhiteSpace(findingsJson))
+            throw new ArgumentException("FindingsJson is required.", nameof(findingsJson));
+        if (string.IsNullOrWhiteSpace(provider))
+            throw new ArgumentException("Provider is required.", nameof(provider));
+
+        AiReviewVerdict = verdict.Trim();
+        AiReviewFindingsJson = findingsJson;
+        AiReviewProvider = provider.Trim();
+        AiReviewModel = model?.Trim();
+        AiReviewedAtUtc = DateTimeOffset.UtcNow;
+        // Deliberately does not touch UpdatedAtUtc — see Lesson.RecordAiReview's own comment.
+    }
+
     public void Archive()
     {
         IsArchived = true;
@@ -250,13 +334,17 @@ public sealed class Exercise : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
+    /// <summary><paramref name="instructions"/> is only validated on Create (the constructor
+    /// passes it — every new Exercise needs some seed instructions text to embed into its schema,
+    /// see <see cref="EnsureInstructionsEmbedded"/>); <see cref="UpdateDraft"/> omits it entirely
+    /// since it no longer takes a separate instructions value — see that method's own doc comment.</summary>
     private static void ValidateAuthorableFields(
-        string title, string instructions, string activityType,
-        string? cefrLevel, int? difficultyBand, int? estimatedMinutes)
+        string title, string activityType,
+        string? cefrLevel, int? difficultyBand, int? estimatedMinutes, string? instructions = null)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new ArgumentException("Title is required.", nameof(title));
-        if (string.IsNullOrWhiteSpace(instructions))
+        if (instructions is not null && string.IsNullOrWhiteSpace(instructions))
             throw new ArgumentException("Instructions is required.", nameof(instructions));
         if (string.IsNullOrWhiteSpace(activityType))
             throw new ArgumentException("ActivityType is required.", nameof(activityType));
@@ -266,5 +354,39 @@ public sealed class Exercise : BaseEntity
             throw new ArgumentOutOfRangeException(nameof(difficultyBand), "DifficultyBand must be between 1 and 5.");
         if (estimatedMinutes is < 0)
             throw new ArgumentOutOfRangeException(nameof(estimatedMinutes), "EstimatedMinutes must be >= 0.");
+    }
+
+    /// <summary>2026-08-13 — ensures the schema has a `key:"instructions"` content component
+    /// (idempotent: a no-op if one already exists, which every current Compose* generator already
+    /// authors) so a newly-created Exercise's instructions text lives in exactly one place —
+    /// FormSchemaJson — instead of a separate stored field the student page rendered a second time.
+    /// Malformed/non-object schemas are left untouched (ExerciseRepairService/the schema
+    /// validator's territory, not this constructor's).</summary>
+    private static string? EnsureInstructionsEmbedded(string? formSchemaJson, string instructions)
+    {
+        if (string.IsNullOrWhiteSpace(formSchemaJson)) return formSchemaJson;
+
+        try
+        {
+            if (JsonNode.Parse(formSchemaJson) is not JsonObject root || root["components"] is not JsonArray components)
+                return formSchemaJson;
+
+            var alreadyPresent = components.Any(c =>
+                c is JsonObject co && co["key"] is JsonValue kv && kv.TryGetValue<string>(out var k) && k == "instructions");
+            if (alreadyPresent) return formSchemaJson;
+
+            var escaped = System.Net.WebUtility.HtmlEncode(instructions.Trim());
+            components.Insert(0, new JsonObject
+            {
+                ["type"] = "content",
+                ["key"] = "instructions",
+                ["html"] = $"<p>{escaped}</p>",
+            });
+            return root.ToJsonString();
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return formSchemaJson;
+        }
     }
 }

@@ -5,17 +5,21 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import { ExerciseDto } from '../../../core/models/admin-exercise.models';
 import { FormioBuilderComponent } from '../../../shared/formio/formio-builder.component';
+import { FormioRendererComponent } from '../../../shared/formio/formio-renderer.component';
+import { countScoredComponents, finalizeQuizAnnotations } from '../../../shared/formio/quiz-scoring-rule.model';
 import {
   SpAdminAlertComponent,
   SpAdminButtonComponent,
+  SpAdminCardComponent,
   SpAdminErrorStateComponent,
   SpAdminFormFieldComponent,
   SpAdminInputComponent,
   SpAdminLoadingStateComponent,
+  SpAdminModalComponent,
   SpAdminNumberInputComponent,
   SpAdminPageBodyComponent,
   SpAdminPageHeaderComponent,
-  SpAdminSectionCardComponent,
+  SpAdminSectionHeaderComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
 
@@ -32,6 +36,19 @@ function parseJsonArray(json: string | null | undefined): string[] {
 /**
  * Phase K5 — Exercise edit as its own routed page (/admin/exercises/:id/edit), replacing the
  * earlier in-place modal.
+ *
+ * 2026-08-12 — redesigned to mirror admin-lesson-edit's card layout (sp-admin-card +
+ * sp-admin-section-header, a Classification card with a 3-col CEFR/Skill/Subskill row) instead of
+ * the older flat sp-admin-section-card blocks, and added a "Preview as Student" modal for the live
+ * unsaved form draft, matching the Lesson edit page's own "View as Student" action.
+ *
+ * 2026-08-12 — wired up the Form.io builder's Quiz tab (already shared with Placement/Onboarding,
+ * but never connected here): the builder now seeds from the saved authoringSchemaJson (falling
+ * back to formSchemaJson for Exercises authored before this existed) and Save sends the
+ * finalized authoring schema as authoringSchemaJson — the backend's IFormIoQuizSchemaSplitter is
+ * the sole authority that derives the student-safe formSchemaJson + backend-only scoringRulesJson
+ * from it, same as AdminUpdatePlacementItemHandler. Setting a correct answer in the builder used
+ * to silently do nothing; it now actually saves.
  */
 @Component({
   selector: 'app-admin-exercise-edit',
@@ -41,16 +58,19 @@ function parseJsonArray(json: string | null | undefined): string[] {
     FormsModule,
     SpAdminAlertComponent,
     SpAdminButtonComponent,
+    SpAdminCardComponent,
     SpAdminErrorStateComponent,
     SpAdminFormFieldComponent,
     SpAdminInputComponent,
     SpAdminLoadingStateComponent,
+    SpAdminModalComponent,
     SpAdminNumberInputComponent,
     SpAdminPageBodyComponent,
     SpAdminPageHeaderComponent,
-    SpAdminSectionCardComponent,
+    SpAdminSectionHeaderComponent,
     SpAdminTextareaComponent,
     FormioBuilderComponent,
+    FormioRendererComponent,
   ],
   templateUrl: './admin-exercise-edit.component.html',
 })
@@ -63,7 +83,6 @@ export class AdminExerciseEditComponent implements OnInit {
 
   title = '';
   description = '';
-  instructions = '';
   cefrLevel = '';
   skill = '';
   subskill = '';
@@ -73,6 +92,19 @@ export class AdminExerciseEditComponent implements OnInit {
   estimatedMinutes: number | null = null;
 
   formSchema: any = null;
+
+  // ── Preview as Student (2026-08-12) — same read-only formio-renderer the detail page's own
+  // preview uses, but against this form's in-progress `formSchema` rather than a saved Exercise.
+  // No scoring/submit here — there's no saved answer key to score an unsaved draft against; it's
+  // purely a "does this render the way I expect" check before Save.
+  previewModalOpen = signal(false);
+  previewSchema = signal<any>(null);
+
+  openPreview(): void {
+    this.previewSchema.set(this.formSchema);
+    this.previewModalOpen.set(true);
+  }
+  closePreview(): void { this.previewModalOpen.set(false); }
 
   constructor(
     private exerciseSvc: AdminExerciseService,
@@ -95,7 +127,6 @@ export class AdminExerciseEditComponent implements OnInit {
         this.item = item;
         this.title = item.title;
         this.description = item.description ?? '';
-        this.instructions = item.instructions;
         this.cefrLevel = item.cefrLevel ?? '';
         this.skill = item.skill ?? '';
         this.subskill = item.subskill ?? '';
@@ -103,8 +134,12 @@ export class AdminExerciseEditComponent implements OnInit {
         this.focusTagsDraft = parseJsonArray(item.focusTagsJson).join(', ');
         this.difficultyBand = item.difficultyBand;
         this.estimatedMinutes = item.estimatedMinutes;
+        // 2026-08-12 — seed from the admin-authored schema (carries the Quiz tab's per-component
+        // answers) when present, falling back to the student-safe formSchemaJson for Exercises
+        // saved before authoringSchemaJson existed — same fallback admin-placement-item-editor uses.
+        const seedSchema = item.authoringSchemaJson ?? item.formSchemaJson;
         try {
-          this.formSchema = item.formSchemaJson ? JSON.parse(item.formSchemaJson) : { display: 'form', components: [] };
+          this.formSchema = seedSchema ? JSON.parse(seedSchema) : { display: 'form', components: [] };
         } catch {
           this.formSchema = { display: 'form', components: [] };
         }
@@ -117,6 +152,12 @@ export class AdminExerciseEditComponent implements OnInit {
     this.formSchema = schema;
   }
 
+  /** "X of Y questions scored" — surfaced under the Form card so the admin can tell at a glance
+   *  whether they've actually set correct answers via the Quiz tab before saving. */
+  scoredSummary(): { scored: number; total: number } {
+    return countScoredComponents(this.formSchema);
+  }
+
   cancel(): void {
     this.router.navigateByUrl(`/admin/exercises/${this.itemId}`);
   }
@@ -127,21 +168,23 @@ export class AdminExerciseEditComponent implements OnInit {
 
   save(): void {
     if (!this.item) return;
-    if (!this.title.trim() || !this.instructions.trim()) {
-      this.error.set('Title and Instructions are required.');
+    if (!this.title.trim()) {
+      this.error.set('Title is required.');
       return;
     }
     this.saving.set(true);
     this.error.set('');
+    const authoringSchema = finalizeQuizAnnotations(this.formSchema);
     this.exerciseSvc.update(this.item.id, {
       title: this.title.trim(),
-      instructions: this.instructions.trim(),
       description: this.description.trim() || null,
-      // Full-replace PUT — formSchemaJson is the only one of these four editable in this UI so
-      // far; the other three must be passed through unchanged or the backend would null them out.
-      formSchemaJson: this.formSchema ? JSON.stringify(this.formSchema) : null,
+      // 2026-08-12 — authoringSchemaJson is now the source of truth for formSchemaJson/
+      // scoringRulesJson: the backend splits it (IFormIoQuizSchemaSplitter) into the student-safe
+      // schema + backend-only scoring rules, so those two are no longer sent from here.
+      // answerKeyJson/feedbackPlanJson aren't editable in this UI yet — pass through unchanged or
+      // the backend's full-replace PUT would null them out.
+      authoringSchemaJson: JSON.stringify(authoringSchema),
       answerKeyJson: this.item.answerKeyJson,
-      scoringRulesJson: this.item.scoringRulesJson,
       feedbackPlanJson: this.item.feedbackPlanJson,
       cefrLevel: this.cefrLevel.trim() || null,
       skill: this.skill.trim() || null,

@@ -1,0 +1,203 @@
+[
+  {
+    "skillGraphNodeKey": "vocabulary.clothes.clothing_items",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 10 clothing items (5 in the top row, 5 in the bottom row), each with its correctly spelled English name printed clearly in bold black text directly underneath it: a hat, a skirt, socks, a sweater, shorts, a T-shirt, jeans, a dress, a jacket, shoes — exactly these 10 items, this order, this exact spelling, no typos, no extra items. IMPORTANT: keep every item and its label fully inside the canvas with a visible margin on all four sides. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["a hat", "a skirt", "socks", "a sweater", "shorts", "a T-shirt", "jeans", "a dress", "a jacket", "shoes"],
+    "tags": ["aef-starter", "vocabulary", "clothes"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.countries_and_nationalities.countries",
+    "mediaType": "Image",
+    "sourceText": "A tidy grid of exactly 8 national flags (4 in the top row, 4 in the bottom row) — the real flags of Brazil, China, Mexico, the United States, Turkey, Japan, Italy, and Spain, in that order — each with the correct country's English name correctly spelled and clearly printed in bold black text directly underneath it. Each flag must be that country's real, correct flag design. IMPORTANT: draw Brazil's flag with a completely plain solid dark-blue circle in the center — no banner, no stars, no text or lettering of any kind inside the circle. Do not add any other text to any flag itself — only the country name label below each flag. Keep every flag and its label fully inside the canvas with a visible margin. Clean, flat, textbook-illustration style, white background.",
+    "captionItems": ["Brazil", "China", "Mexico", "the United States", "Turkey", "Japan", "Italy", "Spain"],
+    "tags": ["aef-starter", "vocabulary", "countries"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.countries_and_nationalities.nationalities",
+    "mediaType": "Image",
+    "sourceText": "A tidy grid of exactly 7 national flags (4 in the top row, 3 in the bottom row) — the real flags of Argentina, Brazil, Chile, Japan, Canada, South Korea, and Saudi Arabia, in that order — each with the correct English nationality adjective (not the country name) correctly spelled and clearly printed in bold black text directly underneath it: Argentinian, Brazilian, Chilean, Japanese, Canadian, Korean, Saudi — exactly these 7 labels, this order, this exact spelling, no typos. Every single flag, including Japan's, must be drawn as a solid rectangle with a visible thin gray border outline — Japan's flag is a white rectangle (with that border so it stays visible against the white page) with one solid red circle centered on it, NOT a bare red circle floating with no rectangle. Each flag must be that country's real, correct flag design. Do not add any other text to any flag itself — only the nationality label below each flag. Keep every flag and its label fully inside the canvas with a visible margin. Clean, flat, textbook-illustration style, white background.",
+    "captionItems": ["Argentinian", "Brazilian", "Chilean", "Japanese", "Canadian", "Korean", "Saudi"],
+    "tags": ["aef-starter", "vocabulary", "nationalities"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.daily_routine.a_typical_day",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 6 simple daily-routine scenes (3 in the top row, 3 in the bottom row), each a small flat-illustration icon of a person doing that action, with its correctly spelled English phrase printed clearly in bold black text directly underneath it: wake up, eat breakfast, go to work, eat lunch, exercise, go to sleep — exactly these 6 phrases, this order, this exact spelling, no typos, no extra scenes. Before finishing, re-check every label's spelling letter by letter. Keep every icon and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["wake up", "eat breakfast", "go to work", "eat lunch", "exercise", "go to sleep"],
+    "tags": ["aef-starter", "vocabulary", "daily-routine"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.descriptive.colors_and_common_adjectives",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 5 solid color swatches, side by side, left to right, each with its correctly spelled English color name printed clearly in bold black text directly underneath it: red, blue, green, yellow, black — exactly these 5 colors in this exact order, each appearing only once. Spell each label exactly as given, letter by letter: R-E-D, B-L-U-E, G-R-E-E-N, Y-E-L-L-O-W (six letters: Y, E, L, L, O, W — do not drop any letter), B-L-A-C-K. Before finishing, re-read every label and confirm it matches exactly, especially YELLOW which must have all six letters. Clean flat textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["red", "blue", "green", "yellow", "black"],
+    "tags": ["aef-starter", "vocabulary", "colors"],
+    "part": "1"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.descriptive.colors_and_common_adjectives",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 5 solid color swatches, side by side, left to right, each with its correctly spelled English color name printed clearly in bold black text directly underneath it: white, orange, purple, pink, brown — exactly these 5 colors in this exact order, each appearing only once. Give the white swatch a thin light-gray outline so it stays visible against the white page background. Clean flat textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["white", "orange", "purple", "pink", "brown"],
+    "tags": ["aef-starter", "vocabulary", "colors"],
+    "part": "2"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.entertainment.kinds_of_movies",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 6 simple flat-illustration icons (3 in the top row, 3 in the bottom row), pure symbols only — no lettering, no logos, no banners, no title text baked into the icon artwork itself — each icon with its correctly spelled English genre name printed clearly in bold black text directly underneath it as the ONLY text in the image: a comedy/theater mask (smiling face split mask) labeled \"comedy\", an explosion/action burst shape labeled \"action\", a spooky dark tree with a knife labeled \"horror\", two overlapping hearts with a rose labeled \"romance\", a planet with rings in space labeled \"science fiction\", a paintbrush drawing a cartoon star labeled \"animation\" — exactly these 6 labels, this order, this exact spelling, no typos. Keep every icon and its label fully inside the canvas with a visible margin. Clean, colorful, minimal icon style, white background.",
+    "captionItems": ["comedy", "action", "horror", "romance", "science fiction", "animation"],
+    "tags": ["aef-starter", "vocabulary", "movies"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.everyday_objects.small_things",
+    "mediaType": "Image",
+    "sourceText": "A flat-illustration flat-lay grid of exactly 8 small everyday carry items (4 in the top row, 4 in the bottom row), each with its correctly spelled English name printed clearly in bold black text directly underneath it: a phone, keys, a wallet, sunglasses, headphones, a watch, a water bottle, an umbrella — exactly these 8 items, this order, this exact spelling, no typos. IMPORTANT: keep every item and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["a phone", "keys", "a wallet", "sunglasses", "headphones", "a watch", "a water bottle", "an umbrella"],
+    "tags": ["aef-starter", "vocabulary", "everyday-objects"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.everyday_objects.souvenirs",
+    "mediaType": "Image",
+    "sourceText": "A flat-illustration flat-lay of EXACTLY 6 typical travel souvenirs, no more, no fewer, each with its correctly spelled English name printed clearly in bold black text directly underneath it: 1) a postcard (a rectangular picture card), 2) a fridge magnet (a small round or square magnet), 3) a small souvenir statue/figurine (a miniature statue of a person or landmark, standing upright, clearly different from a scarf), 4) a folded scarf (a long fabric strip with a pattern), 5) a mug (a cup with a handle), 6) a keychain (a small ring with a charm hanging from it). Before finishing, count the items and confirm there are exactly 6, each one visually distinct and matching its own label. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["a postcard", "a magnet", "a small statue", "a scarf", "a mug", "a keychain"],
+    "tags": ["aef-starter", "vocabulary", "souvenirs"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.food_and_drink.everyday_food_and_drink",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 5 everyday food and drink items, side by side, left to right, each a simple flat-illustration icon rendered in solid, fully opaque, vivid colors (no faded, washed-out, or low-contrast icons — every icon must be as bold and saturated as the others), with its correctly spelled English name printed clearly in bold black text directly underneath it, in this exact order, each appearing only once: coffee (a solid brown/white cup with steam lines), water (a solid light-blue glass of water), milk (a solid white carton or glass of milk with a light gray outline so it stays visible), orange juice (a solid orange glass of juice), a salad (a bowl of mixed green salad). Before finishing, confirm all 5 icons are equally bold and vivid, none faded or pale, and every label spelled correctly. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["coffee", "water", "milk", "orange juice", "a salad"],
+    "tags": ["aef-starter", "vocabulary", "food-and-drink"],
+    "part": "1"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.food_and_drink.everyday_food_and_drink",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 5 everyday food items, side by side, left to right, each a simple flat-illustration icon with its correctly spelled English name printed clearly in bold black text directly underneath it, in this exact order, each appearing only once: bread (a loaf of bread), an apple (a single red apple), rice (a bowl of white rice), chicken (a cooked chicken leg/piece), cheese (a wedge of yellow cheese). Before finishing, confirm there are exactly 5 items, none duplicated, none missing, and every label spelled correctly. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["bread", "an apple", "rice", "chicken", "cheese"],
+    "tags": ["aef-starter", "vocabulary", "food-and-drink"],
+    "part": "2"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.free_time.activities",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 8 free-time activity scenes (4 in the top row, 4 in the bottom row), each a small flat-illustration icon of a person doing that activity, with its correctly spelled English phrase printed clearly in bold black text directly underneath it: swimming, reading, playing soccer, cooking, painting, cycling, listening to music, playing video games — exactly these 8 phrases, this order, this exact spelling, no typos, no duplicated or repeated words in any label. Before finishing, re-read every label word by word and confirm no word is duplicated, especially \"listening to music\" (three words only: listening, to, music — not \"listening to to music\"). Keep every icon and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["swimming", "reading", "playing soccer", "cooking", "painting", "cycling", "listening to music", "playing video games"],
+    "tags": ["aef-starter", "vocabulary", "free-time"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.hotels.hotel_facilities",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 6 hotel facility icons (3 in the top row, 3 in the bottom row), each a simple flat-illustration icon, with its correctly spelled English name printed clearly in bold black text directly underneath it: reception (a front desk with a bell), swimming pool (a pool with water), restaurant (a table with plate and cutlery), elevator (an elevator door with up/down arrows), gym (a dumbbell), room (a bed in a room) — exactly these 6 items, this order, this exact spelling, no typos. Keep every icon and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["reception", "swimming pool", "restaurant", "elevator", "gym", "room"],
+    "tags": ["aef-starter", "vocabulary", "hotels"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.numbers.eleven_to_hundred_and_phone_numbers",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 7 flashcards (4 in the top row, 3 in the bottom row). Each card shows ONE large bold numeral only, nothing else written on the card: 11, 12, 20, 30, 50, 75, 100 — exactly these 7 numbers, this order, no words or spelled-out text on any card. Clean, colorful, minimal flat-design textbook-illustration style, bold legible numerals, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["11 — eleven", "12 — twelve", "20 — twenty", "30 — thirty", "50 — fifty", "75 — seventy-five", "100 — one hundred"],
+    "tags": ["aef-starter", "vocabulary", "numbers"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.numbers.zero_to_ten",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 6 flashcards, side by side, left to right. Each card shows ONE large bold numeral only, nothing else written on the card: 0, 1, 2, 3, 4, 5 — exactly these 6 numbers in this exact order, none skipped, none repeated. Clean, colorful, minimal flat-design textbook-illustration style, bold legible numerals, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["0 — zero", "1 — one", "2 — two", "3 — three", "4 — four", "5 — five"],
+    "tags": ["aef-starter", "vocabulary", "numbers"],
+    "part": "1"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.numbers.zero_to_ten",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 5 flashcards, side by side, left to right. Each card shows ONE large bold numeral only, nothing else written on the card: 6, 7, 8, 9, 10 — exactly these 5 numbers in this exact order, none skipped, none repeated. Clean, colorful, minimal flat-design textbook-illustration style, bold legible numerals, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["6 — six", "7 — seven", "8 — eight", "9 — nine", "10 — ten"],
+    "tags": ["aef-starter", "vocabulary", "numbers"],
+    "part": "2"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.people_and_family.family_members",
+    "mediaType": "Image",
+    "sourceText": "A simple flat-illustration family tree diagram with exactly 7 figures arranged in 3 generation rows connected by simple lines, each figure with its correctly spelled English family-role name printed clearly in bold black text directly underneath it: top row has 2 figures (grandmother, grandfather); middle row has 2 figures (mother, father); bottom row has 3 figures (sister, brother, child) — exactly 7 figures total, none missing, none duplicated. Each label is a SINGLE WORD with NO hyphen and NO space in the middle: print \"GRANDMOTHER\" as one continuous word (not \"GRAND-MOTHER\" or \"GRAND MOTHER\"), and print \"GRANDFATHER\" as one continuous word (not \"GRAND-FATHER\" or \"GRAND FATHER\"). Before finishing, re-read every label and confirm none contains a hyphen or extra space. Friendly cartoon style, no realistic faces. Keep every figure and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["grandmother", "grandfather", "mother", "father", "sister", "brother", "child"],
+    "tags": ["aef-starter", "vocabulary", "family"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.places_in_town.common_places",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 8 simple symbolic icons (4 in the top row, 4 in the bottom row; no buildings or storefronts — just the symbol, like a map legend), each with its correctly spelled English name printed clearly in bold black text directly underneath it, in this order: a dollar-coin symbol (a bank), a shopping cart (a supermarket), a tree and bench (a park), a red cross (a hospital), a graduation cap (a school), a crossed fork and knife (a restaurant), a train silhouette (a train station), a simple bed (a hotel) — exactly these 8 labels, this order, this exact spelling, no typos. Keep every icon and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["a bank", "a supermarket", "a park", "a hospital", "a school", "a restaurant", "a train station", "a hotel"],
+    "tags": ["aef-starter", "vocabulary", "places"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.months_and_ordinal_numbers",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 3 identical snowflake icons, side by side, left to right, each with its correctly spelled English month name printed clearly in bold black text directly underneath it, in this exact order: December, January, February — exactly these 3 labels, each appearing only once. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["December", "January", "February"],
+    "tags": ["aef-starter", "vocabulary", "months"],
+    "part": "1"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.months_and_ordinal_numbers",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 3 identical flower/bud icons, side by side, left to right, each with its correctly spelled English month name printed clearly in bold black text directly underneath it, in this exact order: March, April, May — exactly these 3 labels, each appearing only once. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["March", "April", "May"],
+    "tags": ["aef-starter", "vocabulary", "months"],
+    "part": "2"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.months_and_ordinal_numbers",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 3 identical bright-sun icons, side by side, left to right, each with its correctly spelled English month name printed clearly in bold black text directly underneath it, in this exact order: June, July, August — exactly these 3 labels, each appearing only once. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["June", "July", "August"],
+    "tags": ["aef-starter", "vocabulary", "months"],
+    "part": "3"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.months_and_ordinal_numbers",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 3 identical falling-leaf icons, side by side, left to right, each with its correctly spelled English month name printed clearly in bold black text directly underneath it, in this exact order: September, October, November — exactly these 3 labels, each appearing only once. Before finishing, re-check the spelling of SEPTEMBER letter by letter. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["September", "October", "November"],
+    "tags": ["aef-starter", "vocabulary", "months"],
+    "part": "4"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.saying_how_you_feel",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 8 simple flat-illustration emoji-style round faces (4 in the top row, 4 in the bottom row), each with its correctly spelled English feeling word printed clearly in bold black text directly underneath it, each face using only simple eyes/eyebrows/mouth shapes (no extra props like food, clouds, sparkles, or punctuation marks near the faces), each with a clearly distinct expression: happy (big smile), sad (frown, tear), tired (droopy half-closed eyes), angry (furrowed eyebrows, gritted teeth), hungry (open mouth, longing eyes), excited (wide open eyes, big open-mouth smile), worried (raised inner eyebrows, small frown), relaxed (closed eyes, gentle smile) — exactly these 8 labels, this order, this exact spelling, no typos, no duplicates. Keep every face and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["happy", "sad", "tired", "angry", "hungry", "excited", "worried", "relaxed"],
+    "tags": ["aef-starter", "vocabulary", "feelings"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_and_feelings.telling_the_time",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 6 simple flat-illustration analog clock faces (plain tick marks, no numerals on the clock face itself), each with its digital time printed in small plain text directly underneath it, matching the hands shown: a clock with hands at 3:00 and the text \"3:00\" below it; a clock with hands at 7:30 and the text \"7:30\" below it; a clock with hands at 8:45 and the text \"8:45\" below it; a clock with hands at 10:15 and the text \"10:15\" below it; a clock with hands at 12:00, a small sun icon, and the text \"12:00\" below it; a clock with hands at 12:00, a small moon-and-stars icon, and the text \"12:00\" below it. The small digital time text is the only text allowed anywhere in the image — no other words or labels. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin, nothing cut off.",
+    "captionItems": ["3:00 — three o'clock", "7:30 — half past seven", "8:45 — a quarter to nine", "10:15 — ten fifteen", "12:00 (sun) — noon", "12:00 (moon) — midnight"],
+    "tags": ["aef-starter", "vocabulary", "time"]
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_expressions.days_of_week",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 5 identical briefcase icons, side by side, left to right, each with its correctly spelled English weekday name printed clearly in bold black text directly underneath it, in this exact order: Monday, Tuesday, Wednesday, Thursday, Friday. The third label is the single hardest word to spell in English and must be rendered EXACTLY as this sequence of letters, one at a time: W then E then D then N then E then S then D then A then Y — spelling WEDNESDAY. Do not render it as WEDONSDAY, WEDNSEDAY, WEDENSBAY, or any other variant — only WEDNESDAY, 9 letters: W(1) E(2) D(3) N(4) E(5) S(6) D(7) A(8) Y(9). Before finishing, zoom into the third label and verify it has exactly these 9 letters in exactly this order. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    "tags": ["aef-starter", "vocabulary", "days"],
+    "part": "1"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.time_expressions.days_of_week",
+    "mediaType": "Image",
+    "sourceText": "A row of exactly 2 identical lounge-chair-in-the-sun icons, side by side, left to right, each with its correctly spelled English weekend-day name printed clearly in bold black text directly underneath it, in this exact order: Saturday, Sunday — exactly these 2 labels, each appearing only once. Before finishing, re-read every label letter by letter, especially S-A-T-U-R-D-A-Y. Clean, colorful, minimal textbook-illustration style, white background, keep everything inside the canvas with a visible margin.",
+    "captionItems": ["Saturday", "Sunday"],
+    "tags": ["aef-starter", "vocabulary", "days"],
+    "part": "2"
+  },
+  {
+    "skillGraphNodeKey": "vocabulary.work.jobs_and_places_of_work",
+    "mediaType": "Image",
+    "sourceText": "A grid of exactly 8 people in different job uniforms (4 in the top row, 4 in the bottom row), each holding one small plain tool where noted, each with its correctly spelled English job title printed clearly in bold black text directly underneath it, in this order: a taxi driver (standing by a taxi car), a teacher (holding a book), a doctor (holding a stethoscope), a nurse (wearing a nurse cap, holding a clipboard), a waiter (holding a serving tray), a police officer, a salesperson (holding a shopping bag), a factory worker (wearing a hard hat) — exactly these 8 labels, this order, this exact spelling, no typos. No buildings or signage in the background. Friendly cartoon style, no realistic faces. Keep every figure and its label fully inside the canvas with a visible margin. Clean, colorful, minimal textbook-illustration style, white background.",
+    "captionItems": ["a taxi driver", "a teacher", "a doctor", "a nurse", "a waiter", "a police officer", "a salesperson", "a factory worker"],
+    "tags": ["aef-starter", "vocabulary", "jobs"]
+  }
+]

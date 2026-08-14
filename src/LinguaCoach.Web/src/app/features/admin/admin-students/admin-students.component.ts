@@ -24,6 +24,7 @@ import {
   SpAdminSlideOverComponent,
   SpAdminTableActionsComponent,
   SpAdminTableComponent,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
 import { SpAdminNativeSelectComponent, SpAdminNativeSelectOption } from '../../../design-system/admin/components/native-select/sp-admin-native-select.component';
@@ -70,6 +71,7 @@ interface StudentEditForm {
     SpAdminSlideOverComponent,
     SpAdminTableActionsComponent,
     SpAdminTableComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
   ],
 })

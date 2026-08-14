@@ -569,6 +569,27 @@ public sealed class AdminSkillGraphController : ControllerBase
             return BadRequest(new { error = ex.Message });
         }
 
+        // 2026-08-12 fix — a node hand-typed here by an admin through a validated CEFR-level
+        // dropdown IS direct human confirmation of that level, the exact bar CefrConfidence.Curated
+        // describes; leaving it at the constructor's Unknown default (meant for AI-drafted/imported
+        // nodes awaiting the separate GSG-1 classification pass) made every admin-authored node's
+        // "Node details" panel show a permanent, never-resolvable "CEFR provenance: unknown"
+        // regardless of how it was actually authored.
+        //
+        // NodeType/RoutingEligible: given a ParentNodeId, this node is unambiguously a leaf (the
+        // Lesson.AssignToLeaf target) — classify Skill/routing-eligible, same rule the 2026-08-12
+        // backfill applied to the existing 617-node dataset (which came out 106 Skill leaves / 42
+        // Concept containers / 0 Topic-of-topics — real container nesting two deep never actually
+        // occurs in this graph). A parentless node is classified Concept (not yet routing-eligible)
+        // rather than left Unclassified — it has no children yet by definition (it was JUST
+        // created), so Topic-vs-Concept can't be told apart at this moment either way, and Concept
+        // is what every real parentless container in the existing graph turned out to be.
+        var isLeaf = request.ParentNodeId is not null;
+        node.SetProvenanceAndType(
+            CefrConfidence.Curated, "hand_authored",
+            isLeaf ? SkillGraphNodeType.Skill : SkillGraphNodeType.Concept,
+            routingEligible: isLeaf);
+
         // Container/leaf hierarchy (2026-07-24) — a brand-new node has no children of its own yet,
         // so the only real guard is "does the requested parent exist", checked up front before the
         // node is even created (unlike AssignParent's post-hoc cycle check, which a fresh node can

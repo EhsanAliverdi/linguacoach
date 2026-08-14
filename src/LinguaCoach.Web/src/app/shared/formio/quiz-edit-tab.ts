@@ -30,10 +30,61 @@ const POINTS_FIELD = {
   conditional: ENABLED_CONDITIONAL,
 };
 
+/** 2026-08-12 — per-question feedback, authored right here instead of a separate raw-JSON
+ *  "Feedback plan" field nobody could safely edit. Optional; backend-only (never sent to
+ *  students), read at admin-preview-scoring time via ComponentFeedbackResolver. */
+const FEEDBACK_FIELDS = [
+  {
+    type: 'textarea',
+    input: true,
+    key: 'quiz.rule.correctFeedback',
+    label: 'Feedback when correct',
+    placeholder: 'Optional — shown to the student if this answer is right',
+    rows: 2,
+    weight: 30,
+    conditional: ENABLED_CONDITIONAL,
+  },
+  {
+    type: 'textarea',
+    input: true,
+    key: 'quiz.rule.incorrectFeedback',
+    label: 'Feedback when incorrect',
+    placeholder: 'Optional — shown to the student if this answer is wrong',
+    rows: 2,
+    weight: 31,
+    conditional: ENABLED_CONDITIONAL,
+  },
+];
+
 /** Reads the component's own already-authored option values (the "Values" datagrid on the Data
  * tab) into a select/selectboxes picker, via Form.io's dataSrc:'custom' mechanism — `data` in the
  * custom script is the whole edit-form's data model, of which "values" is a sibling property. */
 const VALUES_DATA_SRC = { custom: 'values = data.values || [];' };
+
+/** 2026-08-13 — per-wrong-option feedback (single/multiple choice only): a row per option the
+ *  admin wants a specific message for; any option left out falls back to "Feedback when
+ *  incorrect" below. Datagrid rows are `{value, feedback}`; finalizeQuizAnnotations
+ *  (quiz-scoring-rule.model.ts) collapses them into the `Record<string,string>` shape actually
+ *  saved (ComponentScoringRule.OptionFeedback) right before Save. */
+const OPTION_FEEDBACK_GRID = {
+  type: 'datagrid',
+  input: true,
+  key: 'quiz.rule.optionFeedback',
+  label: 'Feedback per wrong answer (optional)',
+  tooltip: 'Add a row per option to give specific feedback when the student picks it. Any option left out uses "Feedback when incorrect" above.',
+  weight: 32,
+  addAnother: 'Add option feedback',
+  conditional: ENABLED_CONDITIONAL,
+  components: [
+    {
+      type: 'select', input: true, key: 'value', label: 'Option', dataSrc: 'custom',
+      valueProperty: 'value', data: VALUES_DATA_SRC, weight: 0,
+    },
+    {
+      type: 'textarea', input: true, key: 'feedback', label: 'Feedback', rows: 2, weight: 10,
+    },
+  ],
+};
 
 function quizTab(components: unknown[]) {
   return { key: 'quiz', label: 'Quiz', weight: 15, components };
@@ -53,6 +104,8 @@ const SINGLE_CHOICE_TAB = quizTab([
     conditional: ENABLED_CONDITIONAL,
   },
   POINTS_FIELD,
+  ...FEEDBACK_FIELDS,
+  OPTION_FEEDBACK_GRID,
 ]);
 
 const MULTIPLE_CHOICE_TAB = quizTab([
@@ -69,6 +122,8 @@ const MULTIPLE_CHOICE_TAB = quizTab([
     conditional: ENABLED_CONDITIONAL,
   },
   POINTS_FIELD,
+  ...FEEDBACK_FIELDS,
+  OPTION_FEEDBACK_GRID,
 ]);
 
 const CHECKBOX_TAB = quizTab([
@@ -84,6 +139,7 @@ const CHECKBOX_TAB = quizTab([
     conditional: ENABLED_CONDITIONAL,
   },
   POINTS_FIELD,
+  ...FEEDBACK_FIELDS,
 ]);
 
 const TEXT_TAB = quizTab([
@@ -113,6 +169,7 @@ const TEXT_TAB = quizTab([
     conditional: ENABLED_CONDITIONAL,
   },
   POINTS_FIELD,
+  ...FEEDBACK_FIELDS,
 ]);
 
 /** Each value here becomes `extend` in Form.io's `Component.form.js`
@@ -128,4 +185,8 @@ export const QUIZ_EDIT_FORM_OVERRIDES = {
   checkbox: [CHECKBOX_TAB],
   textfield: [TEXT_TAB],
   textarea: [TEXT_TAB],
+  // spellingDrill's "Correct answer" is the whole word (e.g. "Kim") — the same TEXT_TAB a
+  // textfield uses; the backend derives its letterCount from this at save time (see
+  // FormIoQuizAnnotationCodec.WalkComponentSplit's spellingDrill special-case).
+  spellingDrill: [TEXT_TAB],
 };

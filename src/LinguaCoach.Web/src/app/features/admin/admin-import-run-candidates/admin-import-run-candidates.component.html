@@ -461,7 +461,7 @@
         }
         @case ('ActivityTemplateCandidate') {
           @if (p.renderedPreviewModel.studentVisibleFormIoSchemaJson) {
-            <app-formio-renderer [schema]="parsedFormIoSchema(p.renderedPreviewModel.studentVisibleFormIoSchemaJson)" [disabled]="true" />
+            <app-formio-renderer [schema]="parsedFormIoSchema(p.renderedPreviewModel.studentVisibleFormIoSchemaJson)" [disabled]="true" [showQuestionNumbers]="true" />
           } @else {
             <sp-admin-empty-state title="No student-safe schema available" message="This candidate's Form.io schema could not be rendered — see the warnings above." />
           }

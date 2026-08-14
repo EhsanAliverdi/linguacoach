@@ -139,14 +139,17 @@ public sealed class LessonCommandHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Editing_an_approved_lesson_is_blocked()
+    public async Task Editing_an_approved_lesson_succeeds_and_stays_approved()
     {
+        // 2026-08-07: admins may correct an approved Lesson's content directly (e.g. a typo or a
+        // content mismatch found after approval) without rejecting and resubmitting it first.
         var created = await _createHandler.HandleAsync(ManualCommand());
         await _approveHandler.HandleAsync(new ApproveLessonCommand(created.Id, null));
 
-        var act = async () => await _updateHandler.HandleAsync(new UpdateLessonCommand(
+        var updated = await _updateHandler.HandleAsync(new UpdateLessonCommand(
             created.Id, "New title", "New body.", null, null, null, null, null, null, null, null, null, null));
 
-        await act.Should().ThrowAsync<LessonValidationException>();
+        updated.Title.Should().Be("New title");
+        updated.ReviewStatus.Should().Be("Approved");
     }
 }

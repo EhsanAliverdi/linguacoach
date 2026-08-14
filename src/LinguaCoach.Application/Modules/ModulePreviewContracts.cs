@@ -58,7 +58,9 @@ public sealed record ModulePreviewComponentResult(
     string ComponentKey,
     bool IsCorrect,
     double PointsEarned,
-    double MaxPoints);
+    double MaxPoints,
+    /// <summary>2026-08-13 — see FormIo.ComponentFeedbackResolver.</summary>
+    string? Feedback = null);
 
 public sealed record ModulePreviewSubmitResult(
     bool Scored,

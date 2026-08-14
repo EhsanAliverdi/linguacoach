@@ -64,7 +64,15 @@ public sealed class AdminModulePreviewServiceTests : IDisposable
         });
         var answerKey = JsonSerializer.Serialize(new Dictionary<string, string> { ["answer"] = "resilient" });
         var scoringRules = JsonSerializer.Serialize(new ScoringRulesDocument(
-            new Dictionary<string, ComponentScoringRule> { ["answer"] = new(ScoringRuleKinds.TextNormalized, CorrectAnswer: "resilient", Points: 1.0) }));
+            new Dictionary<string, ComponentScoringRule>
+            {
+                ["answer"] = new(
+                    ScoringRuleKinds.TextNormalized, CorrectAnswer: "resilient", Points: 1.0,
+                    CorrectFeedback: "Correct!", IncorrectFeedback: "Not quite — the answer was \"resilient\"."),
+            }));
+        // 2026-08-13 — legacy whole-exercise FeedbackPlanJson, kept only to prove it's no longer
+        // what AdminModulePreviewService reads for feedback (that's per-component, from the
+        // ScoringRulesJson rule above via ComponentFeedbackResolver).
         var feedbackPlan = JsonSerializer.Serialize(new { correctFeedback = "Correct!", incorrectFeedback = "Not quite — the answer was \"resilient\"." });
 
         var activity = new Exercise(
@@ -146,7 +154,10 @@ public sealed class AdminModulePreviewServiceTests : IDisposable
         var result = await _sut.HandleAsync(moduleId);
 
         result!.Exercises[0].CanScore.Should().BeFalse();
-        result.Exercises[0].UnscorableReason.Should().Contain("not launchable yet");
+        // 2026-08-13 — "short_answer" is now in ExerciseLaunchEligibility.SupportedActivityTypes,
+        // so SeedShortAnswerExercise's RequiresManualOrAiEvaluation:true rules now surface that
+        // specific reason instead of the generic activity-type-gate one.
+        result.Exercises[0].UnscorableReason.Should().Contain("manual or AI-assisted review");
     }
 
     [Fact]
@@ -195,8 +206,8 @@ public sealed class AdminModulePreviewServiceTests : IDisposable
         result.Scored.Should().BeTrue();
         result.AllCorrect.Should().BeTrue();
         result.ScorePercent.Should().Be(100.0);
-        result.FeedbackMessage.Should().Be("Correct!");
-        result.Components.Should().ContainSingle(c => c.ComponentKey == "answer" && c.IsCorrect);
+        result.FeedbackMessage.Should().Be("Nice work — all correct!");
+        result.Components.Should().ContainSingle(c => c.ComponentKey == "answer" && c.IsCorrect && c.Feedback == "Correct!");
     }
 
     [Fact]
@@ -216,7 +227,8 @@ public sealed class AdminModulePreviewServiceTests : IDisposable
         result.Scored.Should().BeTrue();
         result.AllCorrect.Should().BeFalse();
         result.ScorePercent.Should().Be(0.0);
-        result.FeedbackMessage.Should().Contain("resilient");
+        result.FeedbackMessage.Should().Be("0 of 1 correct — see the feedback under each question.");
+        result.Components.Should().ContainSingle(c => c.ComponentKey == "answer" && !c.IsCorrect && c.Feedback!.Contains("resilient"));
     }
 
     [Fact]
@@ -229,7 +241,7 @@ public sealed class AdminModulePreviewServiceTests : IDisposable
         var result = await _sut.HandleAsync(new ModulePreviewSubmitRequest(moduleId, new Dictionary<string, JsonElement>()));
 
         result.Scored.Should().BeFalse();
-        result.UnscorableReason.Should().Contain("not launchable yet");
+        result.UnscorableReason.Should().Contain("manual or AI-assisted review");
         result.ScorePercent.Should().BeNull();
     }
 
@@ -287,7 +299,7 @@ public sealed class AdminModulePreviewServiceTests : IDisposable
         // Regression test — the selector must actually change which Exercise gets scored, not
         // silently ignore it and always score the first-linked one.
         result.Scored.Should().BeFalse();
-        result.UnscorableReason.Should().Contain("not launchable yet");
+        result.UnscorableReason.Should().Contain("manual or AI-assisted review");
     }
 
     [Fact]

@@ -208,9 +208,18 @@ export class SpAdminTableActionsComponent {
   menuTop = 0;
   menuLeft = 0;
 
-  private readonly MENU_HEIGHT_ESTIMATE = 200;
+  /** Per-item/divider height used to ESTIMATE the menu's rendered height before it exists in the
+   *  DOM (needed up front to decide whether to flip the menu above the trigger). Matches the
+   *  `.sp-adm-action-item` padding (9px top+bottom + ~15px line-height ≈ 37px) and
+   *  `.sp-adm-action-divider` (1px border + 4px margin top/bottom ≈ 9px) below, plus the menu's
+   *  own 4px top/bottom padding. */
+  private readonly MENU_ITEM_HEIGHT = 37;
+  private readonly MENU_DIVIDER_HEIGHT = 9;
+  private readonly MENU_PADDING = 8;
   private readonly MENU_GAP = 4;
   private readonly MENU_WIDTH = 160;
+  /** Minimum gap kept between the menu and the viewport edge when clamping. */
+  private readonly VIEWPORT_MARGIN = 8;
 
   constructor(
     private elRef: ElementRef<HTMLElement>,
@@ -245,14 +254,36 @@ export class SpAdminTableActionsComponent {
     this.isOpen = !this.isOpen;
   }
 
+  /** 2026-08-12 fix — this used to flip the menu upward whenever the estimate said there wasn't
+   *  room below, but that estimate was a flat 200px regardless of how many actions the menu
+   *  actually has. A 2-action menu (~80px) got compared against a 200px guess: any trigger with
+   *  less than 200px of space below it (which is most of a page's LAST table row — there's rarely
+   *  200px of blank space under the final row) triggered a flip that jumped the menu much farther
+   *  above the button than the real, much shorter menu needed — landing it visibly disconnected
+   *  from the "···" that opened it. Estimating from the actual action/divider count fixes the
+   *  flip decision; the viewport clamp below is a second safety net for the remaining edge case
+   *  (a very short window) where even the correct-height menu can't fully fit either way. */
   private computeMenuPosition(): void {
     if (!this.triggerRef) return;
     const rect = this.triggerRef.nativeElement.getBoundingClientRect();
+
+    const itemCount = this.richActions.length > 0 ? this.visibleRichActions.length : Math.max(this.legacyActions.length, 1);
+    const dividerCount = this.richActions.filter(a => a.dividerBefore).length;
+    const estimatedHeight = itemCount * this.MENU_ITEM_HEIGHT + dividerCount * this.MENU_DIVIDER_HEIGHT + this.MENU_PADDING;
+
     const spaceBelow = window.innerHeight - rect.bottom;
-    this.menuTop = spaceBelow < this.MENU_HEIGHT_ESTIMATE && rect.top > this.MENU_HEIGHT_ESTIMATE
-      ? rect.top - this.MENU_HEIGHT_ESTIMATE
-      : rect.bottom + this.MENU_GAP;
-    this.menuLeft = Math.max(0, rect.right - this.MENU_WIDTH);
+    const spaceAbove = rect.top;
+    const opensUp = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+
+    const rawTop = opensUp ? rect.top - estimatedHeight - this.MENU_GAP : rect.bottom + this.MENU_GAP;
+    this.menuTop = Math.min(
+      Math.max(rawTop, this.VIEWPORT_MARGIN),
+      window.innerHeight - estimatedHeight - this.VIEWPORT_MARGIN,
+    );
+    this.menuLeft = Math.min(
+      Math.max(rect.right - this.MENU_WIDTH, this.VIEWPORT_MARGIN),
+      window.innerWidth - this.MENU_WIDTH - this.VIEWPORT_MARGIN,
+    );
   }
 
   @HostListener('document:mousedown', ['$event'])

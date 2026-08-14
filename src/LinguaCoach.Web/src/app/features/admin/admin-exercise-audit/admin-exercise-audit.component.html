@@ -1,0 +1,251 @@
+<sp-admin-page-header title="Exercise Audit" subtitle="AI Review findings and missing core fields — reviewed and fixed here. Exercise Audit only ever audits Exercises.">
+  <sp-admin-button variant="neutral" appearance="outline" (clicked)="refreshAll()">Refresh</sp-admin-button>
+  <sp-admin-button variant="neutral" appearance="outline" (clicked)="back()">← Back</sp-admin-button>
+</sp-admin-page-header>
+
+<sp-admin-page-body>
+
+  @if (aiReviewExercises().length === 0 && repairItems().length === 0) {
+    <sp-admin-alert variant="success">No issues found across AI Review or missing fields.</sp-admin-alert>
+  }
+
+  <!-- ══ AI Review findings ═══════════════════════════════════════════════════════════════════ -->
+  <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+    <sp-admin-section-header
+      slot="header" title="AI Review findings"
+      description="Content, media, structure, style, and pedagogy issues an AI audit found on an Exercise."
+      [count]="aiReviewExercises().length" countLabel="Exercise(s) with issues" countTone="warning">
+      <span slot="actions" style="display:flex; gap:8px; align-items:center;">
+        <sp-admin-button variant="primary" appearance="outline" size="sm" [disabled]="bulkAiReview.running()" (clicked)="openReviewAllModal()">
+          {{ bulkAiReview.running() ? 'Reviewing…' : '🤖 Review All with AI' }}
+        </sp-admin-button>
+        <sp-admin-help-icon key="admin.exercise.aiReview" title="AI Review criteria" />
+        <sp-admin-button variant="neutral" appearance="outline" size="sm" [disabled]="loadingAiReview()" (clicked)="loadAiReviewIssues()">
+          {{ loadingAiReview() ? 'Refreshing…' : 'Refresh' }}
+        </sp-admin-button>
+      </span>
+    </sp-admin-section-header>
+
+    @if (aiReviewExercises().length === 0) {
+      <div style="padding: 16px 18px;">
+        <sp-admin-alert variant="success">No Exercises have an open AI Review finding.</sp-admin-alert>
+      </div>
+    } @else {
+      <sp-admin-table
+        [flush]="true" variant="data" density="comfortable" minWidth="700px"
+        [searchable]="true" searchPlaceholder="Search Exercise title…"
+        [searchValue]="aiReviewSearch()" (searchChange)="setAiReviewSearch($event)"
+        [columns]="aiReviewColumns" [rows]="pagedAiReviewExercises()"
+        [isRowExpanded]="isRowExpanded"
+        emptyMessage="No Exercises match this search."
+        [paginationPage]="aiReviewPage()" [paginationTotalPages]="aiReviewTotalPages()"
+        [paginationLabel]="filteredAiReviewExercises().length + ' Exercise(s).'"
+        (paginationPageChange)="aiReviewPage.set($event)"
+      >
+        <ng-template #cell let-row let-col="col">
+          @switch (col.key) {
+            @case ('title') {
+              <a href="javascript:void(0)" (click)="openExercise($any(row).id)">{{ $any(row).title }}</a>
+            }
+            @case ('verdict') {
+              <sp-admin-badge [tone]="aiReviewVerdictTone($any(row).aiReviewVerdict)">{{ $any(row).aiReviewVerdict }}</sp-admin-badge>
+            }
+            @case ('issueCount') { {{ aiReviewFindings($any(row)).length }} }
+            @case ('actions') {
+              <span style="display:flex; justify-content:flex-end; gap:6px;">
+                <sp-admin-button size="sm" variant="neutral" appearance="outline" (clicked)="toggleExpand($any(row))">
+                  {{ isRowExpanded($any(row)) ? 'Hide' : 'Review' }}
+                </sp-admin-button>
+              </span>
+            }
+          }
+        </ng-template>
+
+        <ng-template #rowDetail let-row>
+          <div style="display:flex; flex-direction:column; gap:10px; padding: 4px 12px 16px;">
+            <!-- ── Fix All with AI — resolves every finding below in one pass, as a brand-new
+                 Exercise the admin reviews before it replaces this one. ─────────────────────── -->
+            <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:12px; background:var(--sp-admin-surface-subtle, #FAF9FD);">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <p class="sp-admin-hint" style="margin:0;">
+                  Resolve all {{ aiReviewFindings(row).length }} finding(s) at once — generates a complete replacement
+                  Exercise (new audio too, if needed) for you to review before it replaces this one.
+                </p>
+                <sp-admin-button size="sm" variant="primary" appearance="solid" [disabled]="proposingFixAll()" (clicked)="proposeFullFix(row)">
+                  {{ proposingFixAll() && isFixAllTarget(row) ? 'Generating…' : '✨ Fix All with AI' }}
+                </sp-admin-button>
+              </div>
+
+              @if (isFixAllTarget(row) && fixAllError()) {
+                <sp-admin-alert variant="error" style="margin-top:10px;">{{ fixAllError() }}</sp-admin-alert>
+              }
+
+              @if (isFixAllTarget(row) && fixAllProposal(); as fullProposal) {
+                <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--sp-admin-border, #ECE9F5);" class="sp-admin-form-stack">
+                  <p class="sp-admin-hint" style="margin:0;">
+                    <strong>Plan</strong> ({{ fullProposal.provider }}{{ fullProposal.model ? ' · ' + fullProposal.model : '' }}): {{ fullProposal.explanation }}
+                  </p>
+                  @if (fullProposal.audioRegenerated) {
+                    <sp-admin-alert variant="info">New audio was generated for this replacement.</sp-admin-alert>
+                  }
+
+                  <!-- ── Self-verification — the draft was re-reviewed with the same AI Review
+                       audit, so "resolved" here is checked, not just the model's own claim. ──── -->
+                  @if (fullProposal.allIssuesResolved && fullProposal.remainingFindings.length === 0) {
+                    <sp-admin-alert variant="success">✅ Re-checked — the replacement was reviewed again and no issues remain.</sp-admin-alert>
+                  } @else if (fullProposal.allIssuesResolved) {
+                    <sp-admin-alert variant="success">
+                      ✅ Re-checked — no blocking issues remain. {{ fullProposal.remainingFindings.length }} optional suggestion(s) noted (not required to fix):
+                      <ul style="margin:6px 0 0; padding-left:18px;">
+                        @for (rf of fullProposal.remainingFindings; track $index) {
+                          <li><strong>{{ rf.category }}</strong>: {{ rf.summary }}</li>
+                        }
+                      </ul>
+                    </sp-admin-alert>
+                  } @else if (fullProposal.remainingFindings.length > 0) {
+                    <sp-admin-alert variant="warning">
+                      ⚠️ Re-checked — {{ fullProposal.remainingFindings.length }} issue(s) still remain after an automatic retry. Review before confirming:
+                      <ul style="margin:6px 0 0; padding-left:18px;">
+                        @for (rf of fullProposal.remainingFindings; track $index) {
+                          <li><strong>{{ rf.category }}/{{ rf.severity }}</strong>: {{ rf.summary }}</li>
+                        }
+                      </ul>
+                    </sp-admin-alert>
+                  } @else {
+                    <sp-admin-alert variant="info">Could not independently re-check this replacement (the verification review didn't run) — review it carefully before confirming.</sp-admin-alert>
+                  }
+                  @if (fullProposal.draftExercise.title !== row.title) {
+                    <div>
+                      <p class="sp-admin-hint" style="margin:0 0 2px;">Title</p>
+                      <p style="margin:0; text-decoration:line-through; opacity:.6;">{{ row.title }}</p>
+                      <p style="margin:0; font-weight:600;">{{ fullProposal.draftExercise.title }}</p>
+                    </div>
+                  }
+                  <div>
+                    <p class="sp-admin-hint" style="margin:0 0 6px;">Compare before confirming — the existing Exercise (left) vs. its proposed replacement (right)</p>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px;">
+                      <div>
+                        <p class="sp-admin-hint" style="margin:0 0 4px; font-weight:600;">Existing (will be replaced)</p>
+                        @if (originalSchema(row)) {
+                          <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:10px; max-height:400px; overflow-y:auto; opacity:.85;">
+                            <app-formio-renderer [schema]="originalSchema(row)" [disabled]="true" [showQuestionNumbers]="true" />
+                          </div>
+                        } @else {
+                          <sp-admin-alert variant="warning">The existing schema could not be parsed for preview.</sp-admin-alert>
+                        }
+                      </div>
+                      <div>
+                        <p class="sp-admin-hint" style="margin:0 0 4px; font-weight:600;">Proposed replacement</p>
+                        @if (fixAllDraftSchema()) {
+                          <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:10px; max-height:400px; overflow-y:auto;">
+                            <app-formio-renderer [schema]="fixAllDraftSchema()" [disabled]="true" [showQuestionNumbers]="true" />
+                          </div>
+                        } @else {
+                          <sp-admin-alert variant="warning">The replacement schema could not be parsed for preview — do not confirm blind, discard and retry instead.</sp-admin-alert>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                  <div class="sp-admin-form-actions">
+                    <sp-admin-button size="sm" variant="primary" appearance="solid" [loading]="confirmingFixAll()" [disabled]="confirmingFixAll() || discardingFixAll()" (clicked)="confirmFullFix(row)">
+                      Confirm &amp; replace this Exercise
+                    </sp-admin-button>
+                    <sp-admin-button size="sm" variant="neutral" appearance="outline" [loading]="discardingFixAll()" [disabled]="confirmingFixAll() || discardingFixAll()" (clicked)="discardFullFix(row)">
+                      Discard
+                    </sp-admin-button>
+                  </div>
+                </div>
+              }
+            </div>
+
+            @for (f of aiReviewFindings(row); track $index) {
+              <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:12px;">
+                <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+                  <sp-admin-badge [tone]="aiReviewSeverityTone(f.severity)">{{ f.severity }}</sp-admin-badge>
+                  <sp-admin-badge tone="neutral" appearance="soft">{{ f.category }}</sp-admin-badge>
+                </div>
+                <p style="margin:0; font-weight:600;">{{ f.summary }}</p>
+                @if (f.detail) { <p class="sp-admin-hint" style="margin:4px 0 0;">{{ f.detail }}</p> }
+              </div>
+            }
+
+            <div class="sp-admin-form-actions" style="padding:0; background:none; border:none;">
+              <sp-admin-button size="sm" variant="neutral" appearance="outline" [disabled]="bulkAiReview.running()" (clicked)="reviewOne(row)">
+                Re-review this Exercise
+              </sp-admin-button>
+            </div>
+          </div>
+        </ng-template>
+      </sp-admin-table>
+    }
+  </sp-admin-card>
+
+  <!-- ══ Missing core fields ══════════════════════════════════════════════════════════════════ -->
+  <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+    <sp-admin-section-header
+      slot="header" title="Missing core fields"
+      description="A required text field (e.g. a description) is empty. 'Fix with AI' writes a concise, grounded replacement for just that field — nothing else on the Exercise changes."
+      [count]="repairIssuesSummary()?.itemsWithIssues ?? 0" [countLabel]="'of ' + (repairIssuesSummary()?.totalItems ?? 0)"
+      countTone="warning">
+      <span slot="actions" style="display:flex; gap:8px; align-items:center;">
+        @if (repairIssuesSummary() && repairIssuesSummary()!.itemsWithIssues > 0) {
+          <sp-admin-button variant="primary" appearance="outline" size="sm" [disabled]="bulkRepair.running()" (clicked)="fixAllWithAi()">
+            {{ bulkRepair.running() ? 'Fixing…' : 'Fix All with AI (' + repairIssuesSummary()!.itemsWithIssues + ')' }}
+          </sp-admin-button>
+        }
+        <sp-admin-button variant="neutral" appearance="outline" size="sm" [disabled]="loadingRepair()" (clicked)="loadRepairIssues()">
+          {{ loadingRepair() ? 'Refreshing…' : 'Refresh' }}
+        </sp-admin-button>
+      </span>
+    </sp-admin-section-header>
+    @if (repairItems().length === 0) {
+      <div style="padding: 16px 18px;">
+        <sp-admin-alert variant="success">No Exercises with a missing core field.</sp-admin-alert>
+      </div>
+    } @else {
+      <sp-admin-table
+        [flush]="true" variant="data" density="compact" minWidth="500px"
+        [searchable]="true" searchPlaceholder="Search title…"
+        [searchValue]="repairSearch()" (searchChange)="setRepairSearch($event)"
+        [columns]="repairColumns" [rows]="pagedRepairItems()"
+        emptyMessage="No Exercises match this search."
+        [paginationPage]="repairPage()" [paginationTotalPages]="repairTotalPages()"
+        [paginationLabel]="filteredRepairItems().length + ' Exercise(s).'"
+        (paginationPageChange)="repairPage.set($event)"
+      >
+        <ng-template #cell let-row let-col="col">
+          @switch (col.key) {
+            @case ('title') {
+              <a href="javascript:void(0)" (click)="openExercise($any(row).id)">{{ $any(row).title }}</a>
+            }
+            @case ('actions') {
+              <sp-admin-button size="sm" variant="primary" appearance="outline" [disabled]="isFixingRepair($any(row))" (clicked)="fixOneRepair($any(row))">
+                {{ isFixingRepair($any(row)) ? 'Fixing…' : 'Fix with AI' }}
+              </sp-admin-button>
+            }
+            @default { {{ $any(row)[col.key] }} }
+          }
+        </ng-template>
+      </sp-admin-table>
+    }
+  </sp-admin-card>
+
+</sp-admin-page-body>
+
+<!-- ── Review All confirmation ─────────────────────────────────────────────────────────────── -->
+<sp-admin-modal [open]="reviewAllModalOpen()" title="Review All with AI" variant="form" (closed)="closeReviewAllModal()">
+  <div class="sp-admin-form-stack">
+    <p class="sp-admin-hint" style="margin:0;">
+      Runs the same content/media/structure/style/pedagogy audit as a single "Review with AI" on
+      every non-archived Exercise in the system, one at a time.
+    </p>
+    <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+      <input type="checkbox" [(ngModel)]="reviewAllSkipReviewed" />
+      Skip Exercises that already have a review
+    </label>
+  </div>
+  <div slot="footer">
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="closeReviewAllModal()">Cancel</sp-admin-button>
+    <sp-admin-button variant="primary" (clicked)="confirmReviewAll()">Start</sp-admin-button>
+  </div>
+</sp-admin-modal>

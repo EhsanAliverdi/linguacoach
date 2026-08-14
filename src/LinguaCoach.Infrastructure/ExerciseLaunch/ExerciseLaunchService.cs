@@ -1,4 +1,5 @@
 using LinguaCoach.Application.ExerciseLaunch;
+using LinguaCoach.Application.FormIo;
 using LinguaCoach.Application.Modules;
 using LinguaCoach.Application.PracticeGymModules;
 using LinguaCoach.Domain;
@@ -146,7 +147,7 @@ public sealed class ExerciseLaunchService : IExerciseLaunchService
                 ExerciseId: eligibleActivity.Id,
                 LearningActivityId: learningActivity.Id,
                 Title: eligibleActivity.Title,
-                Instructions: eligibleActivity.Instructions,
+                Instructions: FormIoInstructionsExtractor.Extract(eligibleActivity.FormSchemaJson),
                 RendererType: eligibleActivity.RendererType.ToString(),
                 FormSchemaJson: eligibleActivity.FormSchemaJson,
                 EstimatedMinutes: eligibleActivity.EstimatedMinutes,

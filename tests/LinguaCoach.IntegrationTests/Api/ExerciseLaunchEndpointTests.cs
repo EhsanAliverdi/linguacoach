@@ -235,4 +235,53 @@ public sealed class ExerciseLaunchEndpointTests : IClassFixture<ApiTestFactory>
         var resp = await client.GetAsync("/api/admin/practice-gym/modules/preview?studentId=" + Guid.NewGuid());
         Assert.Equal(HttpStatusCode.Forbidden, resp.StatusCode);
     }
+
+    // ── Batch 6 (2026-08-07) — real Lesson content reaches ActivityDto for a launched activity ──
+
+    [Fact]
+    public async Task Launched_activity_carries_real_lesson_content()
+    {
+        var moduleId = await SeedLaunchableModuleAsync();
+        var (token, _) = await _factory.CreateStudentAndGetTokenAsync($"h10_lesson_content_{Guid.NewGuid():N}@test.com");
+        var client = ClientWithToken(_factory, token);
+
+        var startResp = await client.PostAsync($"/api/practice-gym/module-suggestions/{moduleId}/start", null);
+        Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
+        var startBody = await startResp.Content.ReadFromJsonAsync<JsonElement>();
+        var learningActivityId = startBody.GetProperty("learningActivityId").GetGuid();
+
+        var getResp = await client.GetAsync($"/api/activity/{learningActivityId}");
+        Assert.Equal(HttpStatusCode.OK, getResp.StatusCode);
+        var activity = await getResp.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.True(activity.TryGetProperty("lesson", out var lesson));
+        Assert.NotEqual(JsonValueKind.Null, lesson.ValueKind);
+        Assert.Equal("Body text.", lesson.GetProperty("body").GetString());
+        Assert.Equal("Vocabulary", lesson.GetProperty("skill").GetString());
+    }
+
+    [Fact]
+    public async Task Activity_with_no_launch_link_has_null_lesson()
+    {
+        // Regression guard: an activity that was never launched from a Lesson-linked Module
+        // (e.g. a plain seeded activity, matching Today/placement/legacy paths) must keep
+        // returning lesson: null — Batch 6 must not affect any pre-existing activity type.
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LinguaCoachDbContext>();
+        var (token, studentId) = await _factory.CreateStudentAndGetTokenAsync($"h10_no_lesson_{Guid.NewGuid():N}@test.com");
+
+        var activity = new LearningActivity(
+            ActivityType.WritingScenario, ActivitySource.AiGenerated, "Plain activity", "B1",
+            aiGeneratedContentJson: "{}");
+        db.LearningActivities.Add(activity);
+        await db.SaveChangesAsync();
+
+        var client = ClientWithToken(_factory, token);
+        var getResp = await client.GetAsync($"/api/activity/{activity.Id}");
+        Assert.Equal(HttpStatusCode.OK, getResp.StatusCode);
+        var dto = await getResp.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.True(dto.TryGetProperty("lesson", out var lesson));
+        Assert.Equal(JsonValueKind.Null, lesson.ValueKind);
+    }
 }

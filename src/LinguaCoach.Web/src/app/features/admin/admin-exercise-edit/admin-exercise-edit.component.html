@@ -2,6 +2,11 @@
   <sp-admin-button variant="neutral" appearance="outline" (clicked)="cancel()">
     ← Cancel
   </sp-admin-button>
+  @if (item) {
+    <sp-admin-button variant="neutral" appearance="outline" [disabled]="!formSchema" (clicked)="openPreview()">
+      Preview as Student
+    </sp-admin-button>
+  }
 </sp-admin-page-header>
 
 <sp-admin-page-body>
@@ -12,48 +17,63 @@
     <sp-admin-loading-state message="Loading Exercise for editing" />
   } @else if (item) {
 
-    <sp-admin-section-card title="Details">
-      <div class="sp-admin-form-stack">
+    <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+      <sp-admin-section-header slot="header" title="Classification" description="Admin metadata — never shown to the student." />
+      <div style="padding: 20px;" class="sp-admin-form-stack">
+        <div class="sp-admin-form-row--3col">
+          <sp-admin-form-field label="CEFR level">
+            <sp-admin-input [(ngModel)]="cefrLevel" name="cefrLevel" placeholder="e.g. A1" />
+          </sp-admin-form-field>
+          <sp-admin-form-field label="Skill">
+            <sp-admin-input [(ngModel)]="skill" name="skill" />
+          </sp-admin-form-field>
+          <sp-admin-form-field label="Subskill">
+            <sp-admin-input [(ngModel)]="subskill" name="subskill" />
+          </sp-admin-form-field>
+        </div>
+        <div class="sp-admin-form-row">
+          <sp-admin-form-field label="Context tags" hint="Comma-separated">
+            <sp-admin-input [(ngModel)]="contextTagsDraft" />
+          </sp-admin-form-field>
+          <sp-admin-form-field label="Focus tags" hint="Comma-separated">
+            <sp-admin-input [(ngModel)]="focusTagsDraft" />
+          </sp-admin-form-field>
+        </div>
+        <div class="sp-admin-form-row">
+          <sp-admin-form-field label="Difficulty band" hint="1 (easiest) – 5 (hardest)">
+            <sp-admin-number-input [(ngModel)]="difficultyBand" [min]="1" [max]="5" />
+          </sp-admin-form-field>
+          <sp-admin-form-field label="Estimated minutes">
+            <sp-admin-number-input [(ngModel)]="estimatedMinutes" [min]="0" />
+          </sp-admin-form-field>
+        </div>
+      </div>
+    </sp-admin-card>
+
+    <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+      <sp-admin-section-header slot="header" title="Content" description="What the student sees." />
+      <div style="padding: 20px;" class="sp-admin-form-stack">
         <sp-admin-form-field label="Title" [required]="true">
           <sp-admin-input [(ngModel)]="title" name="title" />
         </sp-admin-form-field>
         <sp-admin-form-field label="Description">
           <sp-admin-textarea [(ngModel)]="description" />
         </sp-admin-form-field>
-        <sp-admin-form-field label="Instructions" [required]="true">
-          <sp-admin-textarea [(ngModel)]="instructions" />
-        </sp-admin-form-field>
-        <sp-admin-form-field label="CEFR level">
-          <sp-admin-input [(ngModel)]="cefrLevel" name="cefrLevel" placeholder="e.g. A1" />
-        </sp-admin-form-field>
-        <sp-admin-form-field label="Skill">
-          <sp-admin-input [(ngModel)]="skill" name="skill" />
-        </sp-admin-form-field>
-        <sp-admin-form-field label="Subskill">
-          <sp-admin-input [(ngModel)]="subskill" name="subskill" />
-        </sp-admin-form-field>
-        <sp-admin-form-field label="Context tags" hint="Comma-separated">
-          <sp-admin-input [(ngModel)]="contextTagsDraft" />
-        </sp-admin-form-field>
-        <sp-admin-form-field label="Focus tags" hint="Comma-separated">
-          <sp-admin-input [(ngModel)]="focusTagsDraft" />
-        </sp-admin-form-field>
-        <sp-admin-form-field label="Difficulty band" hint="1 (easiest) – 5 (hardest)">
-          <sp-admin-number-input [(ngModel)]="difficultyBand" [min]="1" [max]="5" />
-        </sp-admin-form-field>
-        <sp-admin-form-field label="Estimated minutes">
-          <sp-admin-number-input [(ngModel)]="estimatedMinutes" [min]="0" />
-        </sp-admin-form-field>
       </div>
-    </sp-admin-section-card>
+    </sp-admin-card>
 
-    <sp-admin-section-card title="Form (student-safe)">
-      <p class="sp-admin-hint" style="margin-bottom:0.75rem;">
-        Drag components onto the canvas to visually edit what the student sees and fills in. The
-        answer key and scoring rules (backend-only, not shown here) are unaffected by this editor.
-      </p>
-      <app-formio-builder [schema]="formSchema" (schemaChange)="onSchemaChange($event)" />
-    </sp-admin-section-card>
+    <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+      <sp-admin-section-header slot="header" title="Form"
+        description="Drag components onto the canvas to edit what the student sees and fills in — including the Instructions content block near the top, which is the only place instructions text lives now. Click a component's gear icon and open its Quiz tab to set the correct answer — that's what's actually scored, no raw JSON to edit." />
+      <div style="padding: 20px;" class="sp-admin-form-stack">
+        @if (scoredSummary().total > 0) {
+          <p class="sp-admin-hint" style="margin:0;">
+            <strong>{{ scoredSummary().scored }} of {{ scoredSummary().total }}</strong> scorable question(s) have a correct answer set.
+          </p>
+        }
+        <app-formio-builder [schema]="formSchema" [showQuestionNumbers]="true" (schemaChange)="onSchemaChange($event)" />
+      </div>
+    </sp-admin-card>
 
     @if (error()) { <sp-admin-alert variant="error">{{ error() }}</sp-admin-alert> }
 
@@ -67,3 +87,19 @@
   }
 
 </sp-admin-page-body>
+
+<!-- ── Preview as Student: renders the live, unsaved form draft, same read-only renderer as the
+     Exercise detail page's own preview (no scoring here — the draft has no saved answer key
+     round-trip; it's purely "does this render the way I expect") ─────────────────────────────── -->
+<sp-admin-modal [open]="previewModalOpen()" title="Preview as Student" subtitle="Exactly what a student would see for this draft (including unsaved changes)." size="2xl" (closed)="closePreview()">
+  @if (previewSchema(); as schema) {
+    <div class="sp-admin-form-stack">
+      <h4>{{ title }}</h4>
+      <div class="sp-admin-formio-preview">
+        <app-formio-renderer [schema]="schema" [disabled]="true" [showQuestionNumbers]="true" />
+      </div>
+    </div>
+  } @else {
+    <sp-admin-alert variant="warning">This draft has no renderable schema yet.</sp-admin-alert>
+  }
+</sp-admin-modal>

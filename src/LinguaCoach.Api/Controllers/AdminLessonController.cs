@@ -28,6 +28,10 @@ public sealed class AdminLessonController : ControllerBase
     private readonly ILessonArchiveHandler _archiveHandler;
     private readonly ILessonRepairService _repairService;
     private readonly ILessonMediaService _mediaService;
+    private readonly ILessonContentQualityValidator _contentQualityValidator;
+    private readonly ILessonAiReviewService _aiReviewService;
+    private readonly ILessonAiFixService _aiFixService;
+    private readonly ILessonLinkedExercisesQuery _linkedExercisesQuery;
 
     public AdminLessonController(
         IAdminLessonListQuery listQuery,
@@ -40,7 +44,11 @@ public sealed class AdminLessonController : ControllerBase
         IGenerateLessonFromResourcesWithAiHandler generateWithAiHandler,
         ILessonArchiveHandler archiveHandler,
         ILessonRepairService repairService,
-        ILessonMediaService mediaService)
+        ILessonMediaService mediaService,
+        ILessonContentQualityValidator contentQualityValidator,
+        ILessonAiReviewService aiReviewService,
+        ILessonAiFixService aiFixService,
+        ILessonLinkedExercisesQuery linkedExercisesQuery)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -53,6 +61,10 @@ public sealed class AdminLessonController : ControllerBase
         _archiveHandler = archiveHandler;
         _repairService = repairService;
         _mediaService = mediaService;
+        _contentQualityValidator = contentQualityValidator;
+        _aiReviewService = aiReviewService;
+        _aiFixService = aiFixService;
+        _linkedExercisesQuery = linkedExercisesQuery;
     }
 
     // GET api/admin/lessons?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -242,6 +254,69 @@ public sealed class AdminLessonController : ControllerBase
         }
     }
 
+    // POST api/admin/lessons/{id}/ai-review
+    // 2026-08-10 — on-demand, AI-judged audit of content/media/structure/style/pedagogy. Persists
+    // as the Lesson's latest review (see Lesson.RecordAiReview) — GET the Lesson itself to see it
+    // again without re-running.
+    [HttpPost("{id:guid}/ai-review")]
+    public async Task<IActionResult> AiReview(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _aiReviewService.ReviewAsync(id, ct);
+            return Ok(new
+            {
+                lessonId = result.LessonId,
+                verdict = result.Verdict,
+                findings = result.Findings.Select(f => new { f.Category, f.Severity, f.Summary, f.Detail }),
+                provider = result.Provider,
+                model = result.Model,
+                reviewedAtUtc = result.ReviewedAtUtc,
+            });
+        }
+        catch (LessonAiReviewException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // GET api/admin/lessons/{id}/linked-exercises
+    // 2026-08-10 — Exercises generated from (mandatorily linked to via Exercise.LessonId) this
+    // Lesson, so an admin can see what practice already exists for it.
+    [HttpGet("{id:guid}/linked-exercises")]
+    public async Task<IActionResult> LinkedExercises(Guid id, CancellationToken ct)
+        => Ok(await _linkedExercisesQuery.HandleAsync(id, ct));
+
+    // POST api/admin/lessons/{id}/ai-review/fix  { category, severity, summary, detail }
+    // 2026-08-10 — proposes a fix for one AI Review finding. Preview-only: never writes to the
+    // Lesson. The admin reviews/tweaks the proposal client-side and applies it via the existing
+    // PUT /api/admin/lessons/{id} update endpoint, same as any other manual edit.
+    [HttpPost("{id:guid}/ai-review/fix")]
+    public async Task<IActionResult> ProposeAiFix(Guid id, [FromBody] LessonAiFixRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var finding = new LessonAiReviewFinding(body.Category, body.Severity, body.Summary, body.Detail);
+            var proposal = await _aiFixService.ProposeFixAsync(id, finding, ct);
+            return Ok(new
+            {
+                lessonId = proposal.LessonId,
+                explanation = proposal.Explanation,
+                title = proposal.Title,
+                body = proposal.Body,
+                examples = proposal.Examples,
+                commonMistakes = proposal.CommonMistakes,
+                usageNotes = proposal.UsageNotes,
+                provider = proposal.Provider,
+                model = proposal.Model,
+            });
+        }
+        catch (LessonAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     // POST api/admin/lessons/archive  { ids: [...] }
     // Phase K6 — soft-delete: hides the row(s) from the default list without breaking any
     // Exercise/Module that already references them.
@@ -290,6 +365,17 @@ public sealed class AdminLessonController : ControllerBase
         return Ok(result);
     }
 
+    // GET api/admin/lessons/content-quality-issues — 2026-08-07 Starter/A1 audit follow-up.
+    // Deterministic, read-only: Lesson body/media/exercise consistency (the exact class of bug
+    // the "Daniel Cole" phone-number lesson had). Advisory only — no auto-fix, since a content
+    // mismatch requires human judgement about which side (body/audio/exercise) is wrong.
+    [HttpGet("content-quality-issues")]
+    public async Task<IActionResult> ContentQualityIssues(CancellationToken ct)
+    {
+        var issues = await _contentQualityValidator.ValidateAllAsync(ct);
+        return Ok(new { totalCount = issues.Count, issues });
+    }
+
     public sealed record LessonIdsRequest(IReadOnlyList<Guid> Ids);
 
     public sealed record CreateLessonRequestBody(
@@ -317,4 +403,5 @@ public sealed class AdminLessonController : ControllerBase
 
     public sealed record ApproveLessonRequestBody(string? Notes = null);
     public sealed record RejectLessonRequestBody(string Reason);
+    public sealed record LessonAiFixRequestBody(string Category, string Severity, string Summary, string? Detail);
 }

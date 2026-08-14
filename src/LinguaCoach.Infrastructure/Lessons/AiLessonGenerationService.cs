@@ -162,7 +162,8 @@ public sealed class AiLessonGenerationService : IGenerateLessonFromResourcesWith
                 JsonSerializer.Serialize(contextTags), JsonSerializer.Serialize(focusTags),
                 JsonSerializer.Serialize(parsed.Examples), JsonSerializer.Serialize(parsed.CommonMistakes),
                 usageNotes, difficultyBand, estimatedMinutes: null,
-                execResult.ProviderName, execResult.ModelName, request.CreatedByUserId);
+                execResult.ProviderName, execResult.ModelName, request.CreatedByUserId,
+                rememberJson: JsonSerializer.Serialize(parsed.Remember));
         }
         catch (ArgumentException ex)
         {
@@ -229,7 +230,7 @@ public sealed class AiLessonGenerationService : IGenerateLessonFromResourcesWith
         return cleaned;
     }
 
-    private sealed record AiLessonOutput(string Title, string Body, List<string> Examples, List<string> CommonMistakes, string? UsageNotes);
+    private sealed record AiLessonOutput(string Title, string Body, List<string> Examples, List<string> CommonMistakes, List<string> Remember, string? UsageNotes);
 
     /// <summary>Fully defensive JSON-&gt;output parsing. Returns null (with <paramref name="parseError"/>
     /// set) when the response isn't parseable JSON, isn't a JSON object, or is missing a non-empty
@@ -272,6 +273,7 @@ public sealed class AiLessonGenerationService : IGenerateLessonFromResourcesWith
                 title.Trim(), body.Trim(),
                 GetStringArray(root, "examples").ToList(),
                 GetStringArray(root, "commonMistakes").ToList(),
+                GetStringArray(root, "remember").ToList(),
                 GetString(root, "usageNotes"));
         }
     }

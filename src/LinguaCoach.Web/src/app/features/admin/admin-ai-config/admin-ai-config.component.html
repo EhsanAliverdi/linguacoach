@@ -14,6 +14,9 @@
     <sp-admin-kpi-card label="TTS CONFIGURED" variant="violet" layout="tile" icon="headphones">
       {{ configSummary().ttsConfigured }}/{{ configSummary().ttsTotal }}
     </sp-admin-kpi-card>
+    <sp-admin-kpi-card label="IMAGE CONFIGURED" variant="green" layout="tile" icon="layers">
+      {{ configSummary().imageConfigured }}/{{ configSummary().imageTotal }}
+    </sp-admin-kpi-card>
     <sp-admin-kpi-card label="PROVIDERS WITH KEY" variant="green" layout="tile" icon="key"
       [value]="configSummary().providersWithKey" />
     <sp-admin-kpi-card label="PRICING MODELS" variant="amber" layout="tile" icon="dollar"
@@ -78,6 +81,32 @@
               { label: 'VOICE', value: cs.item.voiceName }
             ]" (configure)="openConfigureDrawer(cs)" (test)="testCategory(cs)">
         <sp-admin-icon slot="icon" name="headphones" size="md" tone="purple" [strokeWidth]="1.75" />
+      </sp-admin-config-category-card>
+      }
+    </div>
+  </div>
+  }
+
+  <!-- ══ IMAGE GENERATION CATEGORIES ═══════════════════════════════ -->
+  @if (activeTab() === 'image') {
+  <div class="sp-admin-section-stack">
+    <sp-admin-section-header
+      variant="plain"
+      title="Image generation categories"
+      description="Admin-triggered 'Generate with AI' image content (e.g. in the Lesson editor). Supports openai and gemini. Leave blank to disable image generation (returns an error in the generator)."
+      [count]="configSummary().imageConfigured + '/' + configSummary().imageTotal"
+      countLabel="configured"
+      [countTone]="configSummary().imageConfigured > 0 ? 'success' : 'neutral'" />
+
+    <div class="sp-admin-card-grid-2">
+      @for (cs of imageCategories(); track cs.item.categoryKey) {
+      <sp-admin-config-category-card [name]="cs.item.displayName" [categoryKey]="cs.item.categoryKey"
+        [description]="categoryDesc(cs.item.categoryKey)" [configured]="isConfigured(cs)" notSetLabel="Image generation disabled"
+        iconBg="#E7F6EC" [testBusy]="cs.testBusy" testLabel="Test image" [testResult]="cs.testResult" [testResultTone]="cs.testResultOk === true ? 'success' : cs.testResultOk === false ? 'error' : 'neutral'" [fields]="[
+              { label: 'PROVIDER', value: cs.item.providerName },
+              { label: 'MODEL', value: cs.item.modelName, mono: true }
+            ]" (configure)="openConfigureDrawer(cs)" (test)="testCategory(cs)">
+        <sp-admin-icon slot="icon" name="grid" size="md" tone="success" [strokeWidth]="1.75" />
       </sp-admin-config-category-card>
       }
     </div>
@@ -219,8 +248,27 @@
           <ng-template #cell let-row let-col="col">
             @switch (col.key) {
               @case ('modelName') { <span class="sp-admin-mono">{{ $any(row).modelName }}</span> }
-              @case ('inputPer1KTokens') { <span class="sp-admin-num sp-admin-mono">${{ $any(row).inputPer1KTokens.toFixed(5) }}</span> }
-              @case ('outputPer1KTokens') { <span class="sp-admin-num sp-admin-mono">${{ $any(row).outputPer1KTokens.toFixed(5) }}</span> }
+              @case ('inputPer1KTokens') {
+                @if ($any(row).inputPer1KTokens || !$any(row).perImage) {
+                  <span class="sp-admin-num sp-admin-mono">${{ $any(row).inputPer1KTokens.toFixed(5) }}</span>
+                } @else {
+                  <span class="sp-admin-text-muted">—</span>
+                }
+              }
+              @case ('outputPer1KTokens') {
+                @if ($any(row).outputPer1KTokens || !$any(row).perImage) {
+                  <span class="sp-admin-num sp-admin-mono">${{ $any(row).outputPer1KTokens.toFixed(5) }}</span>
+                } @else {
+                  <span class="sp-admin-text-muted">—</span>
+                }
+              }
+              @case ('perImage') {
+                @if ($any(row).perImage !== null && $any(row).perImage !== undefined) {
+                  <span class="sp-admin-num sp-admin-mono">${{ $any(row).perImage.toFixed(5) }}</span>
+                } @else {
+                  <span class="sp-admin-text-muted">—</span>
+                }
+              }
               @case ('status') {
                 @if ($any(row).isConfigured) {
                   <sp-admin-badge tone="success">Configured</sp-admin-badge>
@@ -257,6 +305,13 @@
             @case ('inputPricePer1KCharacters') {
               @if ($any(row).inputPricePer1KCharacters !== null && $any(row).inputPricePer1KCharacters !== undefined) {
                 <span class="sp-admin-num sp-admin-mono sp-admin-text-warning">${{ $any(row).inputPricePer1KCharacters.toFixed(5) }}</span>
+              } @else {
+                <span class="sp-admin-text-muted">—</span>
+              }
+            }
+            @case ('pricePerImage') {
+              @if ($any(row).pricePerImage !== null && $any(row).pricePerImage !== undefined) {
+                <span class="sp-admin-num sp-admin-mono sp-admin-text-warning">${{ $any(row).pricePerImage.toFixed(5) }}</span>
               } @else {
                 <span class="sp-admin-text-muted">—</span>
               }
@@ -382,6 +437,9 @@
     <div class="sp-admin-callout">
       Config input: <strong class="sp-admin-mono">${{ base.input }}</strong>
       &nbsp;&nbsp;Config output: <strong class="sp-admin-mono">${{ base.output }}</strong>
+      @if (base.perImage) {
+      &nbsp;&nbsp;Config price/image: <strong class="sp-admin-mono">${{ base.perImage }}</strong>
+      }
     </div>
     }
     } @else {
@@ -401,6 +459,10 @@
 
     <sp-admin-form-field label="Price / 1K characters (TTS only — leave blank for LLM models)">
       <sp-admin-number-input prefix="$" [step]="0.00001" [min]="0" placeholder="0.01500" [(ngModel)]="f.inputPricePer1KCharacters" />
+    </sp-admin-form-field>
+
+    <sp-admin-form-field label="Price / image (image generation only — leave blank for LLM/TTS models)">
+      <sp-admin-number-input prefix="$" [step]="0.00001" [min]="0" placeholder="0.04000" [(ngModel)]="f.pricePerImage" />
     </sp-admin-form-field>
 
     <hr class="sp-admin-divider">

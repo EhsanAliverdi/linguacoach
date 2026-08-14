@@ -5,6 +5,7 @@ import { AdminApiService } from '../../../../core/services/admin.api.service';
 import { SkillGraphNodeDetail } from '../../../../core/models/admin.models';
 import {
   SpAdminBadgeComponent,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminButtonGroupComponent,
   SpAdminButtonGroupAction,
   SpAdminSlideOverComponent,
@@ -21,7 +22,7 @@ import {
 @Component({
   selector: 'sp-admin-skill-graph-node-details',
   standalone: true,
-  imports: [CommonModule, RouterLink, SpAdminBadgeComponent, SpAdminButtonGroupComponent, SpAdminSlideOverComponent],
+  imports: [CommonModule, RouterLink, SpAdminBadgeComponent, SpAdminTaxonomyBadgeComponent, SpAdminButtonGroupComponent, SpAdminSlideOverComponent],
   template: `
     <sp-admin-slide-over
       [open]="open"
@@ -34,7 +35,9 @@ import {
       @if (item; as n) {
         <div class="sp-sgnd-row">
           <sp-admin-badge [tone]="reviewStatusTone(n.reviewStatus)" appearance="soft" size="sm">{{ n.reviewStatus }}</sp-admin-badge>
-          <span class="sp-sgnd-muted">{{ n.cefrLevel }} · {{ n.skill || 'container (no single skill)' }}{{ n.subskill ? ' / ' + n.subskill : '' }}</span>
+          <sp-admin-taxonomy-badge type="cefr" [value]="n.cefrLevel" showEmptyDash />
+          @if (n.skill) { <sp-admin-taxonomy-badge type="skill" [value]="n.skill" /> } @else { <span class="sp-sgnd-muted">container (no single skill)</span> }
+          @if (n.subskill) { <sp-admin-taxonomy-badge type="subskill" [value]="n.subskill" [skill]="n.skill" /> }
         </div>
         <p class="sp-sgnd-key">{{ n.key }}</p>
         <p class="sp-sgnd-desc">{{ n.description }}</p>

@@ -64,6 +64,14 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/admin-ai-config/admin-ai-config.component').then(m => m.AdminAiConfigComponent),
       },
       {
+        path: 'media-library',
+        loadComponent: () => import('./features/admin/admin-media-library/admin-media-library.component').then(m => m.AdminMediaLibraryComponent),
+      },
+      {
+        path: 'media-library/:id/edit',
+        loadComponent: () => import('./features/admin/admin-media-editor/admin-media-editor.component').then(m => m.AdminMediaEditorComponent),
+      },
+      {
         path: 'prompts',
         loadComponent: () => import('./features/admin/admin-prompts/admin-prompts.component').then(m => m.AdminPromptsComponent),
       },
@@ -208,6 +216,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/admin-lessons/admin-lessons.component').then(m => m.AdminLessonsComponent),
       },
       {
+        path: 'lesson-library/audit',
+        loadComponent: () => import('./features/admin/admin-lesson-audit/admin-lesson-audit.component').then(m => m.AdminLessonAuditComponent),
+      },
+      {
         path: 'lesson-library/:id/edit',
         loadComponent: () => import('./features/admin/admin-lesson-edit/admin-lesson-edit.component').then(m => m.AdminLessonEditComponent),
       },
@@ -220,6 +232,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/admin-exercises/admin-exercises.component').then(m => m.AdminExercisesComponent),
       },
       {
+        path: 'exercises/audit',
+        loadComponent: () => import('./features/admin/admin-exercise-audit/admin-exercise-audit.component').then(m => m.AdminExerciseAuditComponent),
+      },
+      {
         path: 'exercises/:id/edit',
         loadComponent: () => import('./features/admin/admin-exercise-edit/admin-exercise-edit.component').then(m => m.AdminExerciseEditComponent),
       },
@@ -230,6 +246,10 @@ export const routes: Routes = [
       {
         path: 'modules',
         loadComponent: () => import('./features/admin/admin-modules/admin-modules.component').then(m => m.AdminModulesComponent),
+      },
+      {
+        path: 'modules/audit',
+        loadComponent: () => import('./features/admin/admin-module-audit/admin-module-audit.component').then(m => m.AdminModuleAuditComponent),
       },
       {
         path: 'modules/:id/edit',

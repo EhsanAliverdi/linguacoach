@@ -62,6 +62,22 @@ export interface ModuleDto {
   exerciseLinks: ModuleExerciseLinkDto[];
   isArchived: boolean;
   skillGraphNodeTags: ModuleSkillGraphNodeTagDto[];
+  /** 2026-08-13 — the latest on-demand AI Review's outcome. Null until the first review runs. */
+  aiReviewVerdict: string | null;
+  aiReviewFindingsJson: string | null;
+  aiReviewedAtUtc: string | null;
+  aiReviewProvider: string | null;
+  aiReviewModel: string | null;
+}
+
+export interface ModuleAiFixProposal {
+  moduleId: string;
+  explanation: string;
+  title: string;
+  description: string | null;
+  feedbackPlanJson: string | null;
+  provider: string;
+  model: string | null;
 }
 
 export interface ModuleListResult {
@@ -229,4 +245,23 @@ export interface ModuleRepairResult {
   issuesRemaining: DiagnosticIssue[];
   providerName: string | null;
   modelName: string | null;
+}
+
+// ── 2026-08-13 — Module Audit's cross-entity content-quality section: a Lesson+Exercise pair
+// linked into the same Module whose answer key isn't traceable to the Lesson's audio transcript.
+// Advisory only, no auto-fix (mirrors LessonContentQualityIssue's own rationale). ──
+export interface ModuleContentQualityIssue {
+  moduleId: string;
+  moduleTitle: string;
+  lessonId: string;
+  lessonTitle: string;
+  exerciseId: string;
+  exerciseTitle: string;
+  code: string;
+  message: string;
+}
+
+export interface ModuleContentQualityIssuesResult {
+  totalCount: number;
+  issues: ModuleContentQualityIssue[];
 }

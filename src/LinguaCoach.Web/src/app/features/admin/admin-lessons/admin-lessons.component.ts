@@ -1,17 +1,20 @@
-import { Component, OnInit, signal, computed, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal, computed, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Observable, catchError, concatMap, from, map, of, toArray } from 'rxjs';
+import {
+  EMPTY, Observable, Subject, catchError, concatMap, debounceTime, distinctUntilChanged,
+  from, map, of, switchMap, toArray,
+} from 'rxjs';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import {
   LessonDto,
   LESSON_REVIEW_STATUSES,
+  LessonAiReviewFinding,
 } from '../../../core/models/admin-lesson.models';
-import { RESOURCE_BANK_CEFR_LEVELS } from '../../../core/models/admin-resource-import.models';
+import { RESOURCE_BANK_CEFR_LEVELS, CURRICULUM_SKILLS } from '../../../core/models/admin-resource-import.models';
 import { IssuesSummary } from '../../../core/models/admin-repair.models';
-import { AdminBulkRepairService } from '../../../core/services/admin-bulk-repair.service';
 import {
   SpAdminAlertComponent,
   SpAdminBadgeComponent,
@@ -28,12 +31,27 @@ import {
   SpAdminTableColumn,
   SpAdminTableComponent,
   SpAdminTableFilter,
+  SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
 } from '../../../design-system/admin';
+import { SpAdminSkillGraphNodeDetailsModalComponent } from '../admin-skill-graph/node-details-modal/sp-admin-skill-graph-node-details-modal.component';
 
 const PAGE_SIZE = 20;
 
 interface BulkItemResult { success: boolean; title: string; error: string | null; }
+
+/** Mirrors admin-lesson-detail.component.ts's own copy — see that file's doc comment for why
+ *  either casing must be accepted (a real bug, fixed 2026-08-10: findings saved before that fix
+ *  were PascalCase). */
+function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewFinding {
+  const get = (camel: string, pascal: string) => (raw[camel] ?? raw[pascal]) as string | undefined;
+  return {
+    category: (get('category', 'Category') ?? 'Content') as LessonAiReviewFinding['category'],
+    severity: (get('severity', 'Severity') ?? 'Suggestion') as LessonAiReviewFinding['severity'],
+    summary: get('summary', 'Summary') ?? '',
+    detail: get('detail', 'Detail') ?? null,
+  };
+}
 
 /**
  * Phase H3 — Lesson foundation admin page. Reviewable teaching/explanation blocks generated
@@ -58,22 +76,69 @@ interface BulkItemResult { success: boolean; title: string; error: string | null
     SpAdminPageHeaderComponent,
     SpAdminTableActionsComponent,
     SpAdminTableComponent,
+    SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
+    SpAdminSkillGraphNodeDetailsModalComponent,
   ],
   templateUrl: './admin-lessons.component.html',
 })
-export class AdminLessonsComponent implements OnInit {
+export class AdminLessonsComponent implements OnInit, OnDestroy {
   @ViewChild('lessonsTableRef') lessonsTableRef?: SpAdminTableComponent;
 
   readonly lessonColumns: SpAdminTableColumn[] = [
     { key: 'title', label: 'Title', titleColumn: true },
     { key: 'cefrLevel', label: 'Level' },
     { key: 'skill', label: 'Skill / Subskill' },
+    { key: 'skillGraphNode', label: 'Skill Graph node' },
     { key: 'sourceMode', label: 'Source' },
     { key: 'reviewStatus', label: 'Status' },
+    { key: 'aiReview', label: 'AI Review' },
     { key: 'createdAt', label: 'Created' },
     { key: 'actions', label: 'Actions', align: 'right' },
   ];
+
+  // ── Skill Graph node — "what is this Lesson linked to" (2026-08-12) — same Details slide-over
+  // the Skill Graph page's context menu and the Lesson detail page's Classification card open, so
+  // there's one place that renders a node's prerequisites/unlocks, not three. ────────────────────
+  skillGraphNodeDetailsOpen = signal(false);
+  skillGraphNodeDetailsId = signal<string | null>(null);
+  openSkillGraphNodeDetails(nodeId: string | null): void {
+    if (!nodeId) return;
+    this.skillGraphNodeDetailsId.set(nodeId);
+    this.skillGraphNodeDetailsOpen.set(true);
+  }
+  closeSkillGraphNodeDetails(): void { this.skillGraphNodeDetailsOpen.set(false); }
+  viewSkillGraphNode(id: string): void {
+    this.skillGraphNodeDetailsOpen.set(false);
+    this.router.navigate(['/admin/skill-graph/nodes', id]);
+  }
+  editSkillGraphNode(id: string): void {
+    this.skillGraphNodeDetailsOpen.set(false);
+    this.router.navigate(['/admin/skill-graph/nodes', id, 'edit']);
+  }
+
+  // ── AI Review issue indicator (2026-08-11) — a hover icon per row when the Lesson's latest AI
+  // Review found something (NeedsWork/Fail), so an admin can spot problem Lessons across the
+  // whole list without opening each one. Deliberately silent for Pass/never-reviewed — the ask
+  // was "if any issue found", not a status column for every Lesson.
+  aiReviewFindings(item: LessonDto): LessonAiReviewFinding[] {
+    if (!item.aiReviewFindingsJson) return [];
+    try {
+      return (JSON.parse(item.aiReviewFindingsJson) as Record<string, unknown>[]).map(normalizeAiReviewFinding);
+    } catch {
+      return [];
+    }
+  }
+
+  aiReviewHasIssues(item: LessonDto): boolean {
+    return !!item.aiReviewVerdict && item.aiReviewVerdict !== 'Pass' && this.aiReviewFindings(item).length > 0;
+  }
+
+  aiReviewTooltip(item: LessonDto): string {
+    const findings = this.aiReviewFindings(item);
+    const header = `AI Review: ${item.aiReviewVerdict} (${findings.length} issue${findings.length === 1 ? '' : 's'})`;
+    return [header, ...findings.map(f => `[${f.severity} · ${f.category}] ${f.summary}`)].join('\n');
+  }
 
   lessonsBulkEditMode = signal(false);
   onLessonsBulkEditModeChange(enabled: boolean): void {
@@ -100,6 +165,7 @@ export class AdminLessonsComponent implements OnInit {
   searchQuery = signal('');
   statusFilter = signal<string>('all');
   cefrLevelFilter = signal<string>('all');
+  skillFilter = signal<string>('all');
   page = signal(1);
 
   readonly pageSize = PAGE_SIZE;
@@ -108,6 +174,7 @@ export class AdminLessonsComponent implements OnInit {
 
   readonly statusOptions = [{ value: 'all', label: 'All statuses' }, ...LESSON_REVIEW_STATUSES.map(s => ({ value: s, label: s }))];
   readonly cefrLevelOptions = [{ value: 'all', label: 'All levels' }, ...RESOURCE_BANK_CEFR_LEVELS.map(l => ({ value: l, label: l }))];
+  readonly skillOptions = [{ value: 'all', label: 'All skills' }, ...CURRICULUM_SKILLS.map(s => ({ value: s, label: s }))];
 
   // ── Phase K3 — bulk selection + bulk actions (client-side sequential loop over the existing
   // single-item endpoints, continue-on-error per item) ────────────────────────────────────────
@@ -119,20 +186,70 @@ export class AdminLessonsComponent implements OnInit {
 
   readonly selectedCount = computed(() => this.selectedIds().size);
 
-  // ── Phase K9/K11 — top-level issue count + bulk "Fix All with AI" (runs in a root service so
-  // its progress toast survives navigating away from this page). ────────────────────────────
+  // ── Audit summary (2026-08-11) — a single lightweight count driving a "N issues — Lesson Audit →"
+  // link in the header. User correction: repair-issue banner, content-quality-issue banner (with
+  // its own expandable detail list), and "Review All with AI" used to all live directly on this
+  // page, stacked on top of an already-long Lesson table — moved to a dedicated
+  // /admin/lesson-library/audit page (mirrors the same correction already made for the Skill Graph
+  // — see admin-skill-graph-audit.component.ts). Only the two summary *counts* stay here (cheap
+  // calls, already existed) so there's still a visible signal something needs attention; every
+  // finding, explanation, and fix/review action lives on the Audit page now. AI Review issues are
+  // NOT counted here (that would need the expensive fetch-every-Lesson call this page shouldn't
+  // pay for) — the per-row hover icon already surfaces those for whatever's on the current page,
+  // and the Audit page covers the full picture.
   issuesSummary = signal<IssuesSummary | null>(null);
+  contentQualityIssueCount = signal(0);
+  readonly totalAuditIssueCount = computed(() =>
+    (this.issuesSummary()?.itemsWithIssues ?? 0) + this.contentQualityIssueCount());
 
   constructor(
     private lessonSvc: AdminLessonService,
     private exerciseSvc: AdminExerciseService,
-    public bulkRepair: AdminBulkRepairService,
     private router: Router,
   ) {}
 
+  // Search input goes through its own debounce + distinctUntilChanged before it ever touches
+  // `reload$`; every other filter (status/level/page) reloads immediately. `reload$` itself is
+  // switchMap'd into the actual HTTP call so a reload triggered while a previous one is still
+  // in flight (e.g. the user pauses just long enough to fire a search, then types again before
+  // that response lands) cancels the stale request instead of letting two responses race and
+  // land out of order — without this, the list could visibly flicker mid-typing, which is the
+  // "search fires on every letter" symptom users actually notice even though the request itself
+  // was already debounced.
+  private readonly searchInput$ = new Subject<string>();
+  private readonly reload$ = new Subject<void>();
+
   ngOnInit(): void {
+    this.searchInput$.pipe(debounceTime(300), distinctUntilChanged()).subscribe(value => {
+      this.searchQuery.set(value);
+      this.page.set(1);
+      this.reload$.next();
+    });
+
+    this.reload$.pipe(
+      switchMap(() => {
+        this.loading.set(true);
+        this.error.set('');
+        const status = this.statusFilter() === 'all' ? undefined : this.statusFilter();
+        const cefrLevel = this.cefrLevelFilter() === 'all' ? undefined : this.cefrLevelFilter();
+        const skill = this.skillFilter() === 'all' ? undefined : this.skillFilter();
+        return this.lessonSvc
+          .list(this.page(), this.pageSize, status, cefrLevel, skill, undefined, undefined, undefined, undefined, this.searchQuery() || undefined)
+          .pipe(catchError(err => {
+            this.loading.set(false);
+            this.error.set(err.error?.error ?? 'Could not load Lessons.');
+            return EMPTY;
+          }));
+      }),
+    ).subscribe(result => {
+      this.items.set(result.items);
+      this.totalCount.set(result.totalCount);
+      this.loading.set(false);
+    });
+
     this.loadAll();
     this.loadIssuesSummary();
+    this.loadContentQualityIssueCount();
   }
 
   loadIssuesSummary(): void {
@@ -142,39 +259,28 @@ export class AdminLessonsComponent implements OnInit {
     });
   }
 
-  fixAllWithAi(): void {
-    this.bulkRepair.run({
-      entityLabel: 'Lesson',
-      listWithIssues: () => this.lessonSvc.listWithIssues(),
-      repairOne: id => this.lessonSvc.repair(id),
-      onDone: () => { this.loadAll(); this.loadIssuesSummary(); },
+  loadContentQualityIssueCount(): void {
+    this.lessonSvc.contentQualityIssues().subscribe({
+      next: result => this.contentQualityIssueCount.set(result.totalCount),
+      error: () => this.contentQualityIssueCount.set(0),
     });
   }
 
-  loadAll(): void {
-    this.loading.set(true);
-    this.error.set('');
-    const status = this.statusFilter() === 'all' ? undefined : this.statusFilter();
-    const cefrLevel = this.cefrLevelFilter() === 'all' ? undefined : this.cefrLevelFilter();
-    this.lessonSvc
-      .list(this.page(), this.pageSize, status, cefrLevel, undefined, undefined, undefined, undefined, undefined, this.searchQuery() || undefined)
-      .subscribe({
-        next: result => {
-          this.items.set(result.items);
-          this.totalCount.set(result.totalCount);
-          this.loading.set(false);
-        },
-        error: err => { this.loading.set(false); this.error.set(err.error?.error ?? 'Could not load Lessons.'); },
-      });
+  openAudit(): void {
+    this.router.navigate(['/admin/lesson-library/audit']);
   }
 
-  private searchDebounce?: ReturnType<typeof setTimeout>;
+  loadAll(): void {
+    this.reload$.next();
+  }
 
   onSearchChange(value: string): void {
-    this.searchQuery.set(value);
-    this.page.set(1);
-    clearTimeout(this.searchDebounce);
-    this.searchDebounce = setTimeout(() => this.loadAll(), 300);
+    this.searchInput$.next(value);
+  }
+
+  ngOnDestroy(): void {
+    this.searchInput$.complete();
+    this.reload$.complete();
   }
 
   onStatusFilterChange(value: string): void {
@@ -189,14 +295,22 @@ export class AdminLessonsComponent implements OnInit {
     this.loadAll();
   }
 
+  onSkillFilterChange(value: string): void {
+    this.skillFilter.set(value);
+    this.page.set(1);
+    this.loadAll();
+  }
+
   lessonsFilters = computed<SpAdminTableFilter[]>(() => [
     { key: 'status', label: 'Status', options: this.statusOptions, value: this.statusFilter() },
     { key: 'cefrLevel', label: 'Level', options: this.cefrLevelOptions, value: this.cefrLevelFilter() },
+    { key: 'skill', label: 'Skill', options: this.skillOptions, value: this.skillFilter() },
   ]);
 
   onLessonsFilterChange(event: { key: string; value: string }): void {
     if (event.key === 'status') this.onStatusFilterChange(event.value);
     else if (event.key === 'cefrLevel') this.onCefrLevelFilterChange(event.value);
+    else if (event.key === 'skill') this.onSkillFilterChange(event.value);
   }
 
   onPageChange(page: number): void {
@@ -313,5 +427,14 @@ export class AdminLessonsComponent implements OnInit {
 
   bulkDelete(): void {
     this.runBulk('deletions', item => this.lessonSvc.archive([item.id]));
+  }
+
+  // 2026-08-11 — bulk AI Review across selected Lessons. Same content/media/structure/style/
+  // pedagogy audit as the single-Lesson "Review with AI" action, sequentially over the selection
+  // (continue-on-error, per runBulk's existing shape) so one Lesson's AI failure doesn't block the
+  // rest. loadAll() afterward (via runBulk) refreshes each row's aiReview* fields, which the
+  // AI Review column immediately reflects.
+  bulkAiReview(): void {
+    this.runBulk('AI reviews', item => this.lessonSvc.aiReview(item.id));
   }
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using LinguaCoach.Application.Exercises;
 using LinguaCoach.Application.Lessons;
+using LinguaCoach.Application.Media;
 using LinguaCoach.Application.ResourceImport;
 using LinguaCoach.Application.Speaking;
 using LinguaCoach.Application.Storage;
@@ -9,6 +10,7 @@ using LinguaCoach.Domain.Constants;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
 using LinguaCoach.Infrastructure;
+using LinguaCoach.Infrastructure.Lessons;
 using LinguaCoach.Infrastructure.Speaking;
 using LinguaCoach.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -61,6 +63,28 @@ public static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Length < 1)
+        {
+            Console.Error.WriteLine("Usage: ContentSeeder <grammar|vocabulary|...> <seed-file.json> | reformat-lesson-bodies");
+            return 1;
+        }
+
+        // reformat-lesson-bodies takes no seed file — every other domain does — so it's checked
+        // before the args.Length < 2 / File.Exists guards below.
+        if (args[0] == "reformat-lesson-bodies")
+        {
+            var reformatConfig = new ConfigurationBuilder().AddEnvironmentVariables().Build();
+            var reformatConnectionString = reformatConfig.GetConnectionString("DefaultConnection")
+                ?? Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+                ?? "Host=localhost;Port=5433;Database=linguacoach_dev;Username=postgres;Password=postgres";
+            var reformatServices = new ServiceCollection();
+            reformatServices.AddDbContext<LinguaCoachDbContext>(options => options.UseNpgsql(reformatConnectionString));
+            await using var reformatProvider = reformatServices.BuildServiceProvider();
+            using var reformatScope = reformatProvider.CreateScope();
+            var reformatDb = reformatScope.ServiceProvider.GetRequiredService<LinguaCoachDbContext>();
+            return await ReformatLessonBodiesAsync(reformatDb);
+        }
+
         if (args.Length < 2)
         {
             Console.Error.WriteLine("Usage: ContentSeeder <grammar|vocabulary> <seed-file.json>");
@@ -111,8 +135,70 @@ public static class Program
             "listening" => await SeedListeningAsync(seeder, sp, db, seedFilePath),
             "reading" => await SeedReadingAsync(seeder, db, seedFilePath),
             "prerequisites" => await SeedPrerequisitesAsync(db, seedFilePath),
-            _ => Fail($"Unknown domain '{domain}' — expected 'grammar', 'vocabulary', 'pronunciation', 'functional-language', 'reading-comprehension', 'writing', 'listening-comprehension', 'cefr-scales', 'speaking', 'listening', 'reading', or 'prerequisites'."),
+            "lesson-media" => await SeedLessonMediaAsync(sp, seedFilePath, args.Length > 2 ? args[2] : null),
+            _ => Fail($"Unknown domain '{domain}' — expected 'grammar', 'vocabulary', 'pronunciation', 'functional-language', 'reading-comprehension', 'writing', 'listening-comprehension', 'cefr-scales', 'speaking', 'listening', 'reading', 'prerequisites', or 'lesson-media'."),
         };
+    }
+
+    /// <summary>
+    /// Book-driven Lesson media gap-fill (2026-08-05 AEF Starter audit) — reads a
+    /// <c>LessonMediaGapItem[]</c> file (see data/seed-json/lesson-media-gaps-unit1.json) and calls
+    /// <see cref="ILessonMediaGapFillService"/> to attach AI-generated images/audio to the Lessons
+    /// those SkillGraphNode keys resolve to. Usage:
+    ///   dotnet run --project tools/LinguaCoach.ContentSeeder -- lesson-media data/seed-json/lesson-media-gaps-unit1.json [costCeilingUsd]
+    /// costCeilingUsd defaults to 20.00 (the pilot ceiling) when omitted.
+    /// </summary>
+    private static async Task<int> SeedLessonMediaAsync(
+        IServiceProvider sp, string path, string? costCeilingArg)
+    {
+        var items = JsonSerializer.Deserialize<List<LessonMediaGapItem>>(
+            await File.ReadAllTextAsync(path), JsonOptions)
+            ?? throw new InvalidOperationException("Empty/invalid lesson-media seed file.");
+
+        var ceiling = costCeilingArg is not null && decimal.TryParse(costCeilingArg, out var parsed)
+            ? parsed
+            : 20.00m;
+
+        var service = sp.GetRequiredService<ILessonMediaGapFillService>();
+        var result = await service.FillAsync(items, new LessonMediaGapFillOptions(ceiling));
+
+        foreach (var item in result.Items)
+        {
+            var status = item.Attached ? $"attached (${item.CostUsd:0.0000})" : $"skipped — {item.SkipReason}";
+            Console.WriteLine($"  {item.SkillGraphNodeKey} ({item.MediaType}): {status}");
+        }
+
+        Console.WriteLine($"Lesson media gap-fill complete. Total spend: ${result.TotalCostUsd:0.0000}"
+            + (result.StoppedForCostCeiling ? $" — stopped early, ${ceiling:0.00} ceiling reached." : "."));
+        return 0;
+    }
+
+    /// <summary>
+    /// One-off backfill (2026-08-06) — every Lesson seeded before <see cref="LessonBodyFormatter"/>
+    /// existed has a plain-text Body (no HTML at all: paragraph breaks and "• " bullets both
+    /// collapse to nothing when rendered). Reformats every Lesson's Body in place via
+    /// <see cref="Domain.Entities.Lesson.ReformatBody"/> (structural-only, allowed on Approved
+    /// Lessons, doesn't reopen review) — wording is untouched, only markup changes. Idempotent:
+    /// skip re-run automatically doesn't corrupt anything (LessonBodyFormatter/AudioTranscriptFolder
+    /// pass already-HTML blocks through unchanged), but each Lesson is only processed once per run
+    /// regardless since this iterates the whole table.
+    ///   dotnet run --project tools/LinguaCoach.ContentSeeder -- reformat-lesson-bodies
+    /// </summary>
+    private static async Task<int> ReformatLessonBodiesAsync(LinguaCoachDbContext db)
+    {
+        var lessons = await db.Lessons.ToListAsync();
+        var changed = 0;
+        foreach (var lesson in lessons)
+        {
+            var formatted = LessonBodyFormatter.Format(lesson.Body);
+            if (formatted == lesson.Body) continue;
+            lesson.ReformatBody(formatted);
+            changed++;
+        }
+
+        await db.SaveChangesAsync();
+        Console.WriteLine($"Reformatted {changed} of {lessons.Count} Lesson bodies.");
+        return 0;
     }
 
     private static int Fail(string message)

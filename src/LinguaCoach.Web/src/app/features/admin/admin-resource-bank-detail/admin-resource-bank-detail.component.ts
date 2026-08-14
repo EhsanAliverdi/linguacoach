@@ -21,6 +21,7 @@ import {
   SpAdminPageBodyComponent,
   SpAdminPageHeaderComponent,
   SpAdminSectionCardComponent,
+  SpAdminTaxonomyBadgeComponent,
 } from '../../../design-system/admin';
 
 /** Phase H3 mirror — only Vocabulary/Grammar/ReadingReference/ReadingPassage feed the Lesson
@@ -63,6 +64,7 @@ const RESOURCE_TYPE_TO_LESSON_TYPE: Record<UnifiedResourceBankItemType, string> 
     SpAdminPageBodyComponent,
     SpAdminPageHeaderComponent,
     SpAdminSectionCardComponent,
+    SpAdminTaxonomyBadgeComponent,
   ],
   templateUrl: './admin-resource-bank-detail.component.html',
 })

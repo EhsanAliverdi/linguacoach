@@ -808,6 +808,20 @@ public sealed class ActivityController : ControllerBase
                 successCriteria = dto.StageContent.FeedbackPlan.SuccessCriteria,
             },
         },
+        // Batch 6 (2026-08-07) — real Lesson content for activities launched from a Lesson-linked
+        // Module. Null for every other activity type/path.
+        lesson = dto.Lesson is null ? null : new
+        {
+            lessonId = dto.Lesson.LessonId,
+            title = dto.Lesson.Title,
+            body = dto.Lesson.Body,
+            examples = dto.Lesson.Examples,
+            commonMistakes = dto.Lesson.CommonMistakes,
+            usageNotes = dto.Lesson.UsageNotes,
+            cefrLevel = dto.Lesson.CefrLevel,
+            skill = dto.Lesson.Skill,
+            difficultyBand = dto.Lesson.DifficultyBand,
+        },
     };
 
     private static string ToCamelCase(string s) =>

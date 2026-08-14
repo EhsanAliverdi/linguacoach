@@ -18,7 +18,6 @@ internal sealed class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
 
         builder.Property(e => e.Title).HasColumnName("title").HasMaxLength(300).IsRequired();
         builder.Property(e => e.Description).HasColumnName("description");
-        builder.Property(e => e.Instructions).HasColumnName("instructions").IsRequired();
 
         builder.Property(e => e.ActivityType).HasColumnName("activity_type").HasMaxLength(64).IsRequired();
         builder.Property(e => e.PatternKey).HasColumnName("pattern_key").HasMaxLength(128);
@@ -28,6 +27,7 @@ internal sealed class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
         builder.Property(e => e.AnswerKeyJson).HasColumnName("answer_key_json");
         builder.Property(e => e.ScoringRulesJson).HasColumnName("scoring_rules_json");
         builder.Property(e => e.FeedbackPlanJson).HasColumnName("feedback_plan_json");
+        builder.Property(e => e.AuthoringSchemaJson).HasColumnName("authoring_schema_json");
 
         builder.Property(e => e.CefrLevel).HasColumnName("cefr_level").HasMaxLength(10);
         builder.Property(e => e.Skill).HasColumnName("skill").HasMaxLength(100);
@@ -49,6 +49,13 @@ internal sealed class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
         builder.Property(e => e.RejectedAtUtc).HasColumnName("rejected_at_utc");
         builder.Property(e => e.RejectionReason).HasColumnName("rejection_reason");
         builder.Property(e => e.ReviewNotes).HasColumnName("review_notes");
+
+        builder.Property(e => e.AiReviewVerdict).HasColumnName("ai_review_verdict").HasMaxLength(32);
+        builder.Property(e => e.AiReviewFindingsJson).HasColumnName("ai_review_findings_json");
+        builder.Property(e => e.AiReviewedAtUtc).HasColumnName("ai_reviewed_at_utc");
+        builder.Property(e => e.AiReviewProvider).HasColumnName("ai_review_provider").HasMaxLength(100);
+        builder.Property(e => e.AiReviewModel).HasColumnName("ai_review_model").HasMaxLength(100);
+
         builder.Property(e => e.IsArchived).HasColumnName("is_archived").IsRequired().HasDefaultValue(false);
 
         // No FK constraint to lessons — Lesson has no delete path today, and keeping this

@@ -57,6 +57,20 @@ public sealed class Module : BaseEntity
     public string? RejectionReason { get; private set; }
     public string? ReviewNotes { get; private set; }
 
+    /// <summary>2026-08-13 — the outcome of the latest on-demand AI Review
+    /// (<c>IModuleAiReviewService</c>), mirroring <see cref="Lesson.AiReviewVerdict"/>. Only ever
+    /// the *most recent* review — no history table, matching <see cref="ReviewNotes"/>'s own
+    /// "latest value only" shape.</summary>
+    public string? AiReviewVerdict { get; private set; }
+
+    /// <summary>JSON array of `ModuleAiReviewFinding` objects (category/severity/summary/detail)
+    /// from the latest AI Review. Null until the first review runs.</summary>
+    public string? AiReviewFindingsJson { get; private set; }
+
+    public DateTimeOffset? AiReviewedAtUtc { get; private set; }
+    public string? AiReviewProvider { get; private set; }
+    public string? AiReviewModel { get; private set; }
+
     public DateTime UpdatedAtUtc { get; private set; }
 
     /// <summary>Phase K6 — admin-facing soft-delete, mirroring <see cref="ResourceBankItem.IsArchived"/>.
@@ -167,6 +181,28 @@ public sealed class Module : BaseEntity
         RejectedAtUtc = DateTimeOffset.UtcNow;
         RejectionReason = reason.Trim();
         UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Records the outcome of an AI Review (2026-08-13) — an on-demand audit of this
+    /// Module's linked Lesson+Exercise bundle, run by <c>IModuleAiReviewService</c>. Overwrites
+    /// any previous review (only the latest is kept, mirroring <see cref="Lesson.RecordAiReview"/>'s
+    /// shape). Allowed at any <see cref="ReviewStatus"/>, including Approved — this records
+    /// metadata *about* the Module rather than changing its content, so it never reopens review.</summary>
+    public void RecordAiReview(string verdict, string findingsJson, string provider, string? model)
+    {
+        if (string.IsNullOrWhiteSpace(verdict))
+            throw new ArgumentException("Verdict is required.", nameof(verdict));
+        if (string.IsNullOrWhiteSpace(findingsJson))
+            throw new ArgumentException("FindingsJson is required.", nameof(findingsJson));
+        if (string.IsNullOrWhiteSpace(provider))
+            throw new ArgumentException("Provider is required.", nameof(provider));
+
+        AiReviewVerdict = verdict.Trim();
+        AiReviewFindingsJson = findingsJson;
+        AiReviewProvider = provider.Trim();
+        AiReviewModel = model?.Trim();
+        AiReviewedAtUtc = DateTimeOffset.UtcNow;
+        // Deliberately does not touch UpdatedAtUtc — see Lesson.RecordAiReview's own comment.
     }
 
     public void Archive()

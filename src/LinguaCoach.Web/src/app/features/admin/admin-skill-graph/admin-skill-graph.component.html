@@ -176,9 +176,11 @@
             (viewNode)="onGraphViewNode($event)" (editNode)="onGraphEditNode($event)" (detailsNode)="onGraphDetailsNode($event)" />
         </sp-admin-graph-card>
         @if (selectedGraphNode(); as sel) {
-          <div class="sp-admin-mt-2 sp-admin-text-xs">
-            <strong>{{ sel.title }}</strong> — {{ sel.cefrLevel }} / {{ sel.skill || 'container (no single skill)' }}
-            @if (sel.subskill) { / {{ sel.subskill }} }
+          <div class="sp-admin-mt-2 sp-admin-text-xs" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <strong>{{ sel.title }}</strong>
+            <sp-admin-taxonomy-badge type="cefr" [value]="sel.cefrLevel" showEmptyDash />
+            @if (sel.skill) { <sp-admin-taxonomy-badge type="skill" [value]="sel.skill" /> } @else { <span class="sp-admin-text-muted">container (no single skill)</span> }
+            @if (sel.subskill) { <sp-admin-taxonomy-badge type="subskill" [value]="sel.subskill" [skill]="sel.skill" /> }
             <sp-admin-badge [tone]="reviewStatusTone(sel.reviewStatus)" appearance="soft" size="sm">{{ sel.reviewStatus }}</sp-admin-badge>
             @if (sel.contextTags.length || sel.focusTags.length) {
               <div class="sp-admin-mt-1">
@@ -241,8 +243,11 @@
           @case ('title') {
             <a [routerLink]="['/admin/skill-graph/nodes', row.id]" (click)="$event.stopPropagation()">{{ row.title }}</a>
           }
-          @case ('skill') { {{ row.skill || '— (container)' }} }
-          @case ('subskill') { {{ row.subskill || '—' }} }
+          @case ('cefrLevel') { <sp-admin-taxonomy-badge type="cefr" [value]="row.cefrLevel" showEmptyDash /> }
+          @case ('skill') {
+            @if (row.skill) { <sp-admin-taxonomy-badge type="skill" [value]="row.skill" /> } @else { <span class="sp-admin-text-muted">— (container)</span> }
+          }
+          @case ('subskill') { <sp-admin-taxonomy-badge type="subskill" [value]="row.subskill" [skill]="row.skill" showEmptyDash /> }
           @case ('tags') {
             @if (row.contextTags.length || row.focusTags.length) {
               @for (tag of row.contextTags; track tag) { <sp-admin-badge tone="neutral" appearance="outline" size="sm">{{ tag }}</sp-admin-badge> }
