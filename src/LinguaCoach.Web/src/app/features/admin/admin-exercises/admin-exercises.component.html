@@ -76,6 +76,12 @@
             }
           }
           @case ('cefrLevel') { <sp-admin-taxonomy-badge type="cefr" [value]="$any(row).cefrLevel" showEmptyDash /> }
+          @case ('skill') {
+            <sp-admin-taxonomy-badge type="skill" [value]="$any(row).skill" showEmptyDash />
+            @if ($any(row).subskill) {
+              <div style="margin-top:4px;"><sp-admin-taxonomy-badge type="subskill" [value]="$any(row).subskill" [skill]="$any(row).skill" /></div>
+            }
+          }
           @case ('lessonId') { {{ $any(row).lessonId ? 'Linked' : '—' }} }
           @case ('reviewStatus') {
             <sp-admin-badge [tone]="statusTone($any(row).reviewStatus)">{{ $any(row).reviewStatus }}</sp-admin-badge>

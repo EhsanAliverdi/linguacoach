@@ -13,7 +13,7 @@ import {
   LESSON_REVIEW_STATUSES,
   LessonAiReviewFinding,
 } from '../../../core/models/admin-lesson.models';
-import { RESOURCE_BANK_CEFR_LEVELS } from '../../../core/models/admin-resource-import.models';
+import { RESOURCE_BANK_CEFR_LEVELS, CURRICULUM_SKILLS } from '../../../core/models/admin-resource-import.models';
 import { IssuesSummary } from '../../../core/models/admin-repair.models';
 import {
   SpAdminAlertComponent,
@@ -165,6 +165,7 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
   searchQuery = signal('');
   statusFilter = signal<string>('all');
   cefrLevelFilter = signal<string>('all');
+  skillFilter = signal<string>('all');
   page = signal(1);
 
   readonly pageSize = PAGE_SIZE;
@@ -173,6 +174,7 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
 
   readonly statusOptions = [{ value: 'all', label: 'All statuses' }, ...LESSON_REVIEW_STATUSES.map(s => ({ value: s, label: s }))];
   readonly cefrLevelOptions = [{ value: 'all', label: 'All levels' }, ...RESOURCE_BANK_CEFR_LEVELS.map(l => ({ value: l, label: l }))];
+  readonly skillOptions = [{ value: 'all', label: 'All skills' }, ...CURRICULUM_SKILLS.map(s => ({ value: s, label: s }))];
 
   // ── Phase K3 — bulk selection + bulk actions (client-side sequential loop over the existing
   // single-item endpoints, continue-on-error per item) ────────────────────────────────────────
@@ -230,8 +232,9 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
         this.error.set('');
         const status = this.statusFilter() === 'all' ? undefined : this.statusFilter();
         const cefrLevel = this.cefrLevelFilter() === 'all' ? undefined : this.cefrLevelFilter();
+        const skill = this.skillFilter() === 'all' ? undefined : this.skillFilter();
         return this.lessonSvc
-          .list(this.page(), this.pageSize, status, cefrLevel, undefined, undefined, undefined, undefined, undefined, this.searchQuery() || undefined)
+          .list(this.page(), this.pageSize, status, cefrLevel, skill, undefined, undefined, undefined, undefined, this.searchQuery() || undefined)
           .pipe(catchError(err => {
             this.loading.set(false);
             this.error.set(err.error?.error ?? 'Could not load Lessons.');
@@ -292,14 +295,22 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
     this.loadAll();
   }
 
+  onSkillFilterChange(value: string): void {
+    this.skillFilter.set(value);
+    this.page.set(1);
+    this.loadAll();
+  }
+
   lessonsFilters = computed<SpAdminTableFilter[]>(() => [
     { key: 'status', label: 'Status', options: this.statusOptions, value: this.statusFilter() },
     { key: 'cefrLevel', label: 'Level', options: this.cefrLevelOptions, value: this.cefrLevelFilter() },
+    { key: 'skill', label: 'Skill', options: this.skillOptions, value: this.skillFilter() },
   ]);
 
   onLessonsFilterChange(event: { key: string; value: string }): void {
     if (event.key === 'status') this.onStatusFilterChange(event.value);
     else if (event.key === 'cefrLevel') this.onCefrLevelFilterChange(event.value);
+    else if (event.key === 'skill') this.onSkillFilterChange(event.value);
   }
 
   onPageChange(page: number): void {

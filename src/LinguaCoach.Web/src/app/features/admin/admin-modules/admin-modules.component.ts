@@ -12,7 +12,7 @@ import {
 } from '../../../core/models/admin-module.models';
 import { LessonDto } from '../../../core/models/admin-lesson.models';
 import { ExerciseDto } from '../../../core/models/admin-exercise.models';
-import { RESOURCE_BANK_CEFR_LEVELS } from '../../../core/models/admin-resource-import.models';
+import { RESOURCE_BANK_CEFR_LEVELS, CURRICULUM_SKILLS } from '../../../core/models/admin-resource-import.models';
 import { IssuesSummary } from '../../../core/models/admin-repair.models';
 import { AdminBulkRepairService } from '../../../core/services/admin-bulk-repair.service';
 import { aiReviewFindings, aiReviewHasIssues, aiReviewTooltip } from '../../../core/models/ai-review.models';
@@ -126,6 +126,7 @@ export class AdminModulesComponent implements OnInit {
   searchQuery = signal('');
   statusFilter = signal<string>('all');
   cefrLevelFilter = signal<string>('all');
+  skillFilter = signal<string>('all');
   page = signal(1);
 
   readonly pageSize = PAGE_SIZE;
@@ -134,6 +135,7 @@ export class AdminModulesComponent implements OnInit {
 
   readonly statusOptions = [{ value: 'all', label: 'All statuses' }, ...MODULE_REVIEW_STATUSES.map(s => ({ value: s, label: s }))];
   readonly cefrLevelOptions = [{ value: 'all', label: 'All levels' }, ...RESOURCE_BANK_CEFR_LEVELS.map(l => ({ value: l, label: l }))];
+  readonly skillOptions = [{ value: 'all', label: 'All skills' }, ...CURRICULUM_SKILLS.map(s => ({ value: s, label: s }))];
 
   // ── Phase K4 — bulk selection + bulk actions ────────────────────────────────
   selectedIds = signal<Set<string>>(new Set());
@@ -225,8 +227,9 @@ export class AdminModulesComponent implements OnInit {
     this.error.set('');
     const status = this.statusFilter() === 'all' ? undefined : this.statusFilter();
     const cefrLevel = this.cefrLevelFilter() === 'all' ? undefined : this.cefrLevelFilter();
+    const skill = this.skillFilter() === 'all' ? undefined : this.skillFilter();
     this.moduleSvc
-      .list(this.page(), this.pageSize, status, cefrLevel, undefined, undefined, undefined, undefined,
+      .list(this.page(), this.pageSize, status, cefrLevel, skill, undefined, undefined, undefined,
         undefined, undefined, undefined, this.searchQuery() || undefined)
       .subscribe({
         next: result => {
@@ -259,14 +262,22 @@ export class AdminModulesComponent implements OnInit {
     this.loadAll();
   }
 
+  onSkillFilterChange(value: string): void {
+    this.skillFilter.set(value);
+    this.page.set(1);
+    this.loadAll();
+  }
+
   modulesFilters = computed<SpAdminTableFilter[]>(() => [
     { key: 'status', label: 'Status', options: this.statusOptions, value: this.statusFilter() },
     { key: 'cefrLevel', label: 'Level', options: this.cefrLevelOptions, value: this.cefrLevelFilter() },
+    { key: 'skill', label: 'Skill', options: this.skillOptions, value: this.skillFilter() },
   ]);
 
   onModulesFilterChange(event: { key: string; value: string }): void {
     if (event.key === 'status') this.onStatusFilterChange(event.value);
     else if (event.key === 'cefrLevel') this.onCefrLevelFilterChange(event.value);
+    else if (event.key === 'skill') this.onSkillFilterChange(event.value);
   }
 
   onPageChange(page: number): void {
