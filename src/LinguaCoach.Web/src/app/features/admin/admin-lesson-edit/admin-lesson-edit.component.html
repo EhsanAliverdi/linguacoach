@@ -151,7 +151,7 @@
 </sp-admin-page-body>
 
 <!-- ── View as Student: previews the live, unsaved draft with the exact markup a student sees ── -->
-<sp-admin-modal [open]="studentPreviewOpen()" title="View as Student" subtitle="Exactly what a student sees for this Lesson (including unsaved changes)." size="lg" (closed)="closeStudentPreview()">
+<sp-admin-modal [open]="studentPreviewOpen()" title="View as Student" subtitle="Exactly what a student sees for this Lesson (including unsaved changes)." size="2xl" (closed)="closeStudentPreview()">
   @if (previewLesson; as preview) {
     <app-lesson-student-preview [lesson]="preview" />
   }

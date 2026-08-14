@@ -348,14 +348,14 @@
 </sp-admin-modal>
 
 <!-- ── View as Student: renders this Lesson with the exact markup/classes a real student sees ── -->
-<sp-admin-modal [open]="studentPreviewOpen()" title="View as Student" subtitle="Exactly what a student sees for this Lesson." size="lg" (closed)="closeStudentPreview()">
+<sp-admin-modal [open]="studentPreviewOpen()" title="View as Student" subtitle="Exactly what a student sees for this Lesson." size="2xl" (closed)="closeStudentPreview()">
   @if (item()) {
     <app-lesson-student-preview [lesson]="item()!" />
   }
 </sp-admin-modal>
 
 <!-- ── View as Student for one linked Exercise — read-only Form.io render, no answer key/scoring ── -->
-<sp-admin-modal [open]="exerciseStudentPreviewOpen()" title="View as Student" [subtitle]="exerciseStudentPreviewTitle()" size="lg" (closed)="closeExerciseStudentPreview()">
+<sp-admin-modal [open]="exerciseStudentPreviewOpen()" title="View as Student" [subtitle]="exerciseStudentPreviewTitle()" size="2xl" (closed)="closeExerciseStudentPreview()">
   @if (exerciseStudentPreviewError()) {
     <sp-admin-alert variant="error">{{ exerciseStudentPreviewError() }}</sp-admin-alert>
   } @else if (exerciseStudentPreviewSchema()) {

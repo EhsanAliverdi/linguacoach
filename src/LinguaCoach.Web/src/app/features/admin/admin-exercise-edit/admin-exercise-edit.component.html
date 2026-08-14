@@ -91,7 +91,7 @@
 <!-- ── Preview as Student: renders the live, unsaved form draft, same read-only renderer as the
      Exercise detail page's own preview (no scoring here — the draft has no saved answer key
      round-trip; it's purely "does this render the way I expect") ─────────────────────────────── -->
-<sp-admin-modal [open]="previewModalOpen()" title="Preview as Student" subtitle="Exactly what a student would see for this draft (including unsaved changes)." size="lg" (closed)="closePreview()">
+<sp-admin-modal [open]="previewModalOpen()" title="Preview as Student" subtitle="Exactly what a student would see for this draft (including unsaved changes)." size="2xl" (closed)="closePreview()">
   @if (previewSchema(); as schema) {
     <div class="sp-admin-form-stack">
       <h4>{{ title }}</h4>

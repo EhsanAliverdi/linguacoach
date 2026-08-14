@@ -1,7 +1,7 @@
 import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
-export type SpAdminModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
+export type SpAdminModalSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full';
 export type SpAdminModalVariant = 'default' | 'danger' | 'form' | 'confirm';
 
 const MODAL_SIZE_MAP: Record<SpAdminModalSize, string> = {
@@ -9,6 +9,7 @@ const MODAL_SIZE_MAP: Record<SpAdminModalSize, string> = {
   md:   '520px',
   lg:   '720px',
   xl:   '960px',
+  '2xl': '1320px',
   full: '100%',
 };
 
