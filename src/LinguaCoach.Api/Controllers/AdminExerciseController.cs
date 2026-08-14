@@ -35,6 +35,8 @@ public sealed class AdminExerciseController : ControllerBase
     private readonly IExerciseArchiveHandler _archiveHandler;
     private readonly IAdminExercisePreviewSubmitHandler _previewSubmitHandler;
     private readonly IExerciseRepairService _repairService;
+    private readonly IExerciseAiReviewService _aiReviewService;
+    private readonly IExerciseAiFixService _aiFixService;
 
     public AdminExerciseController(
         IAdminExerciseListQuery listQuery,
@@ -47,7 +49,9 @@ public sealed class AdminExerciseController : ControllerBase
         IGenerateActivitiesFromLessonHandler generateActivitiesFromLessonHandler,
         IExerciseArchiveHandler archiveHandler,
         IAdminExercisePreviewSubmitHandler previewSubmitHandler,
-        IExerciseRepairService repairService)
+        IExerciseRepairService repairService,
+        IExerciseAiReviewService aiReviewService,
+        IExerciseAiFixService aiFixService)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -60,6 +64,8 @@ public sealed class AdminExerciseController : ControllerBase
         _archiveHandler = archiveHandler;
         _previewSubmitHandler = previewSubmitHandler;
         _repairService = repairService;
+        _aiReviewService = aiReviewService;
+        _aiFixService = aiFixService;
     }
 
     // GET api/admin/exercises?page=&pageSize=&status=&activityType=&rendererType=&cefrLevel=&
@@ -303,6 +309,174 @@ public sealed class AdminExerciseController : ControllerBase
         var result = await _repairService.RepairAllAsync(ct);
         return Ok(result);
     }
+
+    // POST api/admin/exercises/{id}/ai-review
+    // 2026-08-13 — on-demand, AI-judged audit of content/media/structure/style/pedagogy. Persists
+    // as the Exercise's latest review (see Exercise.RecordAiReview) — GET the Exercise itself to
+    // see it again without re-running.
+    [HttpPost("{id:guid}/ai-review")]
+    public async Task<IActionResult> AiReview(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _aiReviewService.ReviewAsync(id, ct);
+            return Ok(new
+            {
+                exerciseId = result.ExerciseId,
+                verdict = result.Verdict,
+                findings = result.Findings.Select(f => new { f.Category, f.Severity, f.Summary, f.Detail }),
+                provider = result.Provider,
+                model = result.Model,
+                reviewedAtUtc = result.ReviewedAtUtc,
+            });
+        }
+        catch (ExerciseAiReviewException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/exercises/{id}/ai-review/fix  { category, severity, summary, detail }
+    // 2026-08-13 — proposes a fix for one AI Review finding. Preview-only: never writes to the
+    // Exercise. The admin reviews/tweaks the proposal client-side and applies it via the existing
+    // PUT /api/admin/exercises/{id} update endpoint, same as any other manual edit.
+    [HttpPost("{id:guid}/ai-review/fix")]
+    public async Task<IActionResult> ProposeAiFix(Guid id, [FromBody] ExerciseAiFixRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var finding = new ExerciseAiReviewFinding(body.Category, body.Severity, body.Summary, body.Detail);
+            var proposal = await _aiFixService.ProposeFixAsync(id, finding, ct);
+            return Ok(new
+            {
+                exerciseId = proposal.ExerciseId,
+                explanation = proposal.Explanation,
+                title = proposal.Title,
+                description = proposal.Description,
+                formSchemaJson = proposal.FormSchemaJson,
+                scoringRulesJson = proposal.ScoringRulesJson,
+                requiresManualWork = proposal.RequiresManualWork,
+                suggestedAudioScript = proposal.SuggestedAudioScript,
+                provider = proposal.Provider,
+                model = proposal.Model,
+                pendingFormSchemaJson = proposal.PendingFormSchemaJson,
+                pendingScoringRulesJson = proposal.PendingScoringRulesJson,
+            });
+        }
+        catch (ExerciseAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/exercises/{id}/ai-review/fix/audio-preview  { script }
+    // 2026-08-13 — generates (but does not persist) what the Exercise's existing embedded audio
+    // would sound like with the given script, for the admin to listen to before committing.
+    [HttpPost("{id:guid}/ai-review/fix/audio-preview")]
+    public async Task<IActionResult> PreviewAudioFix(Guid id, [FromBody] ExerciseAiFixAudioPreviewRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var preview = await _aiFixService.PreviewAudioFixAsync(id, body.Script, ct);
+            return Ok(new { assetId = preview.AssetId, dataUrl = preview.DataUrl, contentType = preview.ContentType });
+        }
+        catch (ExerciseAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/exercises/{id}/ai-review/fix/audio-confirm
+    // 2026-08-13 — persists a previously-previewed audio regeneration in place (same storage key/
+    // URL) and applies the paired pending schema/scoring in the same action.
+    [HttpPost("{id:guid}/ai-review/fix/audio-confirm")]
+    public async Task<IActionResult> ConfirmAudioFix(Guid id, [FromBody] ExerciseAiFixAudioConfirmRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _aiFixService.ConfirmAudioFixAsync(id, new ExerciseAiFixAudioConfirmRequest(
+                body.AssetId, body.DataUrl, body.Script, body.FormSchemaJson, body.ScoringRulesJson), ct);
+            return Ok(result);
+        }
+        catch (ExerciseAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/exercises/{id}/ai-review/fix-all  { findings: [{category,severity,summary,detail}, ...] }
+    // 2026-08-14 — resolves EVERY current AI Review finding in one call and materializes the result
+    // as a brand-new, separate Exercise (archived/hidden until confirmed) — never edits the
+    // original. See IExerciseAiFixService.ProposeFullFixAsync's doc comment.
+    [HttpPost("{id:guid}/ai-review/fix-all")]
+    public async Task<IActionResult> ProposeFullFix(Guid id, [FromBody] ExerciseAiFixAllRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var findings = (body.Findings ?? []).Select(f => new ExerciseAiReviewFinding(f.Category, f.Severity, f.Summary, f.Detail)).ToList();
+            var proposal = await _aiFixService.ProposeFullFixAsync(id, findings, ct);
+            return Ok(new
+            {
+                originalExerciseId = proposal.OriginalExerciseId,
+                draftExercise = proposal.DraftExercise,
+                explanation = proposal.Explanation,
+                audioRegenerated = proposal.AudioRegenerated,
+                provider = proposal.Provider,
+                model = proposal.Model,
+                allIssuesResolved = proposal.AllIssuesResolved,
+                remainingFindings = proposal.RemainingFindings.Select(f => new { f.Category, f.Severity, f.Summary, f.Detail }),
+            });
+        }
+        catch (ExerciseAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/exercises/{id}/ai-review/fix-all/confirm  { draftExerciseId }
+    // 2026-08-14 — accepts a previously-proposed full fix: repoints every Module link, archives the
+    // original, unarchives the draft.
+    [HttpPost("{id:guid}/ai-review/fix-all/confirm")]
+    public async Task<IActionResult> ConfirmFullFix(Guid id, [FromBody] ExerciseAiFixAllConfirmRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _aiFixService.ConfirmFullFixAsync(id, body.DraftExerciseId, ct);
+            return Ok(result);
+        }
+        catch (ExerciseAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/exercises/{id}/ai-review/fix-all/discard  { draftExerciseId }
+    // 2026-08-14 — rejects a previously-proposed full fix: permanently deletes the still-archived
+    // draft.
+    [HttpPost("{id:guid}/ai-review/fix-all/discard")]
+    public async Task<IActionResult> DiscardFullFix(Guid id, [FromBody] ExerciseAiFixAllConfirmRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            await _aiFixService.DiscardFullFixAsync(body.DraftExerciseId, ct);
+            return Ok(new { success = true });
+        }
+        catch (ExerciseAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    public sealed record ExerciseAiFixRequestBody(string Category, string Severity, string Summary, string? Detail);
+
+    public sealed record ExerciseAiFixAllRequestBody(IReadOnlyList<ExerciseAiFixRequestBody>? Findings);
+
+    public sealed record ExerciseAiFixAllConfirmRequestBody(Guid DraftExerciseId);
+
+    public sealed record ExerciseAiFixAudioPreviewRequestBody(string Script);
+
+    public sealed record ExerciseAiFixAudioConfirmRequestBody(
+        Guid AssetId, string DataUrl, string Script, string FormSchemaJson, string ScoringRulesJson);
 
     public sealed record ExerciseIdsRequest(IReadOnlyList<Guid> Ids);
 

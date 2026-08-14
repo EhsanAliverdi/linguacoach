@@ -67,7 +67,14 @@ public sealed record ExerciseDto(
     /// <summary>2026-08-12 — see <see cref="Domain.Entities.Exercise.AuthoringSchemaJson"/>. Seeds
     /// the admin edit page's Form.io builder (with quiz annotations) when present; falls back to
     /// FormSchemaJson for Exercises authored before this field existed.</summary>
-    string? AuthoringSchemaJson = null
+    string? AuthoringSchemaJson = null,
+    /// <summary>2026-08-13 — the latest on-demand AI Review's outcome (see
+    /// <see cref="Domain.Entities.Exercise.AiReviewVerdict"/>). Null until the first review runs.</summary>
+    string? AiReviewVerdict = null,
+    string? AiReviewFindingsJson = null,
+    DateTimeOffset? AiReviewedAtUtc = null,
+    string? AiReviewProvider = null,
+    string? AiReviewModel = null
 );
 
 public sealed record ListExercisesQuery(

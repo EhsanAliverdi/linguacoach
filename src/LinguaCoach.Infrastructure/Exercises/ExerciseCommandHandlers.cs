@@ -69,8 +69,6 @@ public sealed class AdminUpdateExerciseHandler : IAdminUpdateExerciseHandler
         _validator = validator;
     }
 
-    private static readonly JsonSerializerOptions CamelCaseJson = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-
     /// <summary>2026-08-12 — when the admin edit page sends <see cref="UpdateExerciseCommand.AuthoringSchemaJson"/>
     /// (the builder's live schema, with inline "quiz" annotations from its Quiz tab), that schema
     /// is the source of truth: it's split into the student-safe FormSchemaJson + backend-only
@@ -105,8 +103,20 @@ public sealed class AdminUpdateExerciseHandler : IAdminUpdateExerciseHandler
                 throw new ExerciseValidationException(schemaResult.Error ?? "Invalid Form.io schema.");
 
             var rules = FormIoQuizAnnotationCodec.ParseScoringRules(scoringRulesJson);
-            answerKeyJson = DeriveAnswerKeyJson(rules);
-            feedbackPlanJson = DeriveFeedbackPlanJson(rules);
+            answerKeyJson = ExerciseScoringDerivation.DeriveAnswerKeyJson(rules);
+            feedbackPlanJson = ExerciseScoringDerivation.DeriveFeedbackPlanJson(rules);
+        }
+        else if (!string.IsNullOrWhiteSpace(scoringRulesJson))
+        {
+            // 2026-08-13 — any caller providing ScoringRulesJson directly (not via the Quiz-tab
+            // AuthoringSchemaJson path) must still get AnswerKeyJson/FeedbackPlanJson derived from
+            // it, or those denormalized fields silently go stale relative to the real scoring data.
+            // Found live: ExerciseAiFixService's "Apply this fix" flow updates ScoringRulesJson
+            // directly (it has no AuthoringSchemaJson to derive from) — without this, a fix that
+            // added new scored questions left AnswerKeyJson showing only the original question.
+            var rules = FormIoQuizAnnotationCodec.ParseScoringRules(scoringRulesJson);
+            answerKeyJson = ExerciseScoringDerivation.DeriveAnswerKeyJson(rules);
+            feedbackPlanJson = ExerciseScoringDerivation.DeriveFeedbackPlanJson(rules);
         }
 
         try
@@ -129,23 +139,6 @@ public sealed class AdminUpdateExerciseHandler : IAdminUpdateExerciseHandler
 
         var links = await _db.ExerciseResourceLinks.Where(l => l.ExerciseId == item.Id).ToListAsync(ct);
         return ExerciseMappers.ToDto(item, links);
-    }
-
-    private static string? DeriveAnswerKeyJson(Dictionary<string, ComponentScoringRule> rules)
-    {
-        if (rules.Count == 0) return null;
-        var answers = rules
-            .Where(kv => kv.Value.CorrectAnswer is not null || kv.Value.CorrectAnswers is { Count: > 0 })
-            .ToDictionary(kv => kv.Key, kv => kv.Value.CorrectAnswer ?? string.Join(", ", kv.Value.CorrectAnswers!));
-        return answers.Count > 0 ? JsonSerializer.Serialize(answers, CamelCaseJson) : null;
-    }
-
-    private static string? DeriveFeedbackPlanJson(Dictionary<string, ComponentScoringRule> rules)
-    {
-        var feedback = rules
-            .Where(kv => kv.Value.CorrectFeedback is not null || kv.Value.IncorrectFeedback is not null)
-            .ToDictionary(kv => kv.Key, kv => new { correctFeedback = kv.Value.CorrectFeedback, incorrectFeedback = kv.Value.IncorrectFeedback });
-        return feedback.Count > 0 ? JsonSerializer.Serialize(new { components = feedback }, CamelCaseJson) : null;
     }
 
     private static string ToJsonArray(IReadOnlyList<string>? values) =>
@@ -231,3 +224,4 @@ internal static class ExerciseLinkBuilder
         return links;
     }
 }
+

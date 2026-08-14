@@ -12,6 +12,7 @@ import {
 import { RESOURCE_BANK_CEFR_LEVELS } from '../../../core/models/admin-resource-import.models';
 import { IssuesSummary } from '../../../core/models/admin-repair.models';
 import { AdminBulkRepairService } from '../../../core/services/admin-bulk-repair.service';
+import { aiReviewFindings, aiReviewHasIssues, aiReviewTooltip } from '../../../core/models/ai-review.models';
 import {
   SpAdminAlertComponent,
   SpAdminBadgeComponent,
@@ -75,9 +76,22 @@ export class AdminExercisesComponent implements OnInit {
     { key: 'cefrLevel', label: 'Level' },
     { key: 'lessonId', label: 'Lesson' },
     { key: 'reviewStatus', label: 'Status' },
+    { key: 'aiReview', label: 'AI Review' },
     { key: 'createdAt', label: 'Created' },
     { key: 'actions', label: 'Actions', align: 'right' },
   ];
+
+  // 2026-08-13 — per-row AI Review issue indicator, mirroring admin-lessons.component.ts's own
+  // (deliberately silent for Pass/never-reviewed — see that file's doc comment).
+  aiReviewHasIssues(item: ExerciseDto): boolean {
+    return aiReviewHasIssues(item.aiReviewVerdict, item.aiReviewFindingsJson);
+  }
+  aiReviewFindingsCount(item: ExerciseDto): number {
+    return aiReviewFindings(item.aiReviewFindingsJson).length;
+  }
+  aiReviewTooltip(item: ExerciseDto): string {
+    return aiReviewTooltip(item.aiReviewVerdict, item.aiReviewFindingsJson);
+  }
 
   exercisesBulkEditMode = signal(false);
   onExercisesBulkEditModeChange(enabled: boolean): void {
@@ -160,6 +174,14 @@ export class AdminExercisesComponent implements OnInit {
       next: summary => this.issuesSummary.set(summary),
       error: () => this.issuesSummary.set(null),
     });
+  }
+
+  // 2026-08-13 — entry point to the dedicated Exercise Audit page, mirroring the same correction
+  // already made for Lesson Library (see admin-lesson-audit.component.ts's doc comment).
+  readonly totalAuditIssueCount = computed(() => this.issuesSummary()?.itemsWithIssues ?? 0);
+
+  openAudit(): void {
+    this.router.navigate(['/admin/exercises/audit']);
   }
 
   fixAllWithAi(): void {

@@ -216,15 +216,19 @@ public sealed class LessonValidationException : Exception
 // ── Content-quality validation (2026-08-07, Starter/A1 audit) — deterministic (no AI) checks
 // that would have caught the "Daniel Cole" lesson/media mismatch (docs/reviews/
 // 2026-08-07-starter-a1-full-audit-and-batch-plan.md): a Lesson's teaching text discussed one
-// scenario while its attached audio and linked Exercise answer keys were about something else
-// entirely. Distinct from ILessonRepairService (which diagnoses *missing* content) — this
-// validates *consistency* of content that already exists. ──
+// scenario while its attached audio was about something else entirely. Distinct from
+// ILessonRepairService (which diagnoses *missing* content) — this validates *consistency* of
+// content that already exists.
+//
+// 2026-08-13 — Lesson-only now. The cross-entity half of the original bug (a linked Exercise's
+// answer key not traceable to the Lesson's transcript) moved to
+// LinguaCoach.Application.Modules.IModuleContentQualityValidator, scoped to Lesson+Exercise pairs
+// actually linked into the same Module — see that interface's own doc comment. ──
 
 public static class LessonContentQualityCodes
 {
     public const string ScoredContentInLessonBody = "scored_content_in_lesson_body";
     public const string TranscriptScriptMismatch = "transcript_script_mismatch";
-    public const string ExerciseAnswerUnsupportedByTranscript = "exercise_answer_unsupported_by_transcript";
 }
 
 public sealed record LessonContentQualityIssue(

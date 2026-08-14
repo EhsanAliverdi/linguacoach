@@ -7,6 +7,7 @@
 // Bank rows with no Lesson" is no longer supported; every Exercise requires a Lesson.
 
 import { DiagnosticIssue } from './admin-repair.models';
+import { AiReviewFinding } from './ai-review.models';
 
 export interface ExerciseResourceLinkDto {
   linkId: string;
@@ -69,6 +70,85 @@ export interface ExerciseDto {
    *  for Exercises authored before this field existed (their formSchemaJson/scoringRulesJson stay
    *  independently correct — this is only the round-trippable "how the admin set them" record). */
   authoringSchemaJson: string | null;
+  /** 2026-08-13 — the latest on-demand AI Review's outcome. Null until the first review runs. */
+  aiReviewVerdict: string | null;
+  aiReviewFindingsJson: string | null;
+  aiReviewedAtUtc: string | null;
+  aiReviewProvider: string | null;
+  aiReviewModel: string | null;
+}
+
+export interface ExerciseAiFixProposal {
+  exerciseId: string;
+  /** The AI's plan — what it changed/why, or (when requiresManualWork is true) what a human
+   *  needs to do instead. */
+  explanation: string;
+  title: string;
+  description: string | null;
+  /** Unchanged from the Exercise's current schema when requiresManualWork is true. */
+  formSchemaJson: string;
+  /** 2026-08-13 — guaranteed by the backend to have a scoring rule for every scorable component
+   *  in formSchemaJson (never stale/mismatched) — apply this alongside formSchemaJson, never the
+   *  Exercise's old scoringRulesJson. Unchanged from the Exercise's current scoring when
+   *  requiresManualWork is true. */
+  scoringRulesJson: string;
+  /** 2026-08-13 — true when this finding can't be fixed by rewriting text/schema alone (most
+   *  commonly: a listening Exercise is too short, but adding questions would need new audio the
+   *  AI can't actually produce). formSchemaJson/scoringRulesJson are unchanged in this case —
+   *  show the plan in "explanation" but don't offer Apply. */
+  requiresManualWork: boolean;
+  /** 2026-08-13 — only set when requiresManualWork is true for an audio-dependent reason: an
+   *  AI-drafted, unverified starting point for what the replacement/extended recording should
+   *  say — review and correct before recording anything. */
+  suggestedAudioScript: string | null;
+  provider: string;
+  model: string | null;
+  /** 2026-08-13 — set alongside suggestedAudioScript only when the AI's own discarded schema/
+   *  scoring were themselves internally consistent — i.e. the audio guardrail was the ONLY thing
+   *  blocking auto-apply. When set, accepting suggestedAudioScript (as-is or edited) lets the admin
+   *  regenerate the Exercise's existing audio to match and apply this schema/scoring in one action
+   *  via ExerciseAiFixAudioConfirmRequest. Null otherwise — only the manual script draft is offered. */
+  pendingFormSchemaJson: string | null;
+  pendingScoringRulesJson: string | null;
+}
+
+/** 2026-08-13 — preview of what the Exercise's existing audio would sound like with a new script.
+ *  Nothing is persisted until ExerciseAiFixAudioConfirmRequest is sent. */
+export interface ExerciseAiFixAudioPreview {
+  assetId: string;
+  dataUrl: string;
+  contentType: string;
+}
+
+/** 2026-08-13 — confirms a previously-previewed audio regeneration (same DataUrl, never
+ *  re-generated) and applies the paired pending schema/scoring in the same action. */
+export interface ExerciseAiFixAudioConfirmRequest {
+  assetId: string;
+  dataUrl: string;
+  script: string;
+  formSchemaJson: string;
+  scoringRulesJson: string;
+}
+
+/** 2026-08-14 — "Fix All with AI" result: a complete, already-persisted (but archived/hidden)
+ *  replacement Exercise ready for the admin to review before confirming the swap. Never edits the
+ *  original Exercise. */
+export interface ExerciseFullFixProposal {
+  originalExerciseId: string;
+  draftExercise: ExerciseDto;
+  /** The AI's plan, in its own words — what it changed across every finding and why. */
+  explanation: string;
+  /** True when the fix required regenerating this Exercise's audio from scratch. */
+  audioRegenerated: boolean;
+  provider: string;
+  model: string | null;
+  /** 2026-08-14 — self-verification: true only when the draft was re-reviewed with the same AI
+   *  Review every Exercise gets and came back with no findings. False if the re-review still found
+   *  something (see remainingFindings) or the re-review itself couldn't be run. */
+  allIssuesResolved: boolean;
+  /** Findings the draft's own re-review still found after generation (and one automatic corrective
+   *  retry). Empty when allIssuesResolved is true or the re-review couldn't be run. */
+  remainingFindings: AiReviewFinding[];
 }
 
 export interface ExerciseListResult {

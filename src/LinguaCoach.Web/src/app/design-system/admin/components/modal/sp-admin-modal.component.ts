@@ -38,7 +38,7 @@ const MODAL_SIZE_MAP: Record<SpAdminModalSize, string> = {
           [attr.aria-label]="title"
           aria-modal="true"
           [style.max-width]="effectiveMaxWidth"
-          style="max-height:calc(100vh - 64px);overflow-y:auto"
+          style="max-height:calc(100vh - 64px);overflow-y:auto;overflow-x:hidden"
         >
           @if (showCloseButton) {
             <button

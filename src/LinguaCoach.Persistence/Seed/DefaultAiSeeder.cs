@@ -71,6 +71,20 @@ public static class DefaultAiSeeder
     // 2026-08-10 — targeted single-finding fix proposal following an AI Review. See
     // ILessonAiFixService. Text-only (media is stripped before this prompt is built).
     public const string LessonAiFixKey = "lesson_ai_fix";
+    // 2026-08-13 — admin-triggered, AI-judged Exercise audit, mirroring Lesson's own. See
+    // IExerciseAiReviewService.
+    public const string ExerciseAiReviewKey = "exercise_ai_review";
+    // 2026-08-13 — targeted single-finding fix proposal for an Exercise. See IExerciseAiFixService.
+    public const string ExerciseAiFixKey = "exercise_ai_fix";
+    // 2026-08-14 — "Fix All with AI": resolves every current finding in one call and produces a
+    // complete replacement Exercise (never edits the original). See
+    // IExerciseAiFixService.ProposeFullFixAsync.
+    public const string ExerciseAiFixAllKey = "exercise_ai_fix_all";
+    // 2026-08-13 — admin-triggered, AI-judged Module audit (the cross-entity Lesson+Exercise
+    // coherence check). See IModuleAiReviewService.
+    public const string ModuleAiReviewKey = "module_ai_review";
+    // 2026-08-13 — targeted single-finding fix proposal for a Module. See IModuleAiFixService.
+    public const string ModuleAiFixKey = "module_ai_fix";
 
     // ── Exercise Pattern Engine — pattern-specific generation prompt keys ─────
     public const string ActivityGeneratePhraseMatchKey        = "activity_generate_phrase_match";
@@ -4775,6 +4789,366 @@ Rules:
 - Do not include any text outside the JSON object. No markdown fences.
 """;
 
+    // 2026-08-13 — Exercise AI Review, mirroring Lesson's own review prompt. Exercise has no
+    // independent audio to inspect (any listening context lives on its parent Lesson).
+    private const string ExerciseAiReviewContent = """
+You are auditing one practice Exercise on a workplace/general English learning platform. Review it
+as a strict but fair curriculum reviewer would — the goal is to make sure a real student would
+actually be tested on something correct and clear, not just to find fault.
+
+Exercise metadata: type {{activityType}}, CEFR level {{cefrLevel}}, skill {{skill}}, subskill
+{{subskill}}. Practices the Lesson titled: {{lessonTitle}}.
+
+Title: {{title}}
+
+Description: {{description}}
+
+Instructions (as shown to the student): {{instructions}}
+
+This Exercise has {{questionCount}} countable question(s)/blank(s) in total.
+
+What the parent Lesson actually teaches (plain text, for judging whether this Exercise's length is
+proportionate to it — this is NOT the Exercise's own content, do not review the Lesson itself here):
+{{lessonScope}}
+
+Question/prompt content extracted from the Exercise's form (plain text — images described
+separately below):
+{{schemaText}}
+
+Media: {{images}}
+
+Embedded audio: {{hasAudio}}. If the instructions/questions reference listening/audio ("listen to
+the audio above", etc.) and this says "no embedded audio", that IS a real Critical Structure
+problem (the student has nothing to listen to). If this says "yes", do NOT flag missing audio as an
+issue — an audio clip is genuinely present, even though its actual spoken content isn't shown to you
+here for you to double-check against the questions.
+
+Answer key (backend-only, for your own sanity-check of whether the content matches what's actually
+scored — never reveal this in a finding meant to be shown verbatim to students, this is for admins
+only): {{answerKeySummary}}
+
+Review across ALL of these dimensions, not just one:
+- Content: Is everything stated factually/grammatically correct? Does the answer key actually match
+  what the question/instructions ask for?
+- Media: If images were attached, actually look at them — read any text baked into the image
+  pixels. Flag misspellings, wrong item counts, or an image whose content doesn't match the question.
+- Structure: Does the Exercise have enough of the right pieces (clear instructions, a question that
+  can actually be answered from what's given) to work as a standalone practice task? ALSO check
+  length/coverage: with {{questionCount}} question(s), does this Exercise provide enough practice to
+  meaningfully cover what the Lesson above actually teaches, or is it too short/narrow (e.g. a
+  single trivial question) relative to a Lesson that clearly covers several distinct points? A
+  Lesson with only one simple point can legitimately be practiced by one question — only flag this
+  when the Lesson's scope is visibly broader than what {{questionCount}} question(s) can exercise.
+  Severity for a length/coverage finding: this is a soft, subjective judgment with no natural
+  stopping point ("could always be a bit more thorough") — use "Suggestion" by default. Only use
+  "Warning" or "Critical" when the shortfall is severe and concrete (e.g. one trivial question for a
+  Lesson covering several genuinely distinct points, or a whole taught concept with zero practice at
+  all). Once an Exercise has a reasonable number of questions/blanks distributed across the Lesson's
+  main points (roughly one or more per distinct point), do not keep asking for "even more variety"
+  at Warning severity — that's Suggestion-level polish, not a structural problem.
+- Style: Is the wording clear and appropriate for a language learner at this CEFR level?
+- Pedagogy: Would this Exercise actually test the skill it claims to, at a difficulty matching its
+  CEFR level? Is anything ambiguous, unanswerable, or likely to confuse a student about what's
+  being asked?
+
+Return ONLY valid JSON (no markdown, no text outside the JSON object):
+
+{
+  "verdict": "Pass" | "NeedsWork" | "Fail",
+  "findings": [
+    { "category": "Content" | "Media" | "Structure" | "Style" | "Pedagogy",
+      "severity": "Critical" | "Warning" | "Suggestion",
+      "summary": "<one sentence>",
+      "detail": "<optional: 1-2 sentences of specifics, or null>" }
+  ]
+}
+
+Rules:
+- "verdict" is "Pass" only if there are no Critical or Warning findings. "Fail" means at least one
+  Critical finding. "NeedsWork" is everything else.
+- If the Exercise is genuinely solid, return an empty "findings" array rather than inventing issues.
+- Do not include real company names, real person names, phone numbers, or sensitive content.
+- Do not include any text outside the JSON object. No markdown fences.
+""";
+
+    // 2026-08-13 — targeted single-finding fix for an Exercise. Unlike Lesson's fix (free HTML),
+    // this must return a COMPLETE, valid Form.io schema JSON string — not a diff — since Exercise's
+    // editable content is its schema, not prose.
+    //
+    // 2026-08-13 — hardened after a live incident: a "too short" fix once added new questions with
+    // no matching scoring rule at all, and invented new spoken content that didn't match the
+    // Exercise's one real recorded audio clip. Two rules below now exist specifically to prevent
+    // that: formSchemaJson and scoringRulesJson must always describe the exact same set of
+    // questions, and a fix that would need new audio the model can't actually produce must decline
+    // via requiresManualWork instead of guessing.
+    private const string ExerciseAiFixContent = """
+You are fixing ONE specific issue found during an AI review of a practice Exercise on a workplace/
+general English learning platform. Make the MINIMAL change needed to fix exactly this issue — do
+not rewrite unrelated questions, do not change the overall structure/type of the Exercise, and do
+not remove content that isn't part of the problem.
+
+Exercise metadata: type {{activityType}}, CEFR level {{cefrLevel}}, skill {{skill}}, subskill {{subskill}}.
+Has fixed, already-recorded audio: {{hasAudio}}.
+The current recording's own script (what it actually says, word for word — use this verbatim as the
+start of any suggestedAudioScript below, since a replacement recording must still say everything the
+current one does): {{originalAudioScript}}
+
+Current title: {{title}}
+Current description: {{description}}
+
+Current Form.io schema (JSON — preserve every component's "key" and overall structure except where
+the fix requires a change):
+{{formSchemaJson}}
+
+Current scoring rules (backend-only, JSON — key = component key, must stay in lockstep with the
+schema above; never shown to students):
+{{scoringRulesJson}}
+
+Extracted question/prompt text (for your reference, same content as above in plain text):
+{{schemaText}}
+
+The issue to fix:
+Category: {{issueCategory}}
+Severity: {{issueSeverity}}
+Summary: {{issueSummary}}
+Detail: {{issueDetail}}
+
+CRITICAL — when NOT to change the schema: if this Exercise has fixed, already-recorded audio
+("Has fixed, already-recorded audio: yes" above) and fixing the issue would require the student to
+hear something new (e.g. adding a question about content not already in the existing audio), you
+CANNOT actually produce or verify new recorded speech — do NOT invent new audio-dependent
+questions. Instead set "requiresManualWork": true, leave formSchemaJson/scoringRulesJson out
+entirely, and explain in "explanation" exactly what a human needs to do (e.g. "add 2 more spoken
+times to this Exercise's audio, then add matching questions"). The same applies to any other issue
+you genuinely cannot fix by editing text/schema alone.
+
+Return ONLY valid JSON (no markdown, no text outside the JSON object) — exactly ONE of these two shapes:
+
+Shape A — you can fix it by editing the schema:
+{
+  "explanation": "<one or two sentences: what you changed and why>",
+  "title": "<revised title, or the same title unchanged>",
+  "description": "<revised description, or the same description unchanged, or null>",
+  "formSchemaJson": "<the COMPLETE revised Form.io schema as a JSON object, or the same schema unchanged>",
+  "scoringRulesJson": "<the COMPLETE revised scoring rules as a JSON object, EVERY scorable component in formSchemaJson must have exactly one matching entry here by key, and vice versa>"
+}
+
+Shape B — this genuinely needs a human (e.g. new audio):
+{
+  "explanation": "<what a human needs to do, specifically>",
+  "title": "<the same title unchanged>",
+  "description": "<the same description unchanged, or null>",
+  "requiresManualWork": true,
+  "suggestedAudioScript": "<if the issue is about needing new audio: the FULL replacement script as actual natural spoken sentences a narrator/TTS engine would read aloud — start with the current recording's own script verbatim (given above), then add new sentences for the new content. This is NOT a description of what the audio should contain (never write things like 'something establishing that...') — write the literal words to be spoken. The admin will review and correct it before recording anything. Otherwise null.>"
+}
+
+Rules:
+- Only change what is necessary to resolve the stated issue. Every component's "key" must stay
+  exactly the same unless the issue is specifically about a missing/wrong component.
+- "formSchemaJson" must be the full schema (all components), never a partial patch or diff.
+- If you add/remove a scorable question, you MUST add/remove its matching entry in
+  "scoringRulesJson" in the same response — every component key in one must exist in the other.
+  Each scoring rule entry looks like:
+  {"kind":"single_choice"|"multiple_choice"|"text_exact"|"text_normalized", "correctAnswer":"<option value, for single_choice>", "correctAnswers":["<option values>", ...for multiple_choice], "points":1, "correctFeedback":"<short praise>", "incorrectFeedback":"<short hint, never reveal the answer>"}.
+  Reuse "kind"/feedback wording style already present in the current scoring rules above.
+- Never reveal a correct answer inside "explanation" — that field may be shown near the schema
+  preview.
+- Do not include real company names, real person names, phone numbers, or sensitive content.
+- Do not include any text outside the JSON object. No markdown fences.
+""";
+
+    // 2026-08-14 — "Fix All with AI": resolves EVERY current finding in one pass and produces a
+    // COMPLETE replacement Exercise. Unlike ExerciseAiFixContent (minimal, single-finding, never
+    // touches audio-dependent content it can't verify), this prompt is explicitly allowed to
+    // regenerate audio from scratch — a full-exercise rewrite can narrate the WHOLE new schema
+    // coherently, unlike a single-finding patch that would leave old and new audio content
+    // mismatched. The admin still reviews the complete result (as a separate, unpublished Exercise)
+    // before it ever replaces the original.
+    private const string ExerciseAiFixAllContent = """
+You are producing a COMPLETE replacement for a practice Exercise on a workplace/general English
+learning platform, fixing EVERY issue listed below in one pass. Unlike a minimal single-issue
+patch, you should rewrite as much as needed so the result has NO remaining issues — while staying
+faithful to the Exercise's original topic, activity type, and CEFR level.
+
+Exercise metadata: type {{activityType}}, CEFR level {{cefrLevel}}, skill {{skill}}, subskill {{subskill}}.
+Has fixed, already-recorded audio: {{hasAudio}}.
+The current recording's own script (what it actually says, word for word, for reference only —
+you are free to write a full replacement if the fix needs it): {{originalAudioScript}}
+
+Current title: {{title}}
+Current description: {{description}}
+
+Current Form.io schema (JSON):
+{{formSchemaJson}}
+
+Current scoring rules (backend-only JSON, must stay in lockstep with the schema):
+{{scoringRulesJson}}
+
+Extracted question/prompt text (for your reference, same content as above in plain text):
+{{schemaText}}
+
+Every issue to fix (resolve ALL of them):
+{{findingsText}}
+
+Return ONLY valid JSON (no markdown, no text outside the JSON object):
+
+{
+  "explanation": "<two or three sentences: what you changed across all the issues above and why>",
+  "title": "<revised title>",
+  "description": "<revised description, or null>",
+  "formSchemaJson": "<the COMPLETE revised Form.io schema as a JSON object>",
+  "scoringRulesJson": "<the COMPLETE revised scoring rules as a JSON object, EVERY scorable component in formSchemaJson must have exactly one matching entry here by key, and vice versa>",
+  "needsAudio": <true if this Exercise needs audio and its content changed enough that the OLD recording would no longer match the fixed schema (including if it had no audio before but the activity type requires it), false if no audio is involved or the existing recording still matches word-for-word>,
+  "audioScript": "<only when needsAudio is true: the FULL script for a narrator/TTS engine to read aloud for the ENTIRE fixed exercise (not just the changed part — this replaces the whole recording). Actual natural spoken sentences, never a description of what the audio should contain. Otherwise null.>"
+}
+
+Rules:
+- Every component's "key" must stay the same for content you keep; only add/remove/rename keys
+  where a specific issue requires it.
+- "formSchemaJson" must be the full schema (all components), never a partial patch or diff.
+- Do NOT add a submit/button component. The student runtime adds its own submit control — including
+  one yourself only creates an orphan component with nothing to score it.
+- CRITICAL — do not "resolve" an ambiguity finding by duplicating the same underlying answer as a
+  second blank in a different format (e.g. one blank for "0412556789" and another blank for "oh
+  four one two..." asking for the exact same phone number). That does not resolve the ambiguity —
+  it makes it worse, and bloats the exercise with near-duplicate questions testing nothing new. If a
+  finding says the expected answer format is unclear (written digits/symbols vs. spoken-word form),
+  fix it by picking ONE canonical format per blank and stating it plainly in the instructions (e.g.
+  "Write numbers and symbols exactly as spoken, e.g. 'oh four one two...'") — never by adding a
+  second blank for the same fact.
+- CRITICAL — do not "resolve" a coverage/length finding by padding the exercise with blanks that
+  re-ask information already covered elsewhere in the exercise in a slightly different form. Only
+  add a blank for content the Lesson teaches that this exercise doesn't test yet at all. If you
+  can't identify genuinely new, untested content to add, address the finding by tightening the
+  instructions/wording instead of growing the blank count — a shorter, focused exercise beats a
+  longer one padded with repeats.
+- Every scorable component in "formSchemaJson" must have a matching entry in "scoringRulesJson" and
+  vice versa. Each scoring rule entry looks like:
+  {"kind":"single_choice"|"multiple_choice"|"text_exact"|"text_normalized", "correctAnswer":"<option value, for single_choice>", "correctAnswers":["<option values>", ...for multiple_choice], "points":1, "correctFeedback":"<short praise>", "incorrectFeedback":"<short hint, never reveal the answer>"}.
+- For a "gapFillCloze" component: it is NEVER itself a scoring key. It has a "blanks" array, each
+  entry with its own "key" — "scoringRulesJson" must have exactly one entry PER BLANK KEY (e.g. if
+  blanks are "q1"/"q2"/"q3", scoringRulesJson has entries "q1"/"q2"/"q3", each with
+  "kind":"text_exact" or "text_normalized" and that blank's own correct answer — never a single
+  entry keyed by the cloze component's own top-level "key").
+- CRITICAL — the CURRENT scoring rules shown to you above may already contain this exact bug (a
+  stale entry keyed by a container/non-input component's own top-level key — e.g. "cloze",
+  "audio_player", "dialogue", "questionnaire", "mcq" — instead of by each real scorable
+  component/blank key). Do NOT carry that entry over into your output. Your returned
+  "scoringRulesJson" must contain ONLY entries whose key is an actual scorable component's key (a
+  gapFillCloze blank's own "key", or a radio/textfield/etc. component's own "key") — never a
+  content/htmlelement/gapFillCloze/panel/container's own top-level "key". Build "scoringRulesJson"
+  fresh from what "formSchemaJson" actually contains, don't just patch the old one.
+- If this Exercise has "Has fixed, already-recorded audio: yes" and none of the issues require
+  changing what's spoken, set "needsAudio": false and leave the schema's existing audio component/
+  src exactly as it is (do not touch it).
+- Never reveal a correct answer inside "explanation".
+- Do not include real company names, real person names, phone numbers, or sensitive content.
+- Do not include any text outside the JSON object. No markdown fences.
+""";
+
+    // 2026-08-13 — Module AI Review, the cross-entity Lesson+Exercise coherence check: does this
+    // bundle actually work together as a practice unit? Input concatenates every linked Lesson's
+    // body + every linked Exercise's schema text, with clear "### Lesson:"/"### Exercise:" headers.
+    private const string ModuleAiReviewContent = """
+You are auditing one Module on a workplace/general English learning platform. A Module bundles one
+or more Lessons (teaching content) with one or more Exercises (practice tasks) — your job is to
+judge whether the bundle actually works together as a coherent learning unit, not to re-review each
+Lesson/Exercise in isolation (they may already have their own separate reviews).
+
+Module metadata: CEFR level {{cefrLevel}}, skill {{skill}}, subskill {{subskill}}.
+
+Title: {{title}}
+Description: {{description}}
+
+Linked content (each Lesson's body text, each Exercise's question content and its own question
+count — images described separately below):
+{{lessonBundle}}
+
+{{exerciseBundle}}
+
+Across every linked Exercise combined, there are {{totalQuestionCount}} countable question(s)/
+blank(s) total.
+
+Media: {{images}}
+
+Review across ALL of these dimensions:
+- Content: Do the linked Lessons and Exercises agree with each other (no contradicting facts,
+  vocabulary, or topics between them)?
+- Media: If images were attached, actually look at them for misspellings or mismatches.
+- Structure: Does this Module have at least one Lesson AND at least one Exercise? Is anything
+  obviously missing for a complete practice unit?
+- Pedagogy (the most important check for a Module specifically): Do the linked Exercises actually
+  practice what the linked Lesson(s) teach, at a matching CEFR difficulty? Or do they drift onto
+  unrelated content, skip the taught point entirely, or assume knowledge the Lessons never covered?
+  Is the whole bundle coherent as something a student would complete start to finish? ALSO check
+  COVERAGE specifically: if the linked Lesson(s) teach several distinct points, do the
+  {{totalQuestionCount}} linked question(s) collectively practice all of them, or only a narrow
+  slice (e.g. one Lesson teaching three related forms but the Exercises only ever test one)? Flag a
+  coverage gap here (Pedagogy) rather than on the Exercise's own audit — a single Exercise being
+  short is fine on its own if the Module's other linked Exercises cover the rest; it's the whole
+  Module's combined coverage that matters. Only flag when the Lesson content's breadth visibly
+  exceeds what {{totalQuestionCount}} question(s) could reasonably exercise, not for every short
+  Exercise reflexively.
+
+Return ONLY valid JSON (no markdown, no text outside the JSON object):
+
+{
+  "verdict": "Pass" | "NeedsWork" | "Fail",
+  "findings": [
+    { "category": "Content" | "Media" | "Structure" | "Style" | "Pedagogy",
+      "severity": "Critical" | "Warning" | "Suggestion",
+      "summary": "<one sentence>",
+      "detail": "<optional: 1-2 sentences of specifics, or null>" }
+  ]
+}
+
+Rules:
+- "verdict" is "Pass" only if there are no Critical or Warning findings. "Fail" means at least one
+  Critical finding (e.g. no Exercise linked at all, or Exercises entirely unrelated to the Lesson).
+  "NeedsWork" is everything else.
+- If the Module is genuinely coherent, return an empty "findings" array rather than inventing issues.
+- A "wrong/missing link" finding (Structure category) cannot be auto-fixed by rewriting text — say
+  so plainly in the summary so the admin knows to fix it by relinking, not by editing prose.
+- Do not include real company names, real person names, phone numbers, or sensitive content.
+- Do not include any text outside the JSON object. No markdown fences.
+""";
+
+    // 2026-08-13 — targeted single-finding fix for a Module. Deliberately the smallest of the
+    // three fix prompts: only Title/Description/FeedbackPlan are AI-editable text on a Module — a
+    // "wrong link" finding is never auto-fixable here (no Fix-with-AI button offered for those).
+    private const string ModuleAiFixContent = """
+You are fixing ONE specific issue found during an AI review of a Module on a workplace/general
+English learning platform. Make the MINIMAL change needed — a Module's own editable text is only
+its title, description, and student-facing completion feedback message; you cannot change which
+Lessons/Exercises are linked.
+
+Current title: {{title}}
+Current description: {{description}}
+Current feedback plan (JSON, student-facing completion message — may be empty): {{feedbackPlanJson}}
+
+The issue to fix:
+Category: {{issueCategory}}
+Severity: {{issueSeverity}}
+Summary: {{issueSummary}}
+Detail: {{issueDetail}}
+
+Return ONLY valid JSON (no markdown, no text outside the JSON object):
+
+{
+  "explanation": "<one or two sentences: what you changed and why>",
+  "title": "<revised title, or the same title unchanged>",
+  "description": "<revised description, or the same description unchanged, or null>",
+  "feedbackPlanJson": "<revised feedback plan JSON, or the same unchanged, or null>"
+}
+
+Rules:
+- Only change what is necessary to resolve the stated issue.
+- If the issue is about missing/wrong Lesson or Exercise links, you cannot fix that here — say so
+  in "explanation" and return the fields unchanged; the admin must relink manually.
+- Do not include real company names, real person names, phone numbers, or sensitive content.
+- Do not include any text outside the JSON object. No markdown fences.
+""";
+
     // Phase J2c — AI-assisted "Generate Module" composer, "from resource" entry point only. AI
     // supplies only the module's own descriptive framing — no answer key/scoring at this level.
     private const string ModuleGenerateFromResourceContent = """
@@ -5386,6 +5760,37 @@ Rules:
             LessonAiFixKey, LessonAiFixContent,
             maxInputTokens: 3200, maxOutputTokens: 2200, ct);
 
+        // 2026-08-13 — Exercise AI Review. Schema text is usually small (a handful of questions);
+        // generous headroom above that for an Exercise with many components.
+        await SeedOrUpgradePromptAsync(db, logger,
+            ExerciseAiReviewKey, ExerciseAiReviewContent,
+            maxInputTokens: 3000, maxOutputTokens: 1800, ct);
+
+        // 2026-08-13 — targeted single-finding fix for an Exercise. Output needs headroom for a
+        // complete revised Form.io schema, not just a diff.
+        await SeedOrUpgradePromptAsync(db, logger,
+            ExerciseAiFixKey, ExerciseAiFixContent,
+            maxInputTokens: 3800, maxOutputTokens: 3200, ct);
+
+        // 2026-08-14 — "Fix All with AI". Input includes every finding's text on top of the same
+        // schema/scoring context ExerciseAiFixKey uses; output needs headroom for a complete
+        // revised schema PLUS a full replacement audio script when needed.
+        await SeedOrUpgradePromptAsync(db, logger,
+            ExerciseAiFixAllKey, ExerciseAiFixAllContent,
+            maxInputTokens: 4200, maxOutputTokens: 4000, ct);
+
+        // 2026-08-13 — Module AI Review. Input is the largest of the three review prompts (every
+        // linked Lesson's body text + every linked Exercise's schema text) — generous headroom.
+        await SeedOrUpgradePromptAsync(db, logger,
+            ModuleAiReviewKey, ModuleAiReviewContent,
+            maxInputTokens: 5000, maxOutputTokens: 2000, ct);
+
+        // 2026-08-13 — targeted single-finding fix for a Module (Title/Description/FeedbackPlan
+        // only — the smallest of the three fix prompts).
+        await SeedOrUpgradePromptAsync(db, logger,
+            ModuleAiFixKey, ModuleAiFixContent,
+            maxInputTokens: 1800, maxOutputTokens: 900, ct);
+
         // Activity evaluation prompts
         await SeedOrUpgradePromptAsync(db, logger,
             ActivityEvaluateWritingKey, ActivityEvaluateWritingContent,
@@ -5663,6 +6068,12 @@ Rules:
         // of those here, same as every other category, rather than silently defaulting to a
         // provider that would ignore the images.
         await SeedAiConfigCategoryAsync(db, logger, "llm.lesson-review", "Lesson AI Review", "fake", "fake", null, ct);
+        // 2026-08-13 — Exercise AI Review, same vision-capable requirement (inspects images
+        // embedded in the Exercise's Form.io schema content blocks).
+        await SeedAiConfigCategoryAsync(db, logger, "llm.exercise-review", "Exercise AI Review", "fake", "fake", null, ct);
+        // 2026-08-13 — Module AI Review, the cross-entity Lesson+Exercise coherence check; also
+        // vision-capable (inspects images from every linked Lesson/Exercise).
+        await SeedAiConfigCategoryAsync(db, logger, "llm.module-review", "Module AI Review", "fake", "fake", null, ct);
 
         // Lesson generation settings — single-row install-wide defaults (T9).
         var hasSettings = await db.LessonGenerationSettings.AnyAsync(ct);

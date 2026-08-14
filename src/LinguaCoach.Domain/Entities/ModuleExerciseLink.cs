@@ -32,4 +32,16 @@ public sealed class ModuleExerciseLink : BaseEntity
         Required = required;
         SnapshotTitle = snapshotTitle?.Trim();
     }
+
+    /// <summary>2026-08-14 — Exercise Audit's "Fix All with AI" replace flow: repoints this link to
+    /// the AI-fixed replacement Exercise once the admin confirms it, so every Module that already
+    /// used the faulty Exercise picks up the fix automatically instead of needing manual relinking.
+    /// Role/SortOrder/Required/SnapshotTitle are left untouched — only which Exercise this link
+    /// resolves to changes.</summary>
+    public void RepointExercise(Guid newExerciseId)
+    {
+        if (newExerciseId == Guid.Empty)
+            throw new ArgumentException("ExerciseId must not be empty.", nameof(newExerciseId));
+        ExerciseId = newExerciseId;
+    }
 }

@@ -8,6 +8,7 @@ import {
   SpAdminBadgeComponent,
   SpAdminButtonComponent,
   SpAdminCardComponent,
+  SpAdminHelpIconComponent,
   SpAdminModalComponent,
   SpAdminPageBodyComponent,
   SpAdminPageHeaderComponent,
@@ -71,6 +72,7 @@ function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewF
     SpAdminBadgeComponent,
     SpAdminButtonComponent,
     SpAdminCardComponent,
+    SpAdminHelpIconComponent,
     SpAdminModalComponent,
     SpAdminPageBodyComponent,
     SpAdminPageHeaderComponent,
@@ -140,6 +142,7 @@ export class AdminLessonAuditComponent implements OnInit {
 
   loadAiReviewIssues(): void {
     this.loadingAiReview.set(true);
+    this.aiReviewFindingsCache.clear();
     this.fetchAllLessons().subscribe({
       next: all => {
         this.allLessons = all;
@@ -166,13 +169,29 @@ export class AdminLessonAuditComponent implements OnInit {
     return fetchPage(1, []);
   }
 
+  // 2026-08-13 — memoized by id: this is called directly from the template's `@for` (and from
+  // `aiReviewHasIssues` below), so it re-runs on every change-detection pass. Re-parsing the JSON
+  // each time produced a *new* array of *new* finding objects on every call — which broke
+  // `aiFixTargetFinding() === f` reference-equality checks the moment any signal changed after a
+  // "Fix with AI" click (even the click itself, via `proposingFix.set(true)`): the proposal came
+  // back fine from the backend, but the "Proposed fix" panel could never find itself again against
+  // a freshly-recreated `f`, so it looked like the button silently did nothing. Caching one stable
+  // array per Lesson id fixes that without changing the tracking design.
+  private aiReviewFindingsCache = new Map<string, LessonAiReviewFinding[]>();
+
   aiReviewFindings(item: LessonDto): LessonAiReviewFinding[] {
-    if (!item.aiReviewFindingsJson) return [];
-    try {
-      return (JSON.parse(item.aiReviewFindingsJson) as Record<string, unknown>[]).map(normalizeAiReviewFinding);
-    } catch {
-      return [];
+    const cached = this.aiReviewFindingsCache.get(item.id);
+    if (cached) return cached;
+    let findings: LessonAiReviewFinding[] = [];
+    if (item.aiReviewFindingsJson) {
+      try {
+        findings = (JSON.parse(item.aiReviewFindingsJson) as Record<string, unknown>[]).map(normalizeAiReviewFinding);
+      } catch {
+        findings = [];
+      }
     }
+    this.aiReviewFindingsCache.set(item.id, findings);
+    return findings;
   }
 
   aiReviewHasIssues(item: LessonDto): boolean {

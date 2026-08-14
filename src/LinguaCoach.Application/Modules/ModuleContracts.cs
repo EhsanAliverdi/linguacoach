@@ -50,7 +50,14 @@ public sealed record ModuleDto(
     /// ModuleSkillGraphNodeLink), distinct from ContextTagsJson/FocusTagsJson (free-text tags
     /// authored on the Module itself). Previously invisible on the admin Module pages despite
     /// existing in the data since Adaptive Curriculum Sprint 2.</summary>
-    IReadOnlyList<ModuleSkillGraphNodeTagDto>? SkillGraphNodeTags = null
+    IReadOnlyList<ModuleSkillGraphNodeTagDto>? SkillGraphNodeTags = null,
+    /// <summary>2026-08-13 — the latest on-demand AI Review's outcome (see
+    /// <see cref="Domain.Entities.Module.AiReviewVerdict"/>). Null until the first review runs.</summary>
+    string? AiReviewVerdict = null,
+    string? AiReviewFindingsJson = null,
+    DateTimeOffset? AiReviewedAtUtc = null,
+    string? AiReviewProvider = null,
+    string? AiReviewModel = null
 );
 
 public sealed record ModuleSkillGraphNodeTagDto(Guid NodeId, string Key, string Title);

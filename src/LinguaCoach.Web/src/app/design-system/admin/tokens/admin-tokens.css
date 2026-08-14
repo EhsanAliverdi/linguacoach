@@ -1535,6 +1535,10 @@
   font-size: 13px;
   font-weight: 700;
   color: var(--sp-admin-text-secondary, #4B4462);
-  white-space: nowrap;
+  /* 2026-08-13 — was `white-space: nowrap`, which forced a horizontal scrollbar on any modal
+     (e.g. "Review All with AI") whose hint text was a full sentence instead of a short label.
+     Short hints still render on one line naturally; long ones now wrap instead of overflowing. */
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 

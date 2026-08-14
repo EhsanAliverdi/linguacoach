@@ -35,6 +35,9 @@ public sealed class AdminModuleController : ControllerBase
     private readonly IAdminModulePreviewSubmitHandler _previewSubmitHandler;
     private readonly IModuleArchiveHandler _archiveHandler;
     private readonly IModuleRepairService _repairService;
+    private readonly IModuleContentQualityValidator _contentQualityValidator;
+    private readonly IModuleAiReviewService _aiReviewService;
+    private readonly IModuleAiFixService _aiFixService;
 
     public AdminModuleController(
         IAdminModuleListQuery listQuery,
@@ -51,7 +54,10 @@ public sealed class AdminModuleController : ControllerBase
         IAdminModulePreviewQuery previewQuery,
         IAdminModulePreviewSubmitHandler previewSubmitHandler,
         IModuleArchiveHandler archiveHandler,
-        IModuleRepairService repairService)
+        IModuleRepairService repairService,
+        IModuleContentQualityValidator contentQualityValidator,
+        IModuleAiReviewService aiReviewService,
+        IModuleAiFixService aiFixService)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -68,6 +74,9 @@ public sealed class AdminModuleController : ControllerBase
         _previewSubmitHandler = previewSubmitHandler;
         _archiveHandler = archiveHandler;
         _repairService = repairService;
+        _contentQualityValidator = contentQualityValidator;
+        _aiReviewService = aiReviewService;
+        _aiFixService = aiFixService;
     }
 
     // GET api/admin/modules?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -350,6 +359,72 @@ public sealed class AdminModuleController : ControllerBase
         var result = await _repairService.RepairAllAsync(ct);
         return Ok(result);
     }
+
+    // GET api/admin/modules/content-quality-issues — 2026-08-13, Module Audit's cross-entity
+    // section: Lesson+Exercise pairs linked into the same Module whose answer keys aren't
+    // traceable to the Lesson's audio transcript. Advisory only, no auto-fix.
+    [HttpGet("content-quality-issues")]
+    public async Task<IActionResult> ContentQualityIssues(CancellationToken ct)
+    {
+        var issues = await _contentQualityValidator.ValidateAllAsync(ct);
+        return Ok(new { totalCount = issues.Count, issues });
+    }
+
+    // POST api/admin/modules/{id}/ai-review
+    // 2026-08-13 — on-demand, AI-judged cross-entity audit of this Module's linked Lesson+Exercise
+    // bundle. Persists as the Module's latest review (see Module.RecordAiReview) — GET the Module
+    // itself to see it again without re-running.
+    [HttpPost("{id:guid}/ai-review")]
+    public async Task<IActionResult> AiReview(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _aiReviewService.ReviewAsync(id, ct);
+            return Ok(new
+            {
+                moduleId = result.ModuleId,
+                verdict = result.Verdict,
+                findings = result.Findings.Select(f => new { f.Category, f.Severity, f.Summary, f.Detail }),
+                provider = result.Provider,
+                model = result.Model,
+                reviewedAtUtc = result.ReviewedAtUtc,
+            });
+        }
+        catch (ModuleAiReviewException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/modules/{id}/ai-review/fix  { category, severity, summary, detail }
+    // 2026-08-13 — proposes a fix for one AI Review finding. Preview-only: never writes to the
+    // Module. The admin reviews/tweaks the proposal client-side and applies it via the existing
+    // PUT /api/admin/modules/{id} update endpoint, same as any other manual edit.
+    [HttpPost("{id:guid}/ai-review/fix")]
+    public async Task<IActionResult> ProposeAiFix(Guid id, [FromBody] ModuleAiFixRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var finding = new ModuleAiReviewFinding(body.Category, body.Severity, body.Summary, body.Detail);
+            var proposal = await _aiFixService.ProposeFixAsync(id, finding, ct);
+            return Ok(new
+            {
+                moduleId = proposal.ModuleId,
+                explanation = proposal.Explanation,
+                title = proposal.Title,
+                description = proposal.Description,
+                feedbackPlanJson = proposal.FeedbackPlanJson,
+                provider = proposal.Provider,
+                model = proposal.Model,
+            });
+        }
+        catch (ModuleAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    public sealed record ModuleAiFixRequestBody(string Category, string Severity, string Summary, string? Detail);
 
     public sealed record ModuleIdsRequest(IReadOnlyList<Guid> Ids);
 

@@ -107,6 +107,20 @@ public sealed class Exercise : BaseEntity
     public string? RejectionReason { get; private set; }
     public string? ReviewNotes { get; private set; }
 
+    /// <summary>2026-08-13 — the outcome of the latest on-demand AI Review
+    /// (<c>IExerciseAiReviewService</c>), mirroring <see cref="Lesson.AiReviewVerdict"/>. Only
+    /// ever the *most recent* review — no history table, matching <see cref="ReviewNotes"/>'s own
+    /// "latest value only" shape.</summary>
+    public string? AiReviewVerdict { get; private set; }
+
+    /// <summary>JSON array of `ExerciseAiReviewFinding` objects (category/severity/summary/detail)
+    /// from the latest AI Review. Null until the first review runs.</summary>
+    public string? AiReviewFindingsJson { get; private set; }
+
+    public DateTimeOffset? AiReviewedAtUtc { get; private set; }
+    public string? AiReviewProvider { get; private set; }
+    public string? AiReviewModel { get; private set; }
+
     public DateTime UpdatedAtUtc { get; private set; }
 
     /// <summary>Phase K6 — admin-facing soft-delete, mirroring <see cref="ResourceBankItem.IsArchived"/>.
@@ -249,6 +263,19 @@ public sealed class Exercise : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
+    /// <summary>2026-08-14 backfill-only setter — same shape/rationale as
+    /// <see cref="SetScoringRulesJson"/> (corrects existing data without UpdateDraft's review-status
+    /// side effect): fills in the denormalized AnswerKeyJson from data that already exists in
+    /// ScoringRulesJson. Used by <c>ExerciseAnswerKeyBackfillSeeder</c> for rows where
+    /// ScoringRulesJson was written directly (bypassing <c>IAdminUpdateExerciseHandler</c>'s own
+    /// derivation — e.g. an AI Fix All draft created before that derivation existed), leaving
+    /// AnswerKeyJson null even though real, already-verified answers exist right next to it.</summary>
+    public void SetAnswerKeyJson(string? answerKeyJson)
+    {
+        AnswerKeyJson = answerKeyJson;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
     public void Approve(Guid? reviewedByUserId, string? notes = null)
     {
         ReviewStatus = AdminReviewStatus.Approved;
@@ -271,6 +298,28 @@ public sealed class Exercise : BaseEntity
         RejectedAtUtc = DateTimeOffset.UtcNow;
         RejectionReason = reason.Trim();
         UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Records the outcome of an AI Review (2026-08-13) — an on-demand audit of this
+    /// Exercise's content, run by <c>IExerciseAiReviewService</c>. Overwrites any previous review
+    /// (only the latest is kept, mirroring <see cref="Lesson.RecordAiReview"/>'s shape). Allowed at
+    /// any <see cref="ReviewStatus"/>, including Approved — this records metadata *about* the
+    /// Exercise rather than changing its content, so it never reopens review.</summary>
+    public void RecordAiReview(string verdict, string findingsJson, string provider, string? model)
+    {
+        if (string.IsNullOrWhiteSpace(verdict))
+            throw new ArgumentException("Verdict is required.", nameof(verdict));
+        if (string.IsNullOrWhiteSpace(findingsJson))
+            throw new ArgumentException("FindingsJson is required.", nameof(findingsJson));
+        if (string.IsNullOrWhiteSpace(provider))
+            throw new ArgumentException("Provider is required.", nameof(provider));
+
+        AiReviewVerdict = verdict.Trim();
+        AiReviewFindingsJson = findingsJson;
+        AiReviewProvider = provider.Trim();
+        AiReviewModel = model?.Trim();
+        AiReviewedAtUtc = DateTimeOffset.UtcNow;
+        // Deliberately does not touch UpdatedAtUtc — see Lesson.RecordAiReview's own comment.
     }
 
     public void Archive()

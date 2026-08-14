@@ -4,6 +4,9 @@
   <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="loadAll()">
     Refresh
   </sp-admin-button>
+  <sp-admin-button [variant]="totalAuditIssueCount() > 0 ? 'primary' : 'neutral'" appearance="outline" size="sm" (clicked)="openAudit()">
+    🔍 Exercise Audit{{ totalAuditIssueCount() > 0 ? ' (' + totalAuditIssueCount() + ')' : '' }}
+  </sp-admin-button>
   @if (issuesSummary() && issuesSummary()!.itemsWithIssues > 0) {
     <sp-admin-button variant="primary" appearance="outline" size="sm" [disabled]="bulkRepair.running()" (clicked)="fixAllWithAi()">
       {{ bulkRepair.running() ? 'Fixing…' : 'Fix All with AI (' + issuesSummary()!.itemsWithIssues + ')' }}
@@ -76,6 +79,13 @@
           @case ('lessonId') { {{ $any(row).lessonId ? 'Linked' : '—' }} }
           @case ('reviewStatus') {
             <sp-admin-badge [tone]="statusTone($any(row).reviewStatus)">{{ $any(row).reviewStatus }}</sp-admin-badge>
+          }
+          @case ('aiReview') {
+            @if (aiReviewHasIssues($any(row))) {
+              <span [title]="aiReviewTooltip($any(row))" style="cursor:help; font-size:16px;">
+                ⚠️ {{ aiReviewFindingsCount($any(row)) }}
+              </span>
+            }
           }
           @case ('createdAt') { {{ $any(row).createdAt | date:'short' }} }
           @case ('actions') {

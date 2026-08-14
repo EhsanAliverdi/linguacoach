@@ -49,6 +49,13 @@ internal sealed class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
         builder.Property(e => e.RejectedAtUtc).HasColumnName("rejected_at_utc");
         builder.Property(e => e.RejectionReason).HasColumnName("rejection_reason");
         builder.Property(e => e.ReviewNotes).HasColumnName("review_notes");
+
+        builder.Property(e => e.AiReviewVerdict).HasColumnName("ai_review_verdict").HasMaxLength(32);
+        builder.Property(e => e.AiReviewFindingsJson).HasColumnName("ai_review_findings_json");
+        builder.Property(e => e.AiReviewedAtUtc).HasColumnName("ai_reviewed_at_utc");
+        builder.Property(e => e.AiReviewProvider).HasColumnName("ai_review_provider").HasMaxLength(100);
+        builder.Property(e => e.AiReviewModel).HasColumnName("ai_review_model").HasMaxLength(100);
+
         builder.Property(e => e.IsArchived).HasColumnName("is_archived").IsRequired().HasDefaultValue(false);
 
         // No FK constraint to lessons — Lesson has no delete path today, and keeping this

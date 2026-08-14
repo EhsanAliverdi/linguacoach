@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from 'pdf-lib';
 import { LessonDto, LessonLinkedExerciseDto } from '../models/admin-lesson.models';
+import { ExerciseDto } from '../models/admin-exercise.models';
+import { ModuleDto } from '../models/admin-module.models';
 
 /** One block extracted from a Lesson's rendered HTML body, in document order. Deliberately a
  *  small, closed set matching the actual shapes `LessonHtmlSanitizer`/`LessonBodyFormatter`/
@@ -95,14 +97,21 @@ const MARGIN = 50;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
 /**
- * Exports a Lesson (title, body, examples, common mistakes, usage notes) — and, since 2026-08-10,
- * every Exercise generated from it — to a downloadable PDF, fully client-side via pdf-lib, no
- * backend endpoint needed. Images embed as real drawn page content. Audio can't play inside a PDF
- * page (no viewer renders that reliably across platforms), so it embeds as a genuine PDF file
- * attachment (the same "paperclip" mechanism Acrobat/Preview/most viewers support for extracting
- * an embedded file) — the transcript already stored in the Lesson body's `<details>` block prints
- * as real page text right where the audio was, so the lesson content is never silently dropped
- * even if the reader doesn't surface attachments.
+ * Exports a Lesson, an Exercise, or a Module to a downloadable PDF, fully client-side via
+ * pdf-lib, no backend endpoint needed. Images embed as real drawn page content. Audio can't play
+ * inside a PDF page (no viewer renders that reliably across platforms), so it embeds as a genuine
+ * PDF file attachment (the same "paperclip" mechanism Acrobat/Preview/most viewers support for
+ * extracting an embedded file) — the transcript already stored in the Lesson body's `<details>`
+ * block prints as real page text right where the audio was, so the lesson content is never
+ * silently dropped even if the reader doesn't surface attachments.
+ *
+ * 2026-08-13 — extended from Lesson-only to also cover Exercise (`exportExercise`) and Module
+ * (`exportModule`), reusing the same entity-agnostic `PdfWriter`/`parseFormioSchema` machinery.
+ * Also fixed a duplicate-print bug in the Exercise section: `ExerciseDto.instructions` is now
+ * derived server-side from the same Form.io schema's own embedded "instructions" content
+ * component that `parseFormioSchema` already walks and renders as a `passage` block — printing
+ * both meant every Exercise's instructions appeared twice. Now the formio block walk is the only
+ * place instructions text is printed.
  */
 @Injectable({ providedIn: 'root' })
 export class LessonPdfExportService {
@@ -123,32 +132,7 @@ export class LessonPdfExportService {
       await writer.renderBlock(block, doc);
     }
 
-    const examples = parseJsonArray(lesson.examplesJson);
-    if (examples.length > 0) {
-      writer.spacer(14);
-      writer.heading('Examples', 14);
-      for (const example of examples) writer.text(`• ${stripHtml(example)}`, { size: 11 });
-    }
-
-    const commonMistakes = parseJsonArray(lesson.commonMistakesJson);
-    if (commonMistakes.length > 0) {
-      writer.spacer(14);
-      writer.heading('Common mistakes', 14);
-      for (const mistake of commonMistakes) writer.text(`• ${stripHtml(mistake)}`, { size: 11 });
-    }
-
-    const remember = parseJsonArray(lesson.rememberJson);
-    if (remember.length > 0) {
-      writer.spacer(14);
-      writer.heading('Remember', 14);
-      for (const point of remember) writer.text(`• ${stripHtml(point)}`, { size: 11 });
-    }
-
-    if (lesson.usageNotes) {
-      writer.spacer(14);
-      writer.heading('Usage notes', 14);
-      writer.text(stripHtml(lesson.usageNotes), { size: 11 });
-    }
+    writer.renderLessonSupplementarySections(lesson);
 
     const activeExercises = exercises.filter(e => !e.isArchived);
     if (activeExercises.length > 0) {
@@ -161,11 +145,11 @@ export class LessonPdfExportService {
         writer.text(exercise.activityType, { size: 9, color: rgb(0.45, 0.45, 0.45) });
         writer.spacer(4);
         if (exercise.description) writer.text(stripHtml(exercise.description), { size: 11 });
-        if (exercise.instructions) writer.text(stripHtml(exercise.instructions), { size: 11 });
 
-        // The full practice content (passages, questions, choices) — not just the summary
-        // description/instructions above — walked straight from the same Form.io schema
-        // FormioRendererComponent renders live for a student/admin preview.
+        // The full practice content (passages, questions, choices, instructions) walked straight
+        // from the same Form.io schema FormioRendererComponent renders live for a student/admin
+        // preview — instructions are embedded in this schema, not printed separately (see this
+        // class's own doc comment for the duplicate-print bug this replaced).
         const formioBlocks = parseFormioSchema(exercise.formSchemaJson);
         if (formioBlocks.length > 0) {
           writer.spacer(8);
@@ -174,15 +158,90 @@ export class LessonPdfExportService {
       }
     }
 
-    if (writer.attachmentNotes.length > 0) {
-      writer.spacer(14);
-      writer.heading('Attached audio files', 12);
-      writer.text('This PDF has the following audio file(s) embedded as attachments — open your PDF viewer\'s attachments/paperclip panel to play or save them.', { size: 10, color: rgb(0.45, 0.45, 0.45) });
-      for (const note of writer.attachmentNotes) writer.text(`• ${note}`, { size: 10 });
-    }
+    writer.renderAttachmentsSummary();
 
     const bytes = await doc.save();
     downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `${slugify(lesson.title)}.pdf`);
+  }
+
+  /** 2026-08-13 — Exercise Audit/Detail's own "Export PDF", reusing the same generic Form.io
+   *  schema walker Lesson export already uses for its Exercises section. */
+  async exportExercise(exercise: ExerciseDto): Promise<void> {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
+    const writer = new PdfWriter(doc, font, boldFont);
+
+    writer.heading(exercise.title, 20);
+    writer.spacer(6);
+    const metaLine = [exercise.cefrLevel, exercise.skill, exercise.subskill, exercise.activityType].filter(Boolean).join(' · ');
+    if (metaLine) {
+      writer.text(metaLine, { size: 10, color: rgb(0.45, 0.45, 0.45) });
+      writer.spacer(10);
+    }
+    if (exercise.description) {
+      writer.text(stripHtml(exercise.description), { size: 11 });
+      writer.spacer(8);
+    }
+
+    // Instructions are embedded in the schema itself (see this class's own doc comment) — the
+    // formio block walk is the only place that content is printed.
+    for (const block of parseFormioSchema(exercise.formSchemaJson)) writer.renderFormioBlock(block);
+
+    const bytes = await doc.save();
+    downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `${slugify(exercise.title)}.pdf`);
+  }
+
+  /** 2026-08-13 — Module Audit/Detail's own "Export PDF": every linked Lesson's full content
+   *  followed by every linked Exercise's full content, one PDF document. Callers fetch full
+   *  `LessonDto`/`ExerciseDto` per linked ID themselves (richer than the Module Preview endpoint's
+   *  DTOs — see admin-module-detail.component.ts's own doc comment for why). */
+  async exportModule(module: ModuleDto, lessons: LessonDto[], exercises: ExerciseDto[]): Promise<void> {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
+    const writer = new PdfWriter(doc, font, boldFont);
+
+    writer.heading(module.title, 20);
+    writer.spacer(6);
+    if (module.description) {
+      writer.text(stripHtml(module.description), { size: 11 });
+      writer.spacer(10);
+    }
+
+    for (const lesson of lessons) {
+      writer.spacer(16);
+      writer.heading(lesson.title, 16);
+      if (lesson.cefrLevel || lesson.skill) {
+        writer.text([lesson.cefrLevel, lesson.skill, lesson.subskill].filter(Boolean).join(' · '), { size: 10, color: rgb(0.45, 0.45, 0.45) });
+        writer.spacer(8);
+      }
+      for (const block of parseLessonBody(lesson.body)) await writer.renderBlock(block, doc);
+      writer.renderLessonSupplementarySections(lesson);
+    }
+
+    if (exercises.length > 0) {
+      writer.spacer(20);
+      writer.heading('Exercises', 18);
+      for (const exercise of exercises) {
+        writer.spacer(10);
+        writer.heading(exercise.title, 13);
+        writer.text(exercise.activityType, { size: 9, color: rgb(0.45, 0.45, 0.45) });
+        writer.spacer(4);
+        if (exercise.description) writer.text(stripHtml(exercise.description), { size: 11 });
+
+        const formioBlocks = parseFormioSchema(exercise.formSchemaJson);
+        if (formioBlocks.length > 0) {
+          writer.spacer(8);
+          for (const block of formioBlocks) writer.renderFormioBlock(block);
+        }
+      }
+    }
+
+    writer.renderAttachmentsSummary();
+
+    const bytes = await doc.save();
+    downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), `${slugify(module.title)}.pdf`);
   }
 }
 
@@ -313,6 +372,47 @@ class PdfWriter {
         await this.renderAudioAttachment(block, doc);
         break;
     }
+  }
+
+  /** Examples/Common mistakes/Remember/Usage notes for one Lesson — factored out of exportLesson
+   *  so exportModule (which prints these per linked Lesson) doesn't duplicate the same blocks. */
+  renderLessonSupplementarySections(lesson: LessonDto): void {
+    const examples = parseJsonArray(lesson.examplesJson);
+    if (examples.length > 0) {
+      this.spacer(14);
+      this.heading('Examples', 14);
+      for (const example of examples) this.text(`• ${stripHtml(example)}`, { size: 11 });
+    }
+
+    const commonMistakes = parseJsonArray(lesson.commonMistakesJson);
+    if (commonMistakes.length > 0) {
+      this.spacer(14);
+      this.heading('Common mistakes', 14);
+      for (const mistake of commonMistakes) this.text(`• ${stripHtml(mistake)}`, { size: 11 });
+    }
+
+    const remember = parseJsonArray(lesson.rememberJson);
+    if (remember.length > 0) {
+      this.spacer(14);
+      this.heading('Remember', 14);
+      for (const point of remember) this.text(`• ${stripHtml(point)}`, { size: 11 });
+    }
+
+    if (lesson.usageNotes) {
+      this.spacer(14);
+      this.heading('Usage notes', 14);
+      this.text(stripHtml(lesson.usageNotes), { size: 11 });
+    }
+  }
+
+  /** Shared "Attached audio files" closing section, printed once per exported PDF — factored out
+   *  so exportLesson/exportModule don't duplicate it. No-op when nothing was attached. */
+  renderAttachmentsSummary(): void {
+    if (this.attachmentNotes.length === 0) return;
+    this.spacer(14);
+    this.heading('Attached audio files', 12);
+    this.text('This PDF has the following audio file(s) embedded as attachments — open your PDF viewer\'s attachments/paperclip panel to play or save them.', { size: 10, color: rgb(0.45, 0.45, 0.45) });
+    for (const note of this.attachmentNotes) this.text(`• ${note}`, { size: 10 });
   }
 
   renderFormioBlock(block: FormioBlock): void {

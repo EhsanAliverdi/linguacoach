@@ -577,9 +577,13 @@ public static class DependencyInjection
         // Rich-text rebuild — image/audio/video upload+serving for the admin Lesson editor.
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonMediaService,
             LinguaCoach.Infrastructure.Lessons.LessonMediaService>();
-        // Starter/A1 audit (2026-08-07) — deterministic Lesson/media/exercise consistency checks.
+        // Starter/A1 audit (2026-08-07) — deterministic Lesson-only consistency checks.
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonContentQualityValidator,
             LinguaCoach.Infrastructure.Lessons.LessonContentQualityValidationService>();
+        // 2026-08-13 — the cross-entity (Lesson+Exercise) half of that same audit, scoped to pairs
+        // linked into the same Module — see IModuleContentQualityValidator's doc comment.
+        services.AddScoped<LinguaCoach.Application.Modules.IModuleContentQualityValidator,
+            LinguaCoach.Infrastructure.Modules.ModuleContentQualityValidationService>();
         // 2026-08-10 — on-demand, AI-judged Lesson audit (content/media/structure/style/pedagogy).
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonAiReviewService,
             LinguaCoach.Infrastructure.Lessons.LessonAiReviewService>();
@@ -621,6 +625,11 @@ public static class DependencyInjection
         // text (never scoring/answer-key/schema — see ExerciseRepairService's doc comment).
         services.AddScoped<LinguaCoach.Application.Exercises.IExerciseRepairService,
             LinguaCoach.Infrastructure.Exercises.ExerciseRepairService>();
+        // 2026-08-13 — Exercise AI Review + Fix, mirroring Lesson's own pair.
+        services.AddScoped<LinguaCoach.Application.Exercises.IExerciseAiReviewService,
+            LinguaCoach.Infrastructure.Exercises.ExerciseAiReviewService>();
+        services.AddScoped<LinguaCoach.Application.Exercises.IExerciseAiFixService,
+            LinguaCoach.Infrastructure.Exercises.ExerciseAiFixService>();
 
         // Phase H5 — Module foundation (reusable, reviewable learning units combining
         // Lessons + Exercises + a module-level feedback plan).
@@ -662,6 +671,11 @@ public static class DependencyInjection
         // Phase K8 — "diagnose then AI-repair" for a Module missing its Description.
         services.AddScoped<LinguaCoach.Application.Modules.IModuleRepairService,
             LinguaCoach.Infrastructure.Modules.ModuleRepairService>();
+        // 2026-08-13 — Module AI Review + Fix, the cross-entity Lesson+Exercise coherence check.
+        services.AddScoped<LinguaCoach.Application.Modules.IModuleAiReviewService,
+            LinguaCoach.Infrastructure.Modules.ModuleAiReviewService>();
+        services.AddScoped<LinguaCoach.Application.Modules.IModuleAiFixService,
+            LinguaCoach.Infrastructure.Modules.ModuleAiFixService>();
 
         // Phase H6 (renamed I4 Pass 3) — Today Plan Module Pipeline (deterministic, read-only
         // module selection for Today + the one write path for its assignment bookkeeping).

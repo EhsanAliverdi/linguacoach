@@ -8,6 +8,9 @@
     <sp-admin-button variant="neutral" appearance="outline" [disabled]="!parsedSchema()" (clicked)="openPreview()">
       Preview as Student
     </sp-admin-button>
+    <sp-admin-button variant="neutral" appearance="outline" [disabled]="exportingPdf()" (clicked)="exportPdf(item()!)">
+      {{ exportingPdf() ? 'Exporting…' : '⬇ Export as PDF' }}
+    </sp-admin-button>
     <sp-admin-button variant="primary" appearance="outline" (clicked)="goToEdit()">Edit</sp-admin-button>
   }
 </sp-admin-page-header>
@@ -211,6 +214,12 @@
             Reject
           </sp-admin-button>
         }
+        <div slot="actions" class="sp-admin-attached-group">
+          <sp-admin-button variant="primary" appearance="outline" groupPosition="start" [disabled]="aiReviewing()" (clicked)="runAiReview(d.id)">
+            {{ aiReviewing() ? 'Reviewing…' : '🤖 Review with AI' }}
+          </sp-admin-button>
+          <sp-admin-help-icon attached variant="primary" appearance="outline" key="admin.exercise.aiReview" title="AI Review criteria" />
+        </div>
         @if (d.isArchived) {
           <sp-admin-button slot="actions" variant="neutral" appearance="outline" [disabled]="archiving()" (clicked)="restoreItem()">
             {{ archiving() ? 'Working…' : 'Restore' }}
@@ -247,6 +256,15 @@
         }
         @if (d.reviewNotes) { <sp-admin-form-field label="Review notes">{{ d.reviewNotes }}</sp-admin-form-field> }
         <sp-admin-form-field label="Created">{{ d.createdAt | date:'medium' }}</sp-admin-form-field>
+
+        @if (aiReviewError()) { <sp-admin-alert variant="error">{{ aiReviewError() }}</sp-admin-alert> }
+        @if (d.aiReviewVerdict) {
+          <div class="sp-admin-form-actions" style="flex-wrap:wrap;">
+            <sp-admin-button variant="neutral" appearance="ghost" (clicked)="openLastAiReview(d)">
+              Last review: {{ d.aiReviewVerdict }} ({{ d.aiReviewedAtUtc | date:'yyyy-MM-dd HH:mm' }})
+            </sp-admin-button>
+          </div>
+        }
       </div>
     </sp-admin-card>
 
@@ -338,4 +356,134 @@
     <sp-admin-button variant="neutral" appearance="outline" (clicked)="closePreview()">Close</sp-admin-button>
   </div>
 
+</sp-admin-modal>
+
+<!-- ── AI Review results — content/media/structure/style/pedagogy audit ─────────────────────── -->
+<sp-admin-modal [open]="aiReviewOpen()" title="AI Review" size="lg" (closed)="closeAiReview()">
+  @if (aiReviewResult(); as r) {
+    <div class="sp-admin-form-stack">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <sp-admin-badge [tone]="aiReviewVerdictTone(r.verdict)" size="md">{{ r.verdict }}</sp-admin-badge>
+        <span class="sp-admin-hint">
+          {{ r.provider }}{{ r.model ? ' · ' + r.model : '' }}
+          @if (r.reviewedAtUtc) { · {{ r.reviewedAtUtc | date:'yyyy-MM-dd HH:mm' }} }
+        </span>
+      </div>
+
+      @if (r.findings.length === 0) {
+        <sp-admin-alert variant="success">No issues found — this Exercise looks solid across content, media, structure, style, and pedagogy.</sp-admin-alert>
+      } @else {
+        <!-- ── Fix All with AI — resolves every finding below in one pass, as a brand-new Exercise
+             the admin reviews before it replaces this one. ─────────────────────────────────────── -->
+        <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:12px; background:var(--sp-admin-surface-subtle, #FAF9FD);">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <p class="sp-admin-hint" style="margin:0;">
+              Resolve all {{ r.findings.length }} finding(s) at once — generates a complete replacement Exercise
+              (new audio too, if needed) for you to review before it replaces this one.
+            </p>
+            <sp-admin-button variant="primary" appearance="solid" [disabled]="proposingFixAll()" (clicked)="proposeFullFix()">
+              {{ proposingFixAll() ? 'Generating…' : '✨ Fix All with AI' }}
+            </sp-admin-button>
+          </div>
+
+          @if (fixAllError()) {
+            <sp-admin-alert variant="error" style="margin-top:10px;">{{ fixAllError() }}</sp-admin-alert>
+          }
+
+          @if (fixAllProposal(); as fullProposal) {
+            <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--sp-admin-border, #ECE9F5);" class="sp-admin-form-stack">
+              <p class="sp-admin-hint" style="margin:0;">
+                <strong>Plan</strong> ({{ fullProposal.provider }}{{ fullProposal.model ? ' · ' + fullProposal.model : '' }}): {{ fullProposal.explanation }}
+              </p>
+              @if (fullProposal.audioRegenerated) {
+                <sp-admin-alert variant="info">New audio was generated for this replacement.</sp-admin-alert>
+              }
+
+              <!-- ── Self-verification — the draft was re-reviewed with the same AI Review audit,
+                   so "resolved" here is checked, not just the model's own claim. ──────────────── -->
+              @if (fullProposal.allIssuesResolved && fullProposal.remainingFindings.length === 0) {
+                <sp-admin-alert variant="success">✅ Re-checked — the replacement was reviewed again and no issues remain.</sp-admin-alert>
+              } @else if (fullProposal.allIssuesResolved) {
+                <sp-admin-alert variant="success">
+                  ✅ Re-checked — no blocking issues remain. {{ fullProposal.remainingFindings.length }} optional suggestion(s) noted (not required to fix):
+                  <ul style="margin:6px 0 0; padding-left:18px;">
+                    @for (rf of fullProposal.remainingFindings; track $index) {
+                      <li><strong>{{ rf.category }}</strong>: {{ rf.summary }}</li>
+                    }
+                  </ul>
+                </sp-admin-alert>
+              } @else if (fullProposal.remainingFindings.length > 0) {
+                <sp-admin-alert variant="warning">
+                  ⚠️ Re-checked — {{ fullProposal.remainingFindings.length }} issue(s) still remain after an automatic retry. Review before confirming:
+                  <ul style="margin:6px 0 0; padding-left:18px;">
+                    @for (rf of fullProposal.remainingFindings; track $index) {
+                      <li><strong>{{ rf.category }}/{{ rf.severity }}</strong>: {{ rf.summary }}</li>
+                    }
+                  </ul>
+                </sp-admin-alert>
+              } @else {
+                <sp-admin-alert variant="info">Could not independently re-check this replacement (the verification review didn't run) — review it carefully before confirming.</sp-admin-alert>
+              }
+
+              @if (fullProposal.draftExercise.title !== item()?.title) {
+                <div>
+                  <p class="sp-admin-hint" style="margin:0 0 2px;">Title</p>
+                  <p style="margin:0; text-decoration:line-through; opacity:.6;">{{ item()?.title }}</p>
+                  <p style="margin:0; font-weight:600;">{{ fullProposal.draftExercise.title }}</p>
+                </div>
+              }
+
+              <div>
+                <p class="sp-admin-hint" style="margin:0 0 6px;">Compare before confirming — the existing Exercise (left) vs. its proposed replacement (right)</p>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px;">
+                  <div>
+                    <p class="sp-admin-hint" style="margin:0 0 4px; font-weight:600;">Existing (will be replaced)</p>
+                    @if (parsedSchema()) {
+                      <div class="sp-admin-formio-preview" style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:10px; max-height:400px; overflow-y:auto; opacity:.85;">
+                        <app-formio-renderer [schema]="parsedSchema()" [disabled]="true" [showQuestionNumbers]="true" />
+                      </div>
+                    } @else {
+                      <sp-admin-alert variant="warning">The existing schema could not be parsed for preview.</sp-admin-alert>
+                    }
+                  </div>
+                  <div>
+                    <p class="sp-admin-hint" style="margin:0 0 4px; font-weight:600;">Proposed replacement</p>
+                    @if (fixAllDraftSchema()) {
+                      <div class="sp-admin-formio-preview" style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:10px; max-height:400px; overflow-y:auto;">
+                        <app-formio-renderer [schema]="fixAllDraftSchema()" [disabled]="true" [showQuestionNumbers]="true" />
+                      </div>
+                    } @else {
+                      <sp-admin-alert variant="warning">The replacement schema could not be parsed for preview — do not confirm blind, discard and retry instead.</sp-admin-alert>
+                    }
+                  </div>
+                </div>
+              </div>
+
+              <div class="sp-admin-form-actions">
+                <sp-admin-button variant="primary" appearance="solid" [loading]="confirmingFixAll()" [disabled]="confirmingFixAll() || discardingFixAll()" (clicked)="confirmFullFix()">
+                  Confirm &amp; replace this Exercise
+                </sp-admin-button>
+                <sp-admin-button variant="neutral" appearance="outline" [loading]="discardingFixAll()" [disabled]="confirmingFixAll() || discardingFixAll()" (clicked)="discardFullFix()">
+                  Discard
+                </sp-admin-button>
+              </div>
+            </div>
+          }
+        </div>
+
+        @for (f of r.findings; track $index) {
+          <sp-admin-card padding="none" variant="bordered">
+            <div style="padding: 12px 16px;">
+              <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+                <sp-admin-badge [tone]="aiReviewSeverityTone(f.severity)">{{ f.severity }}</sp-admin-badge>
+                <sp-admin-badge tone="neutral" appearance="soft">{{ f.category }}</sp-admin-badge>
+              </div>
+              <p style="margin:0; font-weight:600;">{{ f.summary }}</p>
+              @if (f.detail) { <p class="sp-admin-hint" style="margin:4px 0 0;">{{ f.detail }}</p> }
+            </div>
+          </sp-admin-card>
+        }
+      }
+    </div>
+  }
 </sp-admin-modal>

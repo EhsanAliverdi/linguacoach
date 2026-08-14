@@ -1,7 +1,4 @@
 using System.Text.Json;
-using AngleSharp;
-using AngleSharp.Dom;
-using AngleSharp.Html.Parser;
 using LinguaCoach.Application.Ai;
 using LinguaCoach.Application.FormIo;
 using LinguaCoach.Application.Lessons;
@@ -11,6 +8,7 @@ using LinguaCoach.Infrastructure.Ai;
 using LinguaCoach.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using static LinguaCoach.Infrastructure.Lessons.LessonBodyParser;
 
 namespace LinguaCoach.Infrastructure.Lessons;
 
@@ -57,8 +55,9 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
         var lesson = await _db.Lessons.FirstOrDefaultAsync(l => l.Id == lessonId, ct)
             ?? throw new LessonAiReviewException("This Lesson no longer exists.");
 
-        var blocks = await ParseBodyAsync(lesson.Body, ct);
-        var images = await LoadImageAttachmentsAsync(blocks, ct);
+        var blocks = await LessonBodyParser.ParseBodyAsync(lesson.Body, ct);
+        var images = await AiImageExtractionHelper.LoadImageAttachmentsFromLessonMediaAsync(
+            _storage, ImageSrcs(blocks), _logger, ct);
         var exercises = (await _db.Exercises
             .Where(e => e.LessonId == lessonId && !e.IsArchived)
             .Select(e => new { e.Title, e.ActivityType, e.Description, e.FormSchemaJson })
@@ -73,7 +72,7 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
             ["subskill"] = lesson.Subskill ?? "(not set)",
             ["difficultyBand"] = lesson.DifficultyBand?.ToString() ?? "(not set)",
             ["title"] = lesson.Title,
-            ["bodyText"] = BuildBodyText(blocks),
+            ["bodyText"] = LessonBodyParser.BuildBodyText(blocks),
             ["examples"] = JoinOrNone(ParseJsonArray(lesson.ExamplesJson)),
             ["commonMistakes"] = JoinOrNone(ParseJsonArray(lesson.CommonMistakesJson)),
             ["remember"] = JoinOrNone(ParseJsonArray(lesson.RememberJson)),
@@ -126,112 +125,9 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
         return new LessonAiReviewResult(lessonId, verdict, findings, executed.ProviderName, executed.ModelName, DateTimeOffset.UtcNow);
     }
 
-    // ── Body parsing (mirrors the block shapes lesson-pdf-export.service.ts's TypeScript parser
-    // recognizes — the two independently need to agree on what a Lesson body actually contains) ──
-
-    private sealed record LessonBlock(string Kind, string Text, string? Src);
-
-    private static async Task<IReadOnlyList<LessonBlock>> ParseBodyAsync(string html, CancellationToken ct)
-    {
-        var context = BrowsingContext.New(Configuration.Default);
-        var parser = context.GetService<IHtmlParser>()!;
-        using var document = await parser.ParseDocumentAsync(html, ct);
-
-        var blocks = new List<LessonBlock>();
-        foreach (var el in document.Body?.Children ?? Enumerable.Empty<IElement>())
-        {
-            blocks.AddRange(ParseElement(el));
-        }
-        return blocks;
-    }
-
-    private static IEnumerable<LessonBlock> ParseElement(IElement el)
-    {
-        var tag = el.TagName.ToLowerInvariant();
-
-        if (tag is "ul" or "ol")
-        {
-            foreach (var li in el.QuerySelectorAll(":scope > li"))
-            {
-                var text = li.TextContent.Trim();
-                if (text.Length > 0) yield return new LessonBlock("text", $"• {text}", null);
-            }
-            yield break;
-        }
-
-        if (tag == "figure")
-        {
-            var audio = el.QuerySelector("audio");
-            if (audio is not null)
-            {
-                var transcript = el.QuerySelector("details")?.TextContent
-                    .Replace("Show transcript", "", StringComparison.OrdinalIgnoreCase).Trim();
-                yield return new LessonBlock("audio",
-                    string.IsNullOrWhiteSpace(transcript) ? "(no transcript)" : transcript, audio.GetAttribute("src"));
-                yield break;
-            }
-            var img = el.QuerySelector("img");
-            if (img is not null)
-            {
-                var caption = el.QuerySelector("figcaption")?.TextContent.Trim();
-                yield return new LessonBlock("image", caption ?? "(no caption)", img.GetAttribute("src"));
-            }
-            yield break;
-        }
-
-        var plainText = el.TextContent.Trim();
-        if (plainText.Length > 0) yield return new LessonBlock("text", plainText, null);
-    }
-
-    private static string BuildBodyText(IReadOnlyList<LessonBlock> blocks)
-    {
-        var lines = blocks
-            .Where(b => b.Kind == "text")
-            .Select(b => b.Text)
-            .Concat(blocks.Where(b => b.Kind == "image").Select(b => $"[Image caption: {b.Text}]"))
-            .Concat(blocks.Where(b => b.Kind == "audio").Select(b => $"[Audio transcript: {b.Text}]"));
-        return string.Join("\n", lines);
-    }
-
-    /// <summary>Reads each embedded image's actual bytes from storage (by the same storage-key
-    /// identity every embed's src is built from — see GeneratedMediaAssetService.GetByUrlAsync)
-    /// for real visual inspection. A missing/unreadable file is skipped rather than failing the
-    /// whole review — the text-only content is still worth reviewing.</summary>
-    private async Task<List<AiImageAttachment>> LoadImageAttachmentsAsync(
-        IReadOnlyList<LessonBlock> blocks, CancellationToken ct)
-    {
-        const string prefix = "/api/lesson-media/";
-        var attachments = new List<AiImageAttachment>();
-
-        foreach (var block in blocks.Where(b => b.Kind == "image" && !string.IsNullOrWhiteSpace(b.Src)))
-        {
-            var src = block.Src!;
-            var index = src.IndexOf(prefix, StringComparison.Ordinal);
-            if (index < 0) continue;
-            var storageKey = src[(index + prefix.Length)..];
-
-            try
-            {
-                await using var stream = await _storage.ReadAsync(storageKey, ct);
-                using var ms = new MemoryStream();
-                await stream.CopyToAsync(ms, ct);
-                attachments.Add(new AiImageAttachment(ms.ToArray(), MimeTypeFor(storageKey)));
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not read image {StorageKey} for Lesson AI Review; reviewing without it.", storageKey);
-            }
-        }
-
-        return attachments;
-    }
-
-    private static string MimeTypeFor(string storageKey) => storageKey.ToLowerInvariant() switch
-    {
-        var k when k.EndsWith(".jpg") || k.EndsWith(".jpeg") => "image/jpeg",
-        var k when k.EndsWith(".webp") => "image/webp",
-        _ => "image/png",
-    };
+    // ── Body parsing/image extraction moved to LessonBodyParser/AiImageExtractionHelper
+    // (2026-08-13) so ModuleAiReviewService can reuse them for its own linked Lessons — see those
+    // types' own doc comments. ──
 
     private static string Truncate(string text, int maxLength) =>
         text.Length <= maxLength ? text : text[..maxLength] + "…";

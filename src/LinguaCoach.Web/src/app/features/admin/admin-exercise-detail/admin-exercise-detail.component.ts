@@ -3,8 +3,16 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
-import { ExerciseDto, ExercisePreviewSubmitResult } from '../../../core/models/admin-exercise.models';
+import { LessonPdfExportService } from '../../../core/services/lesson-pdf-export.service';
+import { ExerciseDto, ExercisePreviewSubmitResult, ExerciseFullFixProposal } from '../../../core/models/admin-exercise.models';
 import { DiagnosticIssue } from '../../../core/models/admin-repair.models';
+import {
+  AiReviewFinding,
+  AiReviewResult,
+  normalizeAiReviewFinding,
+  aiReviewVerdictTone,
+  aiReviewSeverityTone,
+} from '../../../core/models/ai-review.models';
 import { FormioRendererComponent } from '../../../shared/formio/formio-renderer.component';
 import { isNumberableQuestion } from '../../../shared/formio/quiz-scoring-rule.model';
 import {
@@ -14,6 +22,7 @@ import {
   SpAdminCardComponent,
   SpAdminErrorStateComponent,
   SpAdminFormFieldComponent,
+  SpAdminHelpIconComponent,
   SpAdminLoadingStateComponent,
   SpAdminModalComponent,
   SpAdminPageBodyComponent,
@@ -226,6 +235,7 @@ function parseJsonArray(json: string | null | undefined): string[] {
     SpAdminCardComponent,
     SpAdminErrorStateComponent,
     SpAdminFormFieldComponent,
+    SpAdminHelpIconComponent,
     SpAdminLoadingStateComponent,
     SpAdminModalComponent,
     SpAdminPageBodyComponent,
@@ -249,6 +259,7 @@ export class AdminExerciseDetailComponent implements OnInit {
   rejecting = signal(false);
   rejectModalOpen = signal(false);
   archiving = signal(false);
+  exportingPdf = signal(false);
 
   parsedSchema = signal<any>(null);
 
@@ -264,10 +275,24 @@ export class AdminExerciseDetailComponent implements OnInit {
   repairSuccess = signal('');
   repairError = signal('');
 
+  // ── AI Review (2026-08-13) — on-demand audit of content/media/structure/style/pedagogy,
+  // mirroring admin-lesson-detail.component.ts's own AI Review section exactly. ────────────────
+  aiReviewOpen = signal(false);
+  aiReviewing = signal(false);
+  aiReviewError = signal('');
+  aiReviewResult = signal<AiReviewResult | null>(null);
+  readonly aiReviewVerdictTone = aiReviewVerdictTone;
+  readonly aiReviewSeverityTone = aiReviewSeverityTone;
+
+  // 2026-08-14 — per-finding "Fix with AI" removed (product decision: only "Fix All with AI" is
+  // offered for Exercises — it already regenerates media/audio and self-verifies, which the
+  // narrower single-finding path couldn't do as reliably). See fixAllProposal et al. below.
+
   constructor(
     private exerciseSvc: AdminExerciseService,
     private route: ActivatedRoute,
     private router: Router,
+    private pdfExportSvc: LessonPdfExportService,
   ) {}
 
   ngOnInit(): void {
@@ -318,6 +343,20 @@ export class AdminExerciseDetailComponent implements OnInit {
 
   backToList(): void {
     this.router.navigateByUrl('/admin/exercises');
+  }
+
+  // 2026-08-13 — mirrors admin-lesson-detail.component.ts's own exportPdf(), client-side via
+  // pdf-lib, no backend endpoint needed.
+  async exportPdf(exercise: ExerciseDto): Promise<void> {
+    this.exportingPdf.set(true);
+    this.actionError.set('');
+    try {
+      await this.pdfExportSvc.exportExercise(exercise);
+    } catch (err) {
+      this.actionError.set('Failed to export this Exercise as a PDF. ' + (err instanceof Error ? err.message : ''));
+    } finally {
+      this.exportingPdf.set(false);
+    }
   }
 
   statusTone(status: string): 'success' | 'neutral' | 'danger' | 'warning' {
@@ -381,6 +420,139 @@ export class AdminExerciseDetailComponent implements OnInit {
   // template if this ever returns empty for a non-empty scoringRulesJson (malformed/legacy shape).
   answerKeyQuestions = computed<AnswerKeyQuestion[]>(() =>
     parseScoringRules(this.item()?.scoringRulesJson, this.item()?.formSchemaJson));
+
+  // Runs a fresh review. Shows the freshly-returned result immediately (no need to re-fetch the
+  // Exercise), but also reloads it so its saved aiReview* fields (used by openLastAiReview()
+  // below) reflect this run without a page refresh.
+  runAiReview(exerciseId: string): void {
+    this.aiReviewing.set(true);
+    this.aiReviewError.set('');
+    this.exerciseSvc.aiReview(exerciseId).subscribe({
+      next: result => {
+        this.aiReviewResult.set(result);
+        this.aiReviewOpen.set(true);
+        this.aiReviewing.set(false);
+        this.load();
+      },
+      error: err => {
+        this.aiReviewing.set(false);
+        this.aiReviewError.set(err?.error?.error ?? 'The AI review failed.');
+      },
+    });
+  }
+
+  // Shows the Exercise's already-saved latest review (no new AI call) — the same shape as a
+  // fresh run, reconstructed from the Exercise's own aiReview* fields.
+  openLastAiReview(exercise: ExerciseDto): void {
+    if (!exercise.aiReviewVerdict || !exercise.aiReviewFindingsJson) return;
+    let findings: AiReviewFinding[] = [];
+    try {
+      findings = JSON.parse(exercise.aiReviewFindingsJson).map(normalizeAiReviewFinding);
+    } catch {
+      findings = [];
+    }
+    this.aiReviewResult.set({
+      verdict: exercise.aiReviewVerdict as AiReviewResult['verdict'],
+      findings,
+      provider: exercise.aiReviewProvider ?? 'unknown',
+      model: exercise.aiReviewModel,
+      reviewedAtUtc: exercise.aiReviewedAtUtc ?? '',
+    });
+    this.aiReviewOpen.set(true);
+  }
+
+  closeAiReview(): void {
+    this.aiReviewOpen.set(false);
+    this.closeFixAllPanel();
+  }
+
+  // ── Fix All with AI (2026-08-14) — resolves every current finding in one AI call, materialized
+  // server-side as a brand-new, separate Exercise (never edits this one). Shown expanded inline in
+  // the AI Review modal, same before/after comparison + self-verification the Exercise Audit page
+  // uses (admin-exercise-audit.component.ts), until the admin confirms (replaces this Exercise —
+  // navigates to the replacement's own detail page) or discards (deletes the draft). ─────────────
+  fixAllProposal = signal<ExerciseFullFixProposal | null>(null);
+  proposingFixAll = signal(false);
+  confirmingFixAll = signal(false);
+  discardingFixAll = signal(false);
+  fixAllError = signal('');
+
+  fixAllDraftSchema = computed<any>(() => {
+    const json = this.fixAllProposal()?.draftExercise?.formSchemaJson;
+    if (!json) return null;
+    try {
+      return JSON.parse(json);
+    } catch {
+      return null;
+    }
+  });
+
+  proposeFullFix(): void {
+    const exercise = this.item();
+    const findings = this.aiReviewResult()?.findings ?? [];
+    if (!exercise || findings.length === 0) return;
+    this.proposingFixAll.set(true);
+    this.fixAllError.set('');
+    this.fixAllProposal.set(null);
+    this.exerciseSvc.proposeFullFix(exercise.id, findings).subscribe({
+      next: proposal => {
+        this.fixAllProposal.set(proposal);
+        this.proposingFixAll.set(false);
+      },
+      error: err => {
+        this.proposingFixAll.set(false);
+        this.fixAllError.set(err?.error?.error ?? 'Could not generate a full fix for this Exercise.');
+      },
+    });
+  }
+
+  closeFixAllPanel(): void {
+    this.fixAllProposal.set(null);
+    this.fixAllError.set('');
+  }
+
+  confirmFullFix(): void {
+    const exercise = this.item();
+    const proposal = this.fixAllProposal();
+    if (!exercise || !proposal) return;
+    this.confirmingFixAll.set(true);
+    this.fixAllError.set('');
+    this.exerciseSvc.confirmFullFix(exercise.id, proposal.draftExercise.id).subscribe({
+      next: replacement => {
+        this.confirmingFixAll.set(false);
+        this.closeFixAllPanel();
+        this.closeAiReview();
+        this.actionSuccess.set('This Exercise was replaced with the fixed version.');
+        // The old Exercise is now archived under its old id — jump straight to the replacement's
+        // own detail page instead of reloading a now-archived row.
+        this.itemId = replacement.id;
+        this.router.navigate(['/admin/exercises', replacement.id], { replaceUrl: true });
+        this.load();
+      },
+      error: err => {
+        this.confirmingFixAll.set(false);
+        this.fixAllError.set(err?.error?.error ?? 'Failed to replace this Exercise with the fixed version.');
+      },
+    });
+  }
+
+  discardFullFix(): void {
+    const exercise = this.item();
+    const proposal = this.fixAllProposal();
+    if (!exercise || !proposal) return;
+    this.discardingFixAll.set(true);
+    this.fixAllError.set('');
+    this.exerciseSvc.discardFullFix(exercise.id, proposal.draftExercise.id).subscribe({
+      next: () => {
+        this.discardingFixAll.set(false);
+        this.closeFixAllPanel();
+      },
+      error: err => {
+        this.discardingFixAll.set(false);
+        this.fixAllError.set(err?.error?.error ?? 'Failed to discard the proposed fix.');
+      },
+    });
+  }
 
   goToLesson(lessonId: string): void {
     this.router.navigate(['/admin/lesson-library', lessonId]);

@@ -19,6 +19,7 @@
         <sp-admin-button variant="primary" appearance="outline" size="sm" [disabled]="bulkAiReview.running()" (clicked)="openReviewAllModal()">
           {{ bulkAiReview.running() ? 'Reviewing…' : '🤖 Review All with AI' }}
         </sp-admin-button>
+        <sp-admin-help-icon key="admin.lesson.aiReview" title="AI Review criteria" />
         <sp-admin-button variant="neutral" appearance="outline" size="sm" [disabled]="loadingAiReview()" (clicked)="loadAiReviewIssues()">
           {{ loadingAiReview() ? 'Refreshing…' : 'Refresh' }}
         </sp-admin-button>

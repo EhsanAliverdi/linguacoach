@@ -18,7 +18,8 @@ internal static class ModuleMappers
         lessonLinks.OrderBy(l => l.SortOrder).Select(ToLessonLinkDto).ToList(),
         exerciseLinks.OrderBy(l => l.SortOrder).Select(ToExerciseLinkDto).ToList(),
         item.IsArchived,
-        skillGraphNodeTags ?? []);
+        skillGraphNodeTags ?? [],
+        item.AiReviewVerdict, item.AiReviewFindingsJson, item.AiReviewedAtUtc, item.AiReviewProvider, item.AiReviewModel);
 
     public static ModuleLessonLinkDto ToLessonLinkDto(ModuleLessonLink link) => new(
         link.Id, link.LessonId, link.Role.ToString(), link.SortOrder, link.SnapshotTitle);

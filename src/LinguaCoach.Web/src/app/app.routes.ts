@@ -232,6 +232,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/admin-exercises/admin-exercises.component').then(m => m.AdminExercisesComponent),
       },
       {
+        path: 'exercises/audit',
+        loadComponent: () => import('./features/admin/admin-exercise-audit/admin-exercise-audit.component').then(m => m.AdminExerciseAuditComponent),
+      },
+      {
         path: 'exercises/:id/edit',
         loadComponent: () => import('./features/admin/admin-exercise-edit/admin-exercise-edit.component').then(m => m.AdminExerciseEditComponent),
       },
@@ -242,6 +246,10 @@ export const routes: Routes = [
       {
         path: 'modules',
         loadComponent: () => import('./features/admin/admin-modules/admin-modules.component').then(m => m.AdminModulesComponent),
+      },
+      {
+        path: 'modules/audit',
+        loadComponent: () => import('./features/admin/admin-module-audit/admin-module-audit.component').then(m => m.AdminModuleAuditComponent),
       },
       {
         path: 'modules/:id/edit',

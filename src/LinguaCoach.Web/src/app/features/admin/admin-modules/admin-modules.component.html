@@ -4,6 +4,9 @@
   <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="loadAll()">
     Refresh
   </sp-admin-button>
+  <sp-admin-button [variant]="totalAuditIssueCount() > 0 ? 'primary' : 'neutral'" appearance="outline" size="sm" (clicked)="openAudit()">
+    🔍 Module Audit{{ totalAuditIssueCount() > 0 ? ' (' + totalAuditIssueCount() + ')' : '' }}
+  </sp-admin-button>
   <sp-admin-button variant="primary" size="sm" (clicked)="openCreateModal()">
     Create Module
   </sp-admin-button>
@@ -92,6 +95,13 @@
           @case ('sourceMode') { <sp-admin-badge tone="neutral">{{ $any(row).sourceMode }}</sp-admin-badge> }
           @case ('reviewStatus') {
             <sp-admin-badge [tone]="statusTone($any(row).reviewStatus)">{{ $any(row).reviewStatus }}</sp-admin-badge>
+          }
+          @case ('aiReview') {
+            @if (aiReviewHasIssues($any(row))) {
+              <span [title]="aiReviewTooltip($any(row))" style="cursor:help; font-size:16px;">
+                ⚠️ {{ aiReviewFindingsCount($any(row)) }}
+              </span>
+            }
           }
           @case ('actions') {
             <span (click)="$event.stopPropagation()">
