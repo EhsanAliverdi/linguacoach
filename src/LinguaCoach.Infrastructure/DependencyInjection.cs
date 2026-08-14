@@ -42,6 +42,7 @@ using LinguaCoach.Infrastructure.Sessions;
 using LinguaCoach.Infrastructure.Speaking;
 using LinguaCoach.Application.PracticeGym;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using LinguaCoach.Application.Profile;
 using LinguaCoach.Application.Storage;
 using LinguaCoach.Infrastructure.Profile;
@@ -335,12 +336,36 @@ public static class DependencyInjection
         // Pattern Evaluation Engine — skill update (Phase 5), evaluators (Phases 2 & 4) + router (Phase 3)
         services.AddScoped<PatternSkillUpdateService>();
         services.AddScoped<IMultiSkillProgressService, MultiSkillProgressService>();
-        services.AddScoped<IPatternEvaluator, ExactMatchEvaluator>();
-        services.AddScoped<IPatternEvaluator, KeyedSelectionEvaluator>();
+
+        // 2026-08-14 — the three deterministic evaluators (ExactMatch, KeyedSelection,
+        // FormIoScored) are registered under their own concrete type here, then wrapped by
+        // AiJudgedPatternEvaluator below so AI — not raw exact-match string comparison — decides
+        // each item's correct/incorrect and writes its feedback. See AiJudgedPatternEvaluator's
+        // doc comment and docs/reviews/2026-08-14-ai-judged-pattern-feedback-review.md. Each
+        // decorator instance falls back to its own inner evaluator's deterministic result whenever
+        // the AI call fails, so a submission is never blocked by an AI outage.
+        services.AddScoped<ExactMatchEvaluator>();
+        services.AddScoped<KeyedSelectionEvaluator>();
+        services.AddScoped<FormIoPatternEvaluator>();
+        services.AddScoped<IPatternEvaluator>(sp => new AiJudgedPatternEvaluator(
+            sp.GetRequiredService<ExactMatchEvaluator>(),
+            sp.GetRequiredService<IAiContextBuilder>(),
+            sp.GetRequiredService<AiExecutionService>(),
+            sp.GetRequiredService<ILogger<AiJudgedPatternEvaluator>>()));
+        services.AddScoped<IPatternEvaluator>(sp => new AiJudgedPatternEvaluator(
+            sp.GetRequiredService<KeyedSelectionEvaluator>(),
+            sp.GetRequiredService<IAiContextBuilder>(),
+            sp.GetRequiredService<AiExecutionService>(),
+            sp.GetRequiredService<ILogger<AiJudgedPatternEvaluator>>()));
+        services.AddScoped<IPatternEvaluator>(sp => new AiJudgedPatternEvaluator(
+            sp.GetRequiredService<FormIoPatternEvaluator>(),
+            sp.GetRequiredService<IAiContextBuilder>(),
+            sp.GetRequiredService<AiExecutionService>(),
+            sp.GetRequiredService<ILogger<AiJudgedPatternEvaluator>>()));
+
         services.AddScoped<IPatternEvaluator, NoMarkingEvaluator>();
         services.AddScoped<IPatternEvaluator, AiStructuredEvaluator>();
         services.AddScoped<IPatternEvaluator, AiOpenEndedEvaluator>();
-        services.AddScoped<IPatternEvaluator, FormIoPatternEvaluator>();
         services.AddScoped<IPatternEvaluationRouter, PatternEvaluationRouter>();
 
         // STT: Phase 4 (2026-07-15) — OpenAiSpeechToTextService activates when OpenAI:ApiKey /

@@ -290,6 +290,7 @@ public sealed class AiExecutionService
             "activity_evaluate_teams_chat_simulation" => "llm.evaluation",
             "activity_evaluate_spoken_response_from_prompt" => "llm.evaluation",
             "activity_evaluate_lesson_reflection" => "llm.evaluation",
+            "activity_judge_pattern_answers" => "llm.evaluation",
             "writing.exercise" => "llm.evaluation",
             "writing.exercise.v2" => "llm.evaluation",
             "placement_assessment_evaluate" => "llm.evaluation",

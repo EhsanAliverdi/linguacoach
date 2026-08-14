@@ -142,6 +142,11 @@ public static class DefaultAiSeeder
     public const string ActivityEvaluateWriteEssayKey = "activity_evaluate_write_essay";
     public const string ActivityEvaluateSummarizeSpokenTextKey = "activity_evaluate_summarize_spoken_text";
 
+    /// <summary>2026-08-14 — used by AiJudgedPatternEvaluator to have AI, not raw exact-match
+    /// string comparison, decide each scored item's correct/incorrect and write its feedback for
+    /// every deterministic pattern (ExactMatch, KeyedSelection, FormIoScored).</summary>
+    public const string ActivityJudgePatternAnswersKey = "activity_judge_pattern_answers";
+
     private const string ActivityGenerateWritingContent = """
 You are an expert English workplace writing coach creating a staged WritingScenario module for a {{sourceLanguageName}}-speaking professional learning {{targetLanguageName}}.
 
@@ -4194,6 +4199,31 @@ Check each gap answer and return ONLY valid JSON:
 }
 """;
 
+    private const string ActivityJudgePatternAnswersContent = """
+You are an expert English language teacher checking a student's answers for a "{{exercisePatternKey}}" exercise.
+
+Student level: {{cefrLevel}}
+Target language: {{targetLanguageName}}
+
+Exercise content (read the full sentences/passage for context around each item — do not rely on the listed "correctAnswer" alone if the surrounding text makes another wording equally valid):
+{{activityContent}}
+
+Items to judge (one deterministic exact-match checker already ran and its verdict is included as "deterministicVerdict" — treat it only as a hint, not the answer; it does simple string matching and cannot tell that a contextually valid alternate wording is correct, or that a wrong hardcoded exercise detail made its own listed "correctAnswer" ungrammatical):
+{{items}}
+
+For each item, decide the real correct/incorrect verdict yourself, based on whether the student's answer is a genuinely valid answer given the exercise's context and instructions — not whether it matches the listed string. Accept synonyms, valid alternate phrasing, and different but grammatically correct wording. Mark an item incorrect if the student's answer is wrong even when it happens to string-match.
+
+Return ONLY valid JSON in this exact shape:
+{
+  "coachSummary": "<1-2 sentence warm, honest summary of overall performance>",
+  "items": [
+    { "itemKey": "<same itemKey as in the input>", "isCorrect": <true|false>, "feedback": "<1 short sentence of specific, encouraging-but-honest feedback for this item>" }
+  ]
+}
+
+Return exactly one entry per itemKey from the input — no more, no fewer, same itemKey strings.
+""";
+
     private const string ActivityEvaluateEmailReplyContent = """
 You are a warm, professional English writing coach evaluating a workplace email reply written by a {{sourceLanguageName}}-speaking student learning {{targetLanguageName}}.
 
@@ -6011,6 +6041,10 @@ Rules:
         await SeedOrUpgradePromptAsync(db, logger,
             ActivityEvaluateListenAndGapFillKey, ActivityEvaluateListenAndGapFillContent,
             maxInputTokens: 1000, maxOutputTokens: 800, ct);
+
+        await SeedOrUpgradePromptAsync(db, logger,
+            ActivityJudgePatternAnswersKey, ActivityJudgePatternAnswersContent,
+            maxInputTokens: 3000, maxOutputTokens: 2000, ct);
 
         await SeedOrUpgradePromptAsync(db, logger,
             ActivityEvaluateEmailReplyKey, ActivityEvaluateEmailReplyContent,
