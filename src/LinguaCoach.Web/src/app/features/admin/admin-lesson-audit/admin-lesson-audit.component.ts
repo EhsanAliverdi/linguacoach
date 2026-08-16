@@ -24,9 +24,11 @@ import {
   LessonDto,
   LessonAiReviewFinding,
   LessonAiFixProposal,
+  LessonFullFixProposal,
   LessonContentQualityIssuesResult,
   LessonContentQualityIssue,
 } from '../../../core/models/admin-lesson.models';
+import { SpLessonStudentPreviewComponent } from '../admin-lesson-detail/lesson-student-preview/sp-lesson-student-preview.component';
 
 const PAGE_SIZE = 20;
 
@@ -78,6 +80,7 @@ function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewF
     SpAdminPageHeaderComponent,
     SpAdminSectionHeaderComponent,
     SpAdminTableComponent,
+    SpLessonStudentPreviewComponent,
   ],
   templateUrl: './admin-lesson-audit.component.html',
 })
@@ -213,6 +216,7 @@ export class AdminLessonAuditComponent implements OnInit {
   toggleExpand(item: LessonDto): void {
     this.expandedLessonId.set(this.expandedLessonId() === item.id ? null : item.id);
     this.discardFix();
+    this.closeFixAllPanel();
   }
 
   reviewOne(item: LessonDto): void {
@@ -305,6 +309,85 @@ export class AdminLessonAuditComponent implements OnInit {
       error: err => {
         this.applyingFix.set(false);
         this.aiFixError.set(err?.error?.error ?? 'Failed to apply this fix.');
+      },
+    });
+  }
+
+  // ── Fix All with AI (all findings at once) — resolves every current finding for a Lesson in one
+  // AI call, materialized server-side as a brand-new, separate Lesson (never edits the original),
+  // including generating/replacing audio or image media when the fix needs it. A finding that
+  // needs new video is left unresolved — no video generation provider exists. Shown expanded
+  // inline, next to the faulty Lesson, until the admin confirms (replaces the original, repoints
+  // every Module/Exercise link) or discards (deletes the draft). Mirrors
+  // admin-exercise-audit.component.ts's own Fix All block. ───────────────────────────────────────
+  fixAllTargetLessonId = signal<string | null>(null);
+  fixAllProposal = signal<LessonFullFixProposal | null>(null);
+  proposingFixAll = signal(false);
+  confirmingFixAll = signal(false);
+  discardingFixAll = signal(false);
+  fixAllError = signal('');
+
+  isFixAllTarget(item: LessonDto): boolean {
+    return this.fixAllTargetLessonId() === item.id;
+  }
+
+  proposeFullFix(lesson: LessonDto): void {
+    const findings = this.aiReviewFindings(lesson);
+    if (findings.length === 0) return;
+    this.proposingFixAll.set(true);
+    this.fixAllError.set('');
+    this.fixAllTargetLessonId.set(lesson.id);
+    this.fixAllProposal.set(null);
+    this.lessonSvc.proposeFullFix(lesson.id, findings).subscribe({
+      next: proposal => {
+        this.fixAllProposal.set(proposal);
+        this.proposingFixAll.set(false);
+      },
+      error: err => {
+        this.proposingFixAll.set(false);
+        this.fixAllError.set(err?.error?.error ?? 'Could not generate a full fix for this Lesson.');
+      },
+    });
+  }
+
+  closeFixAllPanel(): void {
+    this.fixAllTargetLessonId.set(null);
+    this.fixAllProposal.set(null);
+    this.fixAllError.set('');
+  }
+
+  confirmFullFix(lesson: LessonDto): void {
+    const proposal = this.fixAllProposal();
+    if (!proposal) return;
+    this.confirmingFixAll.set(true);
+    this.fixAllError.set('');
+    this.lessonSvc.confirmFullFix(lesson.id, proposal.draftLesson.id).subscribe({
+      next: () => {
+        this.confirmingFixAll.set(false);
+        this.closeFixAllPanel();
+        this.expandedLessonId.set(null);
+        this.refreshAll();
+      },
+      error: err => {
+        this.confirmingFixAll.set(false);
+        this.fixAllError.set(err?.error?.error ?? 'Failed to replace this Lesson with the fixed version.');
+      },
+    });
+  }
+
+  discardFullFix(lesson: LessonDto): void {
+    const proposal = this.fixAllProposal();
+    if (!proposal) return;
+    this.discardingFixAll.set(true);
+    this.fixAllError.set('');
+    this.lessonSvc.discardFullFix(lesson.id, proposal.draftLesson.id).subscribe({
+      next: () => {
+        this.discardingFixAll.set(false);
+        this.closeFixAllPanel();
+      },
+      error: err => {
+        this.discardingFixAll.set(false);
+        this.fixAllError.set(err?.error?.error ?? 'Failed to discard the proposed fix.');
       },
     });
   }

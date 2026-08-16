@@ -16,6 +16,7 @@ import {
   LessonAiReviewResult,
   LessonAiReviewFinding,
   LessonAiFixProposal,
+  LessonFullFixProposal,
   LessonLinkedExerciseDto,
 } from '../models/admin-lesson.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
@@ -110,6 +111,23 @@ export class AdminLessonService {
    *  existing update() method below, exactly like any other manual edit. */
   proposeAiFix(id: string, finding: LessonAiReviewFinding): Observable<LessonAiFixProposal> {
     return this.http.post<LessonAiFixProposal>(`${this.base}/${id}/ai-review/fix`, finding);
+  }
+
+  /** 2026-08-17 — "Fix All with AI": resolves every current finding in one call, returning a
+   *  complete replacement Lesson (already persisted, archived/hidden) for the admin to review. */
+  proposeFullFix(id: string, findings: LessonAiReviewFinding[]): Observable<LessonFullFixProposal> {
+    return this.http.post<LessonFullFixProposal>(`${this.base}/${id}/ai-review/fix-all`, { findings });
+  }
+
+  /** Accepts a previously-proposed full fix — repoints every Module/Exercise link, archives the
+   *  original, unarchives the draft. */
+  confirmFullFix(id: string, draftLessonId: string): Observable<LessonDto> {
+    return this.http.post<LessonDto>(`${this.base}/${id}/ai-review/fix-all/confirm`, { draftLessonId });
+  }
+
+  /** Rejects a previously-proposed full fix — permanently deletes the still-archived draft. */
+  discardFullFix(id: string, draftLessonId: string): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(`${this.base}/${id}/ai-review/fix-all/discard`, { draftLessonId });
   }
 
   repairAll(): Observable<BulkRepairResult> {

@@ -63,6 +63,94 @@
 
         <ng-template #rowDetail let-row>
           <div style="display:flex; flex-direction:column; gap:10px; padding: 4px 12px 16px;">
+            <!-- ── Fix All with AI — resolves every finding below in one pass, as a brand-new
+                 Lesson the admin reviews before it replaces this one. ──────────────────────────── -->
+            <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:12px; background:var(--sp-admin-surface-subtle, #FAF9FD);">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <p class="sp-admin-hint" style="margin:0;">
+                  Resolve all {{ aiReviewFindings(row).length }} finding(s) at once — generates a complete replacement
+                  Lesson (new audio/image too, if needed) for you to review before it replaces this one.
+                </p>
+                <sp-admin-button size="sm" variant="primary" appearance="solid" [disabled]="proposingFixAll()" (clicked)="proposeFullFix(row)">
+                  {{ proposingFixAll() && isFixAllTarget(row) ? 'Generating…' : '✨ Fix All with AI' }}
+                </sp-admin-button>
+              </div>
+
+              @if (isFixAllTarget(row) && fixAllError()) {
+                <sp-admin-alert variant="error" style="margin-top:10px;">{{ fixAllError() }}</sp-admin-alert>
+              }
+
+              @if (isFixAllTarget(row) && fixAllProposal(); as fullProposal) {
+                <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--sp-admin-border, #ECE9F5);" class="sp-admin-form-stack">
+                  <p class="sp-admin-hint" style="margin:0;">
+                    <strong>Plan</strong> ({{ fullProposal.provider }}{{ fullProposal.model ? ' · ' + fullProposal.model : '' }}): {{ fullProposal.explanation }}
+                  </p>
+                  @if (fullProposal.mediaRegenerated) {
+                    <sp-admin-alert variant="info">New audio and/or image media was generated for this replacement.</sp-admin-alert>
+                  }
+
+                  <!-- ── Self-verification — the draft was re-reviewed with the same AI Review
+                       audit, so "resolved" here is checked, not just the model's own claim. A
+                       video-needing finding can never be resolved by this feature — flagged
+                       separately below regardless of allIssuesResolved. ─────────────────────── -->
+                  @if (fullProposal.allIssuesResolved && fullProposal.remainingFindings.length === 0) {
+                    <sp-admin-alert variant="success">✅ Re-checked — the replacement was reviewed again and no issues remain.</sp-admin-alert>
+                  } @else if (fullProposal.allIssuesResolved) {
+                    <sp-admin-alert variant="success">
+                      ✅ Re-checked — no blocking issues remain. {{ fullProposal.remainingFindings.length }} item(s) noted below (not required to fix):
+                      <ul style="margin:6px 0 0; padding-left:18px;">
+                        @for (rf of fullProposal.remainingFindings; track $index) {
+                          <li><strong>{{ rf.category }}</strong>: {{ rf.summary }}</li>
+                        }
+                      </ul>
+                    </sp-admin-alert>
+                  } @else if (fullProposal.remainingFindings.length > 0) {
+                    <sp-admin-alert variant="warning">
+                      ⚠️ Re-checked — {{ fullProposal.remainingFindings.length }} issue(s) still remain after an automatic retry. Review before confirming:
+                      <ul style="margin:6px 0 0; padding-left:18px;">
+                        @for (rf of fullProposal.remainingFindings; track $index) {
+                          <li>
+                            <strong>{{ rf.category }}/{{ rf.severity }}</strong>: {{ rf.summary }}
+                            @if (rf.summary.toLowerCase().includes('video') || (rf.detail ?? '').toLowerCase().includes('video')) {
+                              <span class="sp-admin-hint"> — needs manual video work, not fixable here.</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    </sp-admin-alert>
+                  } @else {
+                    <sp-admin-alert variant="info">Could not independently re-check this replacement (the verification review didn't run) — review it carefully before confirming.</sp-admin-alert>
+                  }
+
+                  <div>
+                    <p class="sp-admin-hint" style="margin:0 0 6px;">Compare before confirming — the existing Lesson (left) vs. its proposed replacement (right), rendered exactly as a student would see it</p>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px;">
+                      <div>
+                        <p class="sp-admin-hint" style="margin:0 0 4px; font-weight:600;">Existing (will be replaced)</p>
+                        <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:14px; max-height:500px; overflow-y:auto; opacity:.85;">
+                          <app-lesson-student-preview [lesson]="row" />
+                        </div>
+                      </div>
+                      <div>
+                        <p class="sp-admin-hint" style="margin:0 0 4px; font-weight:600;">Proposed replacement</p>
+                        <div style="border:1px solid var(--sp-admin-border, #ECE9F5); border-radius:8px; padding:14px; max-height:500px; overflow-y:auto;">
+                          <app-lesson-student-preview [lesson]="fullProposal.draftLesson" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="sp-admin-form-actions">
+                    <sp-admin-button size="sm" variant="primary" appearance="solid" [loading]="confirmingFixAll()" [disabled]="confirmingFixAll() || discardingFixAll()" (clicked)="confirmFullFix(row)">
+                      Confirm &amp; replace this Lesson
+                    </sp-admin-button>
+                    <sp-admin-button size="sm" variant="neutral" appearance="outline" [loading]="discardingFixAll()" [disabled]="confirmingFixAll() || discardingFixAll()" (clicked)="discardFullFix(row)">
+                      Discard
+                    </sp-admin-button>
+                  </div>
+                </div>
+              }
+            </div>
+
             @if (aiFixError()) { <sp-admin-alert variant="error">{{ aiFixError() }}</sp-admin-alert> }
 
             @for (f of aiReviewFindings(row); track $index) {

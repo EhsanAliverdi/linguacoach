@@ -317,6 +317,69 @@ public sealed class AdminLessonController : ControllerBase
         }
     }
 
+    // POST api/admin/lessons/{id}/ai-review/fix-all  { findings: [{category,severity,summary,detail}] }
+    // 2026-08-17 — "Fix All with AI": resolves every current finding in one call and returns a
+    // complete, archived draft Lesson to compare side by side against the original. Never writes
+    // to the original — confirm/discard below decide what happens to the draft.
+    [HttpPost("{id:guid}/ai-review/fix-all")]
+    public async Task<IActionResult> ProposeFullFix(Guid id, [FromBody] LessonAiFixAllRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var findings = body.Findings
+                .Select(f => new LessonAiReviewFinding(f.Category, f.Severity, f.Summary, f.Detail))
+                .ToList();
+            var proposal = await _aiFixService.ProposeFullFixAsync(id, findings, ct);
+            return Ok(new
+            {
+                originalLessonId = proposal.OriginalLessonId,
+                draftLesson = proposal.DraftLesson,
+                explanation = proposal.Explanation,
+                mediaRegenerated = proposal.MediaRegenerated,
+                provider = proposal.Provider,
+                model = proposal.Model,
+                allIssuesResolved = proposal.AllIssuesResolved,
+                remainingFindings = proposal.RemainingFindings.Select(f => new { f.Category, f.Severity, f.Summary, f.Detail }),
+            });
+        }
+        catch (LessonAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/lessons/{id}/ai-review/fix-all/confirm  { draftLessonId }
+    // Accepts a previously-proposed full fix: repoints links to the draft, archives the original.
+    [HttpPost("{id:guid}/ai-review/fix-all/confirm")]
+    public async Task<IActionResult> ConfirmFullFix(Guid id, [FromBody] LessonFullFixConfirmRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _aiFixService.ConfirmFullFixAsync(id, body.DraftLessonId, ct);
+            return Ok(result);
+        }
+        catch (LessonAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/lessons/{id}/ai-review/fix-all/discard  { draftLessonId }
+    // Rejects a previously-proposed full fix: permanently deletes the still-archived draft.
+    [HttpPost("{id:guid}/ai-review/fix-all/discard")]
+    public async Task<IActionResult> DiscardFullFix(Guid id, [FromBody] LessonFullFixConfirmRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            await _aiFixService.DiscardFullFixAsync(body.DraftLessonId, ct);
+            return Ok(new { success = true });
+        }
+        catch (LessonAiFixException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     // POST api/admin/lessons/archive  { ids: [...] }
     // Phase K6 — soft-delete: hides the row(s) from the default list without breaking any
     // Exercise/Module that already references them.
@@ -404,4 +467,7 @@ public sealed class AdminLessonController : ControllerBase
     public sealed record ApproveLessonRequestBody(string? Notes = null);
     public sealed record RejectLessonRequestBody(string Reason);
     public sealed record LessonAiFixRequestBody(string Category, string Severity, string Summary, string? Detail);
+    public sealed record LessonAiFixFindingInput(string Category, string Severity, string Summary, string? Detail);
+    public sealed record LessonAiFixAllRequestBody(IReadOnlyList<LessonAiFixFindingInput> Findings);
+    public sealed record LessonFullFixConfirmRequestBody(Guid DraftLessonId);
 }
