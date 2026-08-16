@@ -93,6 +93,26 @@ export interface LessonAiFixProposal {
   model: string | null;
 }
 
+/** 2026-08-17 — "Fix All with AI": resolves every current AI Review finding in one call and
+ *  returns a complete, archived draft Lesson to compare side by side against the original. */
+export interface LessonFullFixProposal {
+  originalLessonId: string;
+  draftLesson: LessonDto;
+  /** The AI's plan, in its own words — what it changed across every finding and why. */
+  explanation: string;
+  /** True when the fix generated/replaced audio and/or image media. */
+  mediaRegenerated: boolean;
+  provider: string;
+  model: string | null;
+  /** Self-verification: true only when the draft was re-reviewed and came back clean (or left
+   *  only Suggestion-severity and/or video-skip findings). False if the re-review still found
+   *  something actionable (see remainingFindings) or the re-review itself couldn't be run. */
+  allIssuesResolved: boolean;
+  /** Findings still open after the fix — non-empty when a retry limit was hit or a finding
+   *  needed new video (no video generation provider exists, so it's never attempted). */
+  remainingFindings: LessonAiReviewFinding[];
+}
+
 export interface LessonMediaUploadResult {
   storageKey: string;
   url: string;

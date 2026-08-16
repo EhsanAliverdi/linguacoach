@@ -334,6 +334,18 @@ public sealed class Exercise : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
+    /// <summary>2026-08-17 — Lesson Audit's "Fix All with AI" replace flow: repoints this
+    /// Exercise's mandatory parent Lesson to the AI-fixed replacement Lesson once the admin
+    /// confirms it, so every Exercise that practiced the faulty Lesson keeps practicing the fixed
+    /// one instead of being left pointed at an archived row. Every other field is untouched — only
+    /// which Lesson this Exercise belongs to changes.</summary>
+    public void RepointLesson(Guid newLessonId)
+    {
+        if (newLessonId == Guid.Empty)
+            throw new ArgumentException("LessonId must not be empty.", nameof(newLessonId));
+        LessonId = newLessonId;
+    }
+
     /// <summary><paramref name="instructions"/> is only validated on Create (the constructor
     /// passes it — every new Exercise needs some seed instructions text to embed into its schema,
     /// see <see cref="EnsureInstructionsEmbedded"/>); <see cref="UpdateDraft"/> omits it entirely

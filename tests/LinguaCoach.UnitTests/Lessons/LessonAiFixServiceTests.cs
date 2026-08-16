@@ -1,6 +1,7 @@
 using FluentAssertions;
 using LinguaCoach.Application.Ai;
 using LinguaCoach.Application.Lessons;
+using LinguaCoach.Application.Media;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
 using LinguaCoach.Infrastructure.Ai;
@@ -35,11 +36,38 @@ public sealed class LessonAiFixServiceTests : IDisposable
         _db.Dispose();
     }
 
-    private LessonAiFixService CreateSut(IAiProvider provider) =>
+    private LessonAiFixService CreateSut(
+        IAiProvider provider, IGeneratedMediaAssetService? mediaService = null, ILessonAiReviewService? aiReviewService = null) =>
         new(_db,
             new StubContextBuilder(),
             new AiExecutionService(_db, new StubResolver(provider), quota: null!, NullLogger<AiExecutionService>.Instance),
+            mediaService ?? new NotImplementedMediaService(),
+            aiReviewService ?? new NotImplementedAiReviewService(),
             NullLogger<LessonAiFixService>.Instance);
+
+    /// <summary>None of the pre-existing tests here exercise ProposeFullFixAsync's media generation
+    /// or self-verification steps (only ProposeFixAsync) — this just throws if a future test
+    /// accidentally reaches it without swapping in a real stub.</summary>
+    private sealed class NotImplementedAiReviewService : ILessonAiReviewService
+    {
+        public Task<LessonAiReviewResult> ReviewAsync(Guid lessonId, CancellationToken ct = default) => throw new NotImplementedException();
+    }
+
+    private sealed class NotImplementedMediaService : IGeneratedMediaAssetService
+    {
+        public Task<GeneratedMediaAssetDto> GenerateAsync(GenerateMediaRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(string? mediaType = null, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto?> UpdateMetadataAsync(Guid id, UpdateMediaAssetRequest request, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<bool> DeleteAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<IReadOnlyList<MediaUsageDto>> GetUsagesAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto?> ReplaceFileAsync(Guid id, Stream fileStream, string contentType, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<RegeneratePreviewResultDto?> RegeneratePreviewAsync(Guid id, string newSourceText, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto?> RegenerateConfirmAsync(Guid id, RegenerateConfirmRequest request, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ImageEditChatResultDto> EditChatAsync(Guid id, ImageEditChatRequest request, CancellationToken ct = default) => throw new NotImplementedException();
+    }
 
     private static readonly LessonAiReviewFinding SampleFinding = new(
         "Content", "Warning", "The example sentence uses the wrong tense.", "Should be present perfect, not simple past.");

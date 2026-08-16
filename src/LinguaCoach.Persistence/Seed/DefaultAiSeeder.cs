@@ -71,6 +71,11 @@ public static class DefaultAiSeeder
     // 2026-08-10 — targeted single-finding fix proposal following an AI Review. See
     // ILessonAiFixService. Text-only (media is stripped before this prompt is built).
     public const string LessonAiFixKey = "lesson_ai_fix";
+    // 2026-08-17 — "Fix All with AI": resolves every current finding in one call and produces a
+    // complete replacement Lesson (never edits the original), including generating audio/image
+    // media when needed. A finding that needs new video is left unresolved — no video generation
+    // provider exists anywhere in the app. See ILessonAiFixService.ProposeFullFixAsync.
+    public const string LessonAiFixAllKey = "lesson_ai_fix_all";
     // 2026-08-13 — admin-triggered, AI-judged Exercise audit, mirroring Lesson's own. See
     // IExerciseAiReviewService.
     public const string ExerciseAiReviewKey = "exercise_ai_review";
@@ -4554,6 +4559,8 @@ Rules:
 - commonMistakes may be an empty array if there is no well-known common mistake for this specific material.
 - remember may be an empty array. When used, each entry is one short, standalone recap sentence (a rule of thumb the student should keep in mind) — not a full sentence restating the body's explanation, and not a duplicate of anything already in examples or commonMistakes.
 - The student-facing page renders "examples", "commonMistakes", and "remember" as their own separate sections right after body — body must NOT repeat them. Do not add a "Common mistakes"/"Watch out for", "Examples", or "Remember"/"Key takeaways" heading or bullet list inside body. Body should teach the concept only; put every example sentence only in examples, every mistake only in commonMistakes, and every recap point only in remember.
+- Every word/example mentioned in body must also appear, consistently, in examples — never introduce a word or item in body that examples/remember doesn't reflect, and never introduce one in examples/remember that body never mentioned.
+- Do not present a partial list as if it were complete — if you're only giving some examples of a larger set, say "for example" or "such as" rather than implying the list is exhaustive.
 - Keep vocabulary and sentence complexity appropriate for {{cefrLevel}} (see the CEFR calibration table below).
 - Do not include real company names, real person names, phone numbers, or sensitive content.
 - Do not include any text outside the JSON object. No markdown fences.
@@ -4561,7 +4568,7 @@ Rules:
 CEFR calibration for teaching prose:
 | Level | Sentence complexity           | Body length        |
 |-------|--------------------------------|---------------------|
-| A1    | Very short, simple sentences   | 2 short paragraphs  |
+| A1    | Very short, simple sentences. State only the single most common form of a rule — never present two conflicting phrasings of the same grammar point. | 2 short paragraphs  |
 | A2    | Short sentences, common words  | 2-3 short paragraphs|
 | B1    | Everyday connected sentences   | 3-4 paragraphs      |
 | B2    | More nuanced, some complexity  | 3-5 paragraphs      |
@@ -4726,7 +4733,8 @@ this content):
 
 Review across ALL of these dimensions, not just one:
 - Content: Is everything stated factually/grammatically correct for English? Does anything
-  contradict itself (e.g. the body's word list doesn't match the image/example list)? The student
+  contradict itself — cross-check the body's word list against the image caption AND against
+  Examples, Common mistakes, and Remember; they must all describe the exact same set. The student
   page renders Examples, Common mistakes, and Remember as their own separate sections right after
   the body — flag it (Structure, Warning) if the body ALSO contains its own "Examples"/
   "Common mistakes"/"Remember"/"Key takeaways" (or similarly-titled) heading or list that restates
@@ -4736,13 +4744,16 @@ Review across ALL of these dimensions, not just one:
   content doesn't match what the Lesson claims it shows.
 - Structure: Does the Lesson have enough of the right pieces (explanation, examples, common
   mistakes where relevant) to actually teach the stated point, appropriate for the stated CEFR level?
+  Flag it (Structure, Suggestion) if Usage notes is empty/missing but the topic would clearly
+  benefit from one.
 - Style: Is the tone/wording consistent, clear, and appropriate for a language learner at this
   level (not overly complex, not condescending)?
 - Pedagogy: Stepping back, would a student who reads this Lesson actually come away able to do the
   thing it claims to teach? Is anything confusing, incomplete, or likely to teach a misconception?
   Also check practice alignment: do the linked Exercises above actually practice what this Lesson
-  teaches, at a matching difficulty — or do they drift onto unrelated content, skip the point
-  entirely, or assume something the Lesson never explained?
+  teaches, at a matching difficulty? Only flag this as Critical/Warning when a taught vocabulary or
+  grammar point has ZERO corresponding practice across every linked Exercise — a partial coverage
+  gap (some but not all of the content is practiced) is a Suggestion, not a Warning/Critical.
 
 Return ONLY valid JSON (no markdown, no text outside the JSON object):
 
@@ -4815,6 +4826,93 @@ Rules:
 - Examples, common mistakes, and remember each render as their own separate student-facing
   section right after body — never add an "Examples"/"Common mistakes"/"Remember" heading or list
   inside body.
+- Do not include real company names, real person names, phone numbers, or sensitive content.
+- Do not include any text outside the JSON object. No markdown fences.
+""";
+
+    // 2026-08-17 — "Fix All with AI" for Lessons, mirroring ExerciseAiFixAllContent's "resolve
+    // everything in one pass" shape. Anti-pattern rules below are drawn directly from real AI
+    // Review findings mined across 60 already-approved-but-NeedsWork Lessons in the dev DB — the
+    // most common recurring issue classes, addressed here so they get fixed rather than just
+    // re-flagged. {{bodyHtml}} has media stripped before this prompt is built, same convention as
+    // LessonAiFixContent — media is handled separately via needsAudio/needsImage/needsVideo below.
+    private const string LessonAiFixAllContent = """
+You are producing a COMPLETE replacement for a Lesson on a workplace/general English learning
+platform, fixing EVERY issue listed below in one pass. Unlike a minimal single-issue patch, you
+should rewrite as much as needed so the result has NO remaining issues — while staying faithful to
+the Lesson's original topic and CEFR level.
+
+Lesson metadata: CEFR level {{cefrLevel}}, skill {{skill}}, subskill {{subskill}}.
+
+Current title: {{title}}
+
+Current body (HTML — preserve existing tags/structure except where a fix requires a change):
+{{bodyHtml}}
+
+Current examples: {{examples}}
+Current common mistakes: {{commonMistakes}}
+Current remember (key takeaway recap points): {{remember}}
+Current usage notes: {{usageNotes}}
+
+Media: {{images}}
+
+Exercises already linked to this Lesson (the practice a student does immediately after learning
+this content — you cannot create or edit Exercises here, only the Lesson's own text):
+{{exercises}}
+
+Every issue to fix (resolve ALL of them):
+{{findingsText}}
+
+Return ONLY valid JSON (no markdown, no text outside the JSON object):
+
+{
+  "explanation": "<two or three sentences: what you changed across all the issues above and why>",
+  "title": "<revised title>",
+  "body": "<revised body HTML>",
+  "examples": ["<revised example strings>"],
+  "commonMistakes": ["<revised common-mistake strings>"],
+  "remember": ["<revised remember strings>"],
+  "usageNotes": "<revised usage notes, or null>",
+  "needsAudio": <true if a fix requires new/replacement audio (e.g. a listening example didn't exist or no longer matches the fixed content), false otherwise>,
+  "audioScript": "<only when needsAudio is true: the FULL script for a narrator/TTS engine to read aloud, natural spoken sentences, never a description. Otherwise null.>",
+  "needsImage": <true if a fix requires a new/replacement illustrative image (e.g. the current image doesn't match the fixed word list, or a Media finding calls for one), false otherwise>,
+  "imagePrompt": "<only when needsImage is true: a clear image-generation prompt describing exactly what the image should show, matching the fixed body's word list/content exactly. Otherwise null.>",
+  "needsVideo": <true only if a fix genuinely cannot be done without new video content>,
+  "videoNote": "<only when needsVideo is true: what a human needs to record/produce, in plain language. Otherwise null.>"
+}
+
+Rules — apply these proactively, not just when a listed finding names them directly:
+- Self-consistency: cross-check every word/vocabulary item mentioned in body, examples, remember,
+  common mistakes, and any image caption against each other — they must describe the exact same
+  set. If body says "these five words", the count and the words themselves must match every other
+  section and any image exactly.
+- Never present an incomplete list as if it were complete (e.g. "the days of the week are Monday,
+  Tuesday..." with some missing) — either list every item, or explicitly say "for example"/"some
+  examples include" so it reads as illustrative, not exhaustive.
+- For CEFR A1/A2, state only the single most common, most useful form of a rule rather than an
+  exhaustive or nuanced one. Never state the same grammar point two different, potentially
+  conflicting ways in the same Lesson.
+- If phonemic/IPA transcription is included, verify it against standard English phonemic values —
+  do not guess.
+- If an image is or will be embedded, any caption text must be its own properly formatted element
+  (never raw text appended to body), free of typos, and must describe exactly what the image shows
+  — matching the body's word list exactly.
+- Never leave "usageNotes" as an empty stub just to satisfy a finding that calls it out as empty —
+  write genuinely useful usage guidance, or return null.
+- Group related items (e.g. a list of verb phrases) into a cohesive narrative rather than a bare
+  list when a finding calls that out. Avoid ALL-CAPS for stress indication — use italics/bold or
+  explicit notation like /ˈstress/ instead.
+- If a finding says linked Exercises don't fully cover this Lesson's vocabulary/grammar, you cannot
+  create or edit Exercises — instead strengthen the Lesson's own examples/remember to reinforce the
+  gap as much as text can; do not claim you fixed practice coverage in "explanation" if you didn't.
+- A finding that genuinely needs new video must never block fixing everything else — set
+  "needsVideo": true, describe it in "videoNote", and still resolve every other issue.
+- Examples, common mistakes, and remember each render as their own separate student-facing section
+  right after body — never add an "Examples"/"Common mistakes"/"Remember" heading or list inside
+  body.
+- Body must be simple HTML matching the existing markup style: p, ul, ol, li, strong, em,
+  blockquote only. No scripts, no <figure>/<img>/<audio> elements — media is handled separately via
+  needsAudio/needsImage above and must never appear directly in "body".
 - Do not include real company names, real person names, phone numbers, or sensitive content.
 - Do not include any text outside the JSON object. No markdown fences.
 """;
@@ -5789,6 +5887,14 @@ Rules:
         await SeedOrUpgradePromptAsync(db, logger,
             LessonAiFixKey, LessonAiFixContent,
             maxInputTokens: 3200, maxOutputTokens: 2200, ct);
+
+        // 2026-08-17 — "Fix All with AI". Input includes every finding's text on top of the same
+        // body/examples/exercises context LessonAiFixKey uses; output needs headroom for a
+        // complete revised body/examples/etc PLUS a full audio script and/or image prompt when
+        // media regeneration is needed.
+        await SeedOrUpgradePromptAsync(db, logger,
+            LessonAiFixAllKey, LessonAiFixAllContent,
+            maxInputTokens: 4200, maxOutputTokens: 3600, ct);
 
         // 2026-08-13 — Exercise AI Review. Schema text is usually small (a handful of questions);
         // generous headroom above that for an Exercise with many components.

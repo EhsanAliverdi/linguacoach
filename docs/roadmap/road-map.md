@@ -27,6 +27,33 @@ This is the canonical project memory document. It captures completed work, curre
 
 ## 1. Current Project Status
 
+> **Roadmap staleness note (2026-08-17):** this document's narrative below was last fully
+> maintained 2026-07-10 (Phase I4). A large amount of work has landed since then per git history
+> (Exercise/Lesson/Module redesign, Quiz-tab scoring, gap-fill/reorder/spelling exercise types, AI
+> Review + "Fix with AI"/"Fix All with AI" for Exercises/Lessons/Modules, AI-judged feedback for
+> deterministic pattern evaluators, admin UX polish) that is not reflected in the phase sequence
+> below. Backfilling that full gap is out of scope for the entry just below — see git log and
+> `docs/reviews/` for the intervening work. This entry only records the most recent addition.
+
+**Latest addition (2026-08-17, not a numbered phase):** Lesson "Fix All with AI" — brings Lessons
+to parity with the existing Exercise "Fix All with AI" flow. `ILessonAiFixService` gained
+`ProposeFullFixAsync`/`ConfirmFullFixAsync`/`DiscardFullFixAsync`, mirroring
+`ExerciseAiFixService`'s fork-verify-replace pattern: resolve every open AI Review finding for a
+Lesson in one AI call, generate/replace audio or image media when the fix needs it (a `needsVideo`
+signal is surfaced as an unresolved finding, never attempted — no video generation provider exists
+anywhere in the app), self-verify the draft with the same AI Review every Lesson gets, and let an
+admin compare the existing vs. proposed Lesson side by side (`admin-lesson-audit`, reusing
+`SpLessonStudentPreviewComponent`) before confirming (repoints every `ModuleLessonLink` and
+`Exercise.LessonId` to the draft, hands off `SkillGraphNodeId` if assigned, archives the original)
+or discarding. New `lesson_ai_fix_all` prompt seed, informed by AI Review findings mined from the
+dev DB's `NeedsWork` Lessons (self-consistency across body/examples/remember/captions, partial
+lists framed as complete, oversimplified/contradictory A1 explanations, caption formatting) — the
+same patterns also fed small proactive edits to the existing `lesson_ai_review`/
+`lesson_generate_from_resources` prompts. No schema migration (new mutators only:
+`Exercise.RepointLesson`, `ModuleLessonLink.RepointLesson`, `Lesson.ReleaseLeafAssignment`). 2,719
+unit tests + 30 architecture tests pass; 1,440/1,442 integration tests pass (the 2 failures are
+pre-existing, unrelated to this change — confirmed against a clean checkout).
+
 **Latest phase completed (local, not yet deployed):** Phase I4 — Product Language Rename, all 3
 passes (2026-07-10). Renames the internal/admin vocabulary that grew out of the H-track's
 bank-first model into product-friendly language, decided in

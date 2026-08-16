@@ -110,6 +110,20 @@ public sealed class Lesson : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
+    /// <summary>2026-08-17 — Lesson Audit's "Fix All with AI" replace flow: clears this Lesson's
+    /// leaf assignment so the replacement draft can claim it via <see cref="AssignToLeaf"/>
+    /// without violating the partial unique index on <c>skill_graph_node_id</c> (it is not scoped
+    /// to non-archived rows, so two Lessons can never hold the same non-null leaf id at once, even
+    /// briefly, even if one of them is archived). Always safe — releasing an unset leaf is a
+    /// harmless no-op.</summary>
+    public void ReleaseLeafAssignment()
+    {
+        if (SkillGraphNodeId is null)
+            return;
+        SkillGraphNodeId = null;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
     public Lesson(
         string title,
         string body,

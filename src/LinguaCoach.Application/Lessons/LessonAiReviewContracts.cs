@@ -53,7 +53,53 @@ public interface ILessonAiFixService
     /// media.</summary>
     Task<LessonAiFixProposal> ProposeFixAsync(
         Guid lessonId, LessonAiReviewFinding finding, CancellationToken ct = default);
+
+    /// <summary>2026-08-17 — "Fix All with AI": resolves EVERY current AI Review finding on the
+    /// Lesson in one AI call and materializes the result as a brand-new, separate Lesson row —
+    /// never edits the original — including generating audio/image media when the fix needs it.
+    /// A finding that needs new video is left unresolved in
+    /// <see cref="LessonFullFixProposal.RemainingFindings"/> — no video generation provider exists
+    /// anywhere in the app, so it is surfaced for manual follow-up rather than attempted. The new
+    /// Lesson is created archived; call <see cref="ConfirmFullFixAsync"/> or
+    /// <see cref="DiscardFullFixAsync"/> to resolve it. Throws <see cref="LessonAiFixException"/>
+    /// if <paramref name="findings"/> is empty or the Lesson doesn't exist.</summary>
+    Task<LessonFullFixProposal> ProposeFullFixAsync(
+        Guid lessonId, IReadOnlyList<LessonAiReviewFinding> findings, CancellationToken ct = default);
+
+    /// <summary>Accepts a previously-proposed full fix: repoints every <c>ModuleLessonLink</c> and
+    /// every <c>Exercise.LessonId</c> that referenced the original Lesson to the draft, hands off
+    /// the original's <c>SkillGraphNodeId</c> assignment (if any) to the draft, archives the
+    /// original, unarchives the draft, and carries over the original's Approved status if it had
+    /// one. Does NOT repoint <c>LessonResourceLink</c> — those rows are provenance of the
+    /// ORIGINAL content, not the AI-fixed replacement's (mirrors
+    /// <c>IExerciseAiFixService.ConfirmFullFixAsync</c>'s identical non-repointing of
+    /// <c>ExerciseResourceLink</c>).</summary>
+    Task<LessonDto> ConfirmFullFixAsync(Guid originalLessonId, Guid draftLessonId, CancellationToken ct = default);
+
+    /// <summary>Rejects a previously-proposed full fix: permanently deletes the still-archived
+    /// draft Lesson (never linked to any Module/Exercise — safe to hard-delete) and best-effort
+    /// deletes any media asset generated for it. Throws <see cref="LessonAiFixException"/> if the
+    /// draft is already live (not archived).</summary>
+    Task DiscardFullFixAsync(Guid draftLessonId, CancellationToken ct = default);
 }
+
+/// <summary>Result of <see cref="ILessonAiFixService.ProposeFullFixAsync"/> — the "Existing" vs
+/// "Proposed" pair an admin compares side by side before confirming or discarding.</summary>
+public sealed record LessonFullFixProposal(
+    Guid OriginalLessonId,
+    LessonDto DraftLesson,
+    /// <summary>What changed and why, in the AI's own words.</summary>
+    string Explanation,
+    /// <summary>True if audio and/or image media was generated/replaced as part of this fix.</summary>
+    bool MediaRegenerated,
+    string Provider,
+    string? Model,
+    /// <summary>True only if the self-verification re-review came back "Pass" (or left only
+    /// Suggestion-severity and/or video-skip findings) — i.e. nothing actionable remains.</summary>
+    bool AllIssuesResolved,
+    /// <summary>Findings still open after the fix — non-empty when a retry limit was hit or a
+    /// finding needed video (never attempted).</summary>
+    IReadOnlyList<LessonAiReviewFinding> RemainingFindings);
 
 public sealed record LessonAiFixProposal(
     Guid LessonId,
