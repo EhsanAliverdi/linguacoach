@@ -4854,7 +4854,8 @@ Current common mistakes: {{commonMistakes}}
 Current remember (key takeaway recap points): {{remember}}
 Current usage notes: {{usageNotes}}
 
-Media: {{images}}
+Media: {{images}} (when an image is attached to this message, look at it directly — do not guess
+its contents from the caption/word list alone)
 
 Exercises already linked to this Lesson (the practice a student does immediately after learning
 this content — you cannot create or edit Exercises here, only the Lesson's own text):

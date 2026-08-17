@@ -2,7 +2,8 @@
   "version": 1,
   "versionNotes": [
     "2026-07-31 rebuild — curated original content, replacing the retired CEFR-J/Octanove-CSV-driven seed archived at data/seed-json/archive/2026-07-31-pre-rebuild/vocabulary-seed.json.",
-    "Every leaf's lessonBody/examples/exercises/questions are newly authored — no source text is copied from any external material."
+    "Every leaf's lessonBody/examples/exercises/questions are newly authored — no source text is copied from any external material.",
+    "2026-08-17 — AI Review batch fix pass: ran the app's own Lesson AI Review → \"Fix All with AI\" pipeline (Gemini) against every seeded Lesson, then synced the resulting title/lessonBody/examples/commonMistakes back into this file so a fresh reseed reproduces the fixed content. Along the way, fixed 3 real bugs in the shipped Fix-All feature itself (embedded media silently dropped when a fix didn't also regenerate it; a JS-style backslash-apostrophe escape crashing review-response JSON parsing; self-verification reviewing an unconfirmed draft with no Exercises pointing to it yet, producing false 'no Exercises linked' findings). Exercise content in this file's \"exercises\" arrays was NOT synced — the legacy text/choice shape here cannot represent the richer Form.io schemas the Exercise AI pipeline produces today; a fresh reseed still needs the app's own Exercise-generation step afterward."
   ],
   "containers": [
     { "key": "vocabulary.numbers", "title": "Numbers", "cefrLevel": "A1" },
@@ -31,7 +32,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "vocabulary.numbers",
-      "lessonBody": "In this lesson, you'll learn to count from zero to ten in English — one of the very first things you'll use in everyday situations like giving your age, a room number, or how many people are in your group.\n\nThe numbers zero to ten:\n\nzero, one, two, three, four, five, six, seven, eight, nine, ten\n\nPractice saying these out loud, not just reading them — you'll use them in real conversations far more than you'll write them.",
+      "lessonBody": "<p>In this lesson, you'll learn to count from zero to ten in English — one of the very first things you'll use in everyday situations like giving your age, a room number, or how many people are in your group.</p><p><strong>The numbers zero to ten:</strong></p><p>zero, one, two, three, four, five, six, seven, eight, nine, ten</p><p>Practice saying these out loud, not just reading them — you'll use them in real conversations far more than you'll write them.</p>",
       "examples": ["I have two brothers.", "Room number seven.", "Table for four, please."],
       "commonMistakes": ["Do not confuse 'four' (4) and 'for'.", "Do not confuse 'six' and 'sixty' — they sound different."],
       "exercises": [
@@ -73,7 +74,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.numbers",
-      "lessonBody": "In this lesson, you'll build on the numbers 0–10 you already know and extend them up to 100 — plus learn how phone numbers are actually said out loud, which works differently from counting.\n\nNumbers eleven to twenty have their own words (eleven, twelve, thirteen...). From twenty on, numbers combine a tens word (twenty, thirty, forty...) with a ones word (twenty-one, thirty-five).\n\nPhone numbers are read digit by digit, not as a whole number — e.g. 608-5713 is said as \"six oh eight, five seven one three,\" not \"six hundred and eight thousand...\"\n\nBy the end of this lesson, you'll be able to say your age, a price, or your phone number with confidence.",
+      "lessonBody": "<p>In this lesson, you&#39;ll build on the numbers 0–10 you already know and extend them up to 100 — plus learn how phone numbers are actually said out loud, which works differently from counting.</p>\n<p>Numbers eleven to twenty have their own words (eleven, twelve, thirteen...). From twenty on, numbers combine a tens word (twenty, thirty, forty...) with a ones word (twenty-one, thirty-five).</p>\n<p>Phone numbers are read digit by digit, not as a whole number — e.g. 608-5713 is said as &quot;six oh eight, five seven one three,&quot; not &quot;six hundred and eight thousand...&quot;</p>\n<p>By the end of this lesson, you&#39;ll be able to say your age, a price, or your phone number with confidence.</p>",
       "examples": ["I'm twenty-five years old.", "My phone number is six one two, five five five, oh two oh six.", "There are thirty students in the class."],
       "commonMistakes": ["Don't confuse 'thirteen' (13) and 'thirty' (30) — the stress is different.", "Phone numbers are read one digit at a time, not as a whole number."],
       "exercises": [
@@ -109,9 +110,9 @@
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "vocabulary.time_expressions",
-      "lessonBody": "In this lesson, you'll learn the seven days of the week, plus the words for parts of the day — essential for making plans, talking about your schedule, and understanding when things happen.\n\nDays: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday\n\nParts of the day: the morning, the afternoon, the evening, the night\n\nOne important spelling rule: days of the week always start with a capital letter, even in the middle of a sentence.\n\nBy the end of this lesson, you'll be able to talk about your weekly routine and say when, during the day, something happens.",
-      "examples": ["My English class is on Monday morning.", "The weekend is Saturday and Sunday.", "See you Friday evening!"],
-      "commonMistakes": ["Do not write days with a lowercase letter — 'monday' is wrong, write 'Monday'.", "Days of the week are capitalized, but parts of the day (morning, afternoon, evening, night) are not."],
+      "lessonBody": "<p>In this lesson, you'll learn the seven days of the week, plus the words for parts of the day — essential for making plans, talking about your schedule, and understanding when things happen.</p><p>Days: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday</p><p>Parts of the day: the morning, the afternoon, the evening, the night</p><p>One important spelling rule: days of the week always start with a capital letter, even in the middle of a sentence.</p><p>By the end of this lesson, you'll be able to talk about your weekly routine and say when, during the day, something happens.</p>",
+      "examples": [],
+      "commonMistakes": [],
       "exercises": [
         {
           "title": "Complete with the correct day",
@@ -150,11 +151,11 @@
     },
     {
       "key": "vocabulary.countries_and_nationalities.countries",
-      "title": "Countries",
+      "title": "Countries of the World",
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "vocabulary.countries_and_nationalities",
-      "lessonBody": "In this lesson, you'll learn the names of common countries in English — useful whenever you talk about where you're from, where you've traveled, or where someone else is from.\n\nCommon country names:\n\nArgentina, Brazil, Canada, Chile, China, Egypt, Japan, Korea, Mexico, Peru, Saudi Arabia, Spain, Turkey, the United Kingdom, the United States, Vietnam\n\nCountry names always start with a capital letter, and two of them — the United Kingdom and the United States — always need 'the' in front.\n\nBy the end of this lesson, you'll be able to say where you and other people are from.",
+      "lessonBody": "<p>In this lesson, you'll learn the names of common countries in English — useful whenever you talk about where you're from, where you've traveled, or where someone else is from.</p><p><strong>Common country names:</strong></p><p>Brazil, China, Italy, Japan, Mexico, Spain, Turkey, the United Kingdom, the United States</p><p>Country names always start with a capital letter. Remember that some country names, like 'the United Kingdom' and 'the United States', always need 'the' in front of them. Note: Not all countries are included in this introductory list.</p><p>By the end of this lesson, you'll be able to say where you and other people are from.</p>",
       "examples": ["I'm from Mexico.", "She's from Japan.", "They're from the United States."],
       "commonMistakes": ["Country names always start with a capital letter.", "'the United States' and 'the United Kingdom' both need 'the' before them."],
       "exercises": [
@@ -198,9 +199,9 @@
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "vocabulary.countries_and_nationalities",
-      "lessonBody": "In this lesson, you'll learn how to turn the country names you already know into nationality words — how you describe a person's nationality, not just the place they're from.\n\nNationality words are adjectives formed from country names:\n\nArgentina → Argentinian, Brazil → Brazilian, Chile → Chilean, Japan → Japanese, Canada → Canadian, Korea → Korean, Saudi Arabia → Saudi\n\nThe stress is usually on the same syllable as the country name, but not always — Japan → Japanese moves the stress, and the endings aren't always the same pattern (-ian, -ese, -ish).\n\nBy the end of this lesson, you'll be able to describe someone's nationality correctly, not just name their country.",
-      "examples": ["She's Brazilian.", "He's Japanese.", "They're Canadian."],
-      "commonMistakes": ["Nationality words are always capitalized, like country names.", "Some nationality endings are irregular: Japan → Japanese (not 'Japanian'), not a simple '+n' or '+ian' pattern for every country."],
+      "lessonBody": "<p>In this lesson, you'll learn how to say where people are from. We will learn nationality words. These words tell us a person's country.</p><p><strong>Nationality words are often adjectives made from country names:</strong></p><p>Argentina → Argentinian, Brazil → Brazilian, Chile → Chilean, Japan → Japanese, Canada → Canadian, Korea → Korean, Saudi Arabia → Saudi Arabian, Spain → Spanish, France → French, England → English.</p><p>Nationality words often end in -ian, -ese, or -ish. Sometimes the spelling changes a little.</p><p>By the end of this lesson, you'll know how to say someone's country.</p>",
+      "examples": ["She is Brazilian.", "He is Japanese.", "They are Canadian.", "I am Spanish.", "She is French.", "He is English.", "They are Argentinian.", "I am Korean.", "He is Saudi Arabian."],
+      "commonMistakes": ["Nationality words are always capitalized, like country names. For example, 'Spanish', not 'spanish'.", "The spelling and ending of nationality words can change. For example, Japan is Japanese, not 'Japanian'."],
       "exercises": [
         {
           "title": "Complete with the correct nationality",
@@ -242,7 +243,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "vocabulary.classroom",
-      "lessonBody": "In this lesson, you'll learn the names of everyday objects in a classroom — useful for following instructions, asking for something, and talking about what's around you in class.\n\nCommon classroom objects:\n\na board, a door, a window, a chair, a coat, a table, a laptop, a dictionary, a pen, a bag, a piece of paper\n\nRemember: use 'a' before a consonant sound (a board, a chair) and 'an' before a vowel sound (an umbrella, an ID card).\n\nBy the end of this lesson, you'll be able to name and ask about everyday objects in your classroom.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn the names of everyday objects in a classroom — useful for following instructions, asking for something, and talking about what&#39;s around you in class.</p>\n<p><strong>Common classroom objects:</strong></p>\n<p>a board, a door, a window, a chair, a coat, a table, a laptop, a dictionary, a pen, a bag, a piece of paper</p>\n<p>Remember: use &#39;a&#39; before a consonant sound (a board, a chair) and &#39;an&#39; before a vowel sound (an umbrella, an ID card).</p>\n<p>By the end of this lesson, you&#39;ll be able to name and ask about everyday objects in your classroom.</p>",
       "examples": ["Look at the board, please.", "Open your dictionary to page ten.", "Is this your bag?"],
       "commonMistakes": ["'a' is used before consonant sounds (a board, a chair); 'an' before vowel sounds (an umbrella)."],
       "exercises": [
@@ -271,13 +272,13 @@
     },
     {
       "key": "vocabulary.everyday_objects.small_things",
-      "title": "Small things you carry every day",
+      "title": "Everyday Small Items",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.everyday_objects",
-      "lessonBody": "In this lesson, you'll learn the words for small things people carry every day — useful when you're describing what's in your bag or reporting something lost.\n\nCommon small things:\n\nkeys, a wallet, a change purse, a credit card, a debit card, an ID card, a passport, a phone, a phone charger, a watch, a tablet, a notebook, a pen, a pencil, a photo, a book, glasses, a camera, a newspaper, an umbrella\n\nBy the end of this lesson, you'll be able to name and ask about small everyday items, and say what's in your bag or pocket.",
-      "examples": ["I have a phone, keys, and a wallet in my bag.", "Is this your umbrella?", "I don't have my ID card or passport with me."],
-      "commonMistakes": ["'Wallet' and 'change purse' are different — a wallet holds cards and bills, a change purse holds coins.", "Don't confuse 'ID card' with 'credit card' — one proves who you are, the other is for paying."],
+      "lessonBody": "<p>In this lesson, you'll learn the words for small things people often carry every day. This is useful when you're describing what's in your bag or pocket, or reporting something lost.</p><p>Here are some common small items:</p><p>keys, a wallet, a phone, a watch, glasses, a pen, a notebook, a newspaper, an umbrella, a book</p><p>By the end of this lesson, you'll be able to name these small everyday items, and say what's in your bag or pocket.</p>",
+      "examples": ["I have my keys and phone in my bag.", "Is this your umbrella?", "I don't have my wallet with me."],
+      "commonMistakes": ["Remember that 'wallet' is for bills and cards, and 'change purse' (if you have one) is usually for coins.", "An 'ID card' proves who you are, while a 'credit card' is for paying."],
       "exercises": [
         {
           "title": "Match the description to the object",
@@ -316,13 +317,13 @@
     },
     {
       "key": "vocabulary.everyday_objects.souvenirs",
-      "title": "Souvenirs",
+      "title": "Souvenirs: Gifts from Travels",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.everyday_objects",
-      "lessonBody": "In this lesson, you'll learn the words for common souvenirs — small gifts and mementos people buy while traveling, useful for shopping and gift-giving conversations.\n\nCommon souvenirs:\n\na cap, a map, a postcard, a key chain, a mug, sunglasses, a toy, a T-shirt\n\nBy the end of this lesson, you'll be able to name typical souvenirs and talk about what you'd buy as a gift or keepsake.",
-      "examples": ["I bought a mug and two postcards.", "This key chain is a nice souvenir.", "Are these sunglasses a gift?"],
-      "commonMistakes": ["'Sunglasses' is always plural — say 'these sunglasses', not 'this sunglasses'.", "'Souvenir' means a keepsake from a trip — it's not the same as 'gift' in general, though souvenirs are often given as gifts."],
+      "lessonBody": "<p>In this lesson, you'll learn the words for common souvenirs. Souvenirs are special gifts or mementos people buy when they travel. They are useful for talking about shopping and giving presents.</p>\n<p><strong>Common souvenirs from travels:</strong></p>\n<p>a postcard, a fridge magnet, a souvenir statue, a folded scarf, a mug, a keychain</p>\n<p>By the end of this lesson, you'll be able to name typical souvenirs and talk about what you'd buy as a gift or keepsake.</p>",
+      "examples": ["I bought a mug and two postcards.", "This keychain is a nice souvenir from Paris.", "Is this fridge magnet a gift for your mom?"],
+      "commonMistakes": ["'Souvenir' is a special gift from a trip. It's not the same as a general 'gift', though you can give souvenirs as gifts.", "'Keychain' and 'mug' are singular nouns. For example, say 'a keychain' or 'one mug'. For plural, say 'keychains' or 'two mugs'."],
       "exercises": [
         {
           "title": "Choose the correct souvenir",
@@ -349,13 +350,13 @@
     },
     {
       "key": "vocabulary.people_and_family.family_members",
-      "title": "People and family members",
+      "title": "People and Family",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.people_and_family",
-      "lessonBody": "In this lesson, you'll learn the words for family members and general people words — essential for introducing your family and describing people around you.\n\nGeneral people words: a man, a woman, a boy, a girl, children, friends, a boyfriend, a girlfriend\n\nFamily words:\n\nhusband, wife, mother, father, son, daughter, brother, sister, grandmother, grandfather, grandparents\n\nSome plurals are irregular: a child → children, a man → men, a woman → women, a person → people.\n\nBy the end of this lesson, you'll be able to introduce your immediate family and describe the people in a photo.",
-      "examples": ["This is my husband, Mark. These are our children.", "Her name's Emma, and his name's Oliver.", "My grandparents live in Peru."],
-      "commonMistakes": ["'Parent' is singular (one mother or father); 'parents' is the pair — don't say 'my parent' when you mean both.", "'Grandparents' already means both grandmother and grandfather together — you don't need to say both words.", "Don't say 'mans' or 'womans' — the plurals are irregular: men, women."],
+      "lessonBody": "<p>Let's learn some new words to talk about the people in your life!</p><p>In this lesson, you'll learn the words for family members and general people words. This is essential for introducing your family and describing people around you.</p><p><strong>General people words:</strong> a man, a woman, a boy, a girl, people, friends.</p><p><strong>Family words:</strong></p><p>husband, wife, mother, father, son, daughter, brother, sister, grandmother, grandfather, grandparents, aunt, uncle, child, children.</p><p>Some plurals are irregular: a child → children, a man → men, a woman → women, a person → people.</p><p>By the end of this lesson, you'll be able to introduce your immediate family and describe the people in a photo.</p>",
+      "examples": ["This is my husband, Mark.", "These are our children.", "Her name's Emma, and his name's Oliver.", "My grandparents live in Peru.", "I have an aunt and an uncle.", "My mother and father are here."],
+      "commonMistakes": ["'Parent' is singular (one mother or father). 'Parents' is the pair — don't say 'my parent' when you mean both.", "'Grandparents' already means both grandmother and grandfather together — you don't need to say 'my grandmother and grandfather'.", "Don't say 'mans' or 'womans' — the plurals are irregular: men, women."],
       "exercises": [
         {
           "title": "Choose the correct family word",
@@ -393,13 +394,13 @@
     },
     {
       "key": "vocabulary.descriptive.colors_and_common_adjectives",
-      "title": "Colors and common adjectives",
+      "title": "Colors and Simple Adjectives",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.descriptive",
-      "lessonBody": "In this lesson, you'll learn colors and common opposite-pair adjectives — words you'll use constantly to describe cars, clothes, houses, and everyday objects.\n\nColors: red, blue, green, yellow, black, white, brown, orange, gray, pink\n\nCommon adjective pairs:\n\n• big / small\n• cheap / expensive\n• new / old\n• long / short\n• fast / slow\n• good / bad\n• beautiful / ugly\n• clean / dirty\n• easy / difficult\n\nBy the end of this lesson, you'll be able to describe an object's color and give a simple opinion about it.",
-      "examples": ["It's a small blue car.", "This watch is expensive, but it's beautiful.", "Their old house is very big."],
-      "commonMistakes": ["Colors and adjectives go before the noun, in the same position: 'a red small bag' should usually be 'a small red bag' (size before color is more natural).", "Don't confuse 'cheap' (low price) with 'bad' — a cheap thing can still be good."],
+      "lessonBody": "<p>In this lesson, you'll learn colors and common opposite-pair adjectives. These are words you'll use constantly to describe cars, clothes, houses, and everyday objects.</p><p><strong>Colors:</strong> red, blue, green, yellow, black, white, brown, orange, gray, pink, purple</p><p><strong>Common adjective pairs:</strong></p><ul><li>big / small</li><li>cheap / expensive</li><li>new / old</li><li>long / short</li><li>fast / slow</li><li>good / bad</li><li>beautiful / ugly</li><li>clean / dirty</li><li>easy / difficult</li></ul><p>By the end of this lesson, you'll be able to describe an object's color and give a simple opinion about it.</p>",
+      "examples": ["It's a small blue car.", "This watch is expensive, but it's beautiful.", "Their old house is very big.", "The bag is new and red."],
+      "commonMistakes": ["Colors and adjectives usually go before the noun. For example, 'a red car', not 'a car red'.", "When you have more than one adjective, the order can be important. Generally, size comes before color. So, 'a small red bag' is usually better than 'a red small bag'.", "Don't confuse 'cheap' (low price) with 'bad'. A cheap thing can still be good."],
       "exercises": [
         {
           "title": "Choose the opposite",
@@ -437,12 +438,12 @@
     },
     {
       "key": "vocabulary.food_and_drink.everyday_food_and_drink",
-      "title": "Everyday food and drink",
+      "title": "Everyday Food and Drink",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.food_and_drink",
-      "lessonBody": "In this lesson, you'll learn common food and drink words — the vocabulary you need to talk about meals, especially breakfast.\n\nFood: a croissant, fruit, yogurt, eggs, cheese, a sandwich, rice, fish, meat, pasta, vegetables, potatoes, salad, bread, butter, sugar, cereal, chocolate\n\nDrink: coffee, tea, juice, milk, water\n\nBy the end of this lesson, you'll be able to say what you typically eat and drink for breakfast, lunch, or dinner.",
-      "examples": ["I have a croissant and coffee for breakfast.", "We have fruit and yogurt every morning.", "They have rice and fish for dinner."],
+      "lessonBody": "<p>In this lesson, you'll learn common food and drink words — the vocabulary you need to talk about meals, especially breakfast.</p><p>Food: bread, rice, salad, cheese, apple, chicken</p><p>Drink: coffee, tea, juice, milk, water</p><p>By the end of this lesson, you'll be able to say what you typically eat and drink for breakfast, lunch, or dinner.</p>",
+      "examples": ["I have an apple and coffee for breakfast.", "We have chicken and rice every morning.", "They have cheese and salad for dinner."],
       "commonMistakes": ["'Fruit' is usually uncountable in everyday speech — say 'some fruit', not 'a fruit', when talking generally.", "'A coffee' (a cup of coffee) is fine when ordering, but 'coffee' alone is the general uncountable word for the drink."],
       "exercises": [
         {
@@ -486,7 +487,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.common_verb_phrases",
-      "lessonBody": "In this lesson, you'll learn common verb + object combinations that native speakers use constantly to talk about their lives — where they live, what they do, and what they want.\n\nCommon combinations:\n\n• love + something (I love her books.)\n• live + in a place (I live in London.)\n• work + for a company (I work for a British company.)\n• want + something (I want a coffee.)\n• have + something (I have two sons. I have a dog.)\n• watch TV, listen to the radio, read the newspaper\n• eat fast food, drink coffee\n• speak English, study Spanish\n• like cats, need a new car\n• go to English classes\n\nBy the end of this lesson, you'll be able to build simple, natural sentences about your everyday life and habits using these common verbs.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn common verb + object combinations that native speakers use constantly to talk about their lives — where they live, what they do, and what they want.</p>\n<p><strong>Common combinations:</strong></p>\n<ul>\n<li>love + something (I love her books.)</li>\n<li>live + in a place (I live in London.)</li>\n<li>work + for a company (I work for a British company.)</li>\n<li>want + something (I want a coffee.)</li>\n<li>have + something (I have two sons. I have a dog.)</li>\n<li>watch TV, listen to the radio, read the newspaper</li>\n<li>eat fast food, drink coffee</li>\n<li>speak English, study Spanish</li>\n<li>like cats, need a new car</li>\n<li>go to English classes</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to build simple, natural sentences about your everyday life and habits using these common verbs.</p>",
       "examples": ["I love this city.", "She lives in a small apartment.", "We work for the same company."],
       "commonMistakes": ["'Live in' needs 'in' before a place: 'I live London' is wrong — say 'I live in London'.", "'Work for' needs 'for' before a company: 'I work a company' is wrong — say 'I work for a company'."],
       "exercises": [
@@ -526,13 +527,13 @@
     },
     {
       "key": "vocabulary.time_and_feelings.telling_the_time",
-      "title": "Telling the time",
+      "title": "Telling the Time in English",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.time_and_feelings",
-      "lessonBody": "In this lesson, you'll learn how to say clock times in English — a skill you'll use constantly for meetings, trains, and appointments.\n\nFor times on the hour and up to the half hour, count minutes after the hour:\n\n• 3:00 — three o'clock\n• 3:05 — five after three\n• 3:15 — (a) quarter after three\n• 3:30 — three-thirty (or half past three)\n\nAfter the half hour, count minutes to the next hour:\n\n• 3:45 — (a) quarter to four\n• 3:55 — five to four\n\nYou can also just say the numbers directly: 7:15 = seven fifteen. Note: American English usually says '(nine)-thirty'; British English often says 'half past (nine)'.\n\nBy the end of this lesson, you'll be able to say and understand clock times in everyday conversation.",
-      "examples": ["It's a quarter after three.", "It's twenty to four.", "The meeting is at seven forty-seven."],
-      "commonMistakes": ["After the half hour, count minutes 'to' the next hour, not 'after' the current one: 3:50 is 'ten to four', not 'fifty after three'.", "'Half past three' and 'three-thirty' mean exactly the same time — they're not two different times."],
+      "lessonBody": "<p>In this lesson, you'll learn how to say clock times in English — a skill you'll use constantly for meetings, trains, and appointments.</p><p><strong>Times on the hour:</strong></p><ul><li>1:00 — one o'clock</li><li>2:00 — two o'clock</li><li>3:00 — three o'clock</li></ul><p><strong>Times after the hour, up to the half hour:</strong> We count the minutes past the hour.</p><ul><li>1:05 — five past one (or one oh five)</li><li>1:15 — a quarter past one (or one fifteen)</li><li>1:30 — half past one (or one-thirty)</li></ul><p><strong>Times after the half hour:</strong> We count the minutes to the next hour.</p><ul><li>1:35 — twenty-five to two (or one thirty-five)</li><li>1:40 — twenty to two (or one forty)</li><li>1:45 — a quarter to two (or one forty-five)</li><li>1:55 — five to two (or one fifty-five)</li></ul><p><strong>Special times:</strong></p><ul><li>12:00 PM — noon (or twelve pm)</li><li>12:00 AM — midnight (or twelve am)</li></ul><p>You can also simply say the numbers directly for any time. For example: 7:15 is seven fifteen. 10:15 is ten fifteen.</p><p>By the end of this lesson, you'll be able to say and understand clock times in everyday conversation.</p>",
+      "examples": ["It's a quarter past three.", "It's twenty to four.", "The meeting is at seven fifteen.", "It's half past ten.", "It's five to midnight."],
+      "commonMistakes": ["After the half hour, count minutes 'to' the next hour, not 'past' the current one. For example, 3:50 is 'ten to four', not 'fifty past three'.", "'Half past three' and 'three-thirty' mean exactly the same time."],
       "exercises": [
         {
           "title": "Choose the correct time",
@@ -559,13 +560,13 @@
     },
     {
       "key": "vocabulary.time_and_feelings.saying_how_you_feel",
-      "title": "Saying how you feel",
+      "title": "Talking About How You Feel",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.time_and_feelings",
-      "lessonBody": "In this lesson, you'll learn simple words for describing how you feel physically — useful for everyday small talk and for explaining what you need.\n\nCommon feelings:\n\ntired, cold, hungry, hot, thirsty\n\nUse 'I'm' + feeling word: I'm tired. I'm hungry.\n\nBy the end of this lesson, you'll be able to say how you feel and understand when someone tells you how they feel.",
-      "examples": ["I'm really tired. Time for bed.", "I'm hungry. Time for lunch.", "I'm thirsty. I need a glass of water."],
-      "commonMistakes": ["Don't say 'I have hungry' — say 'I'm hungry' (feelings use 'be', not 'have', in English).", "'Cold' and 'hot' can describe both people and weather/objects — context tells you which."],
+      "lessonBody": "<p>In this lesson, you'll learn simple words for describing how you feel, both physically and emotionally. This is useful for everyday conversations.</p><p><strong>Feelings:</strong></p><p>You can use 'I'm' followed by a feeling word to say how you feel. For example:</p><ul><li>I'm tired.</li><li>I'm hungry.</li><li>I'm thirsty.</li><li>I'm happy.</li><li>I'm sad.</li><li>I'm cold.</li><li>I'm hot.</li></ul><p>You can also say how the weather is, or how an object is. For example: 'It's cold outside.' or 'This soup is hot.'</p><p>By the end of this lesson, you'll be able to say how you feel and understand when someone tells you how they feel.</p>",
+      "examples": ["I'm really tired. Time for bed.", "I'm hungry. Time for lunch.", "I'm thirsty. I need a glass of water.", "I'm happy today!", "I'm sad because it's raining.", "I'm cold. Can I have a blanket?", "I'm hot. I need some water."],
+      "commonMistakes": ["Don't say 'I have hungry' — say 'I'm hungry'. Feelings and states like tired or thirsty use the verb 'to be' (I'm, you're, he's, etc.), not 'to have'.", "'Cold' and 'hot' can describe how you feel ('I'm cold') or the temperature of something ('This coffee is hot')."],
       "exercises": [
         {
           "title": "Match the feeling to the situation",
@@ -596,7 +597,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.work",
-      "lessonBody": "In this lesson, you'll learn common job titles and the places people work — useful for talking about your own job or asking someone about theirs.\n\nAsking about a job:\n\n• What do you do? Where do you work?\n\nCommon jobs:\n\na taxi driver, a teacher, a doctor, a nurse, a receptionist, a journalist, a waiter/waitress, a salesperson, a police officer, a factory worker\n\nCommon workplaces: a hospital, a store, a restaurant, an office, a school, a factory, at home, on the street\n\nOther ways to answer 'What do you do?': I'm a student. I'm in college. I'm unemployed. I'm retired.\n\nBy the end of this lesson, you'll be able to ask and answer questions about someone's job and where they work.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn common job titles and the places people work — useful for talking about your own job or asking someone about theirs.</p>\n<p><strong>Asking about a job:</strong></p>\n<ul>\n<li>What do you do? Where do you work?</li>\n</ul>\n<p><strong>Common jobs:</strong></p>\n<p>a taxi driver, a teacher, a doctor, a nurse, a receptionist, a journalist, a waiter/waitress, a salesperson, a police officer, a factory worker</p>\n<p>Common workplaces: a hospital, a store, a restaurant, an office, a school, a factory, at home, on the street</p>\n<p>Other ways to answer &#39;What do you do?&#39;: I&#39;m a student. I&#39;m in college. I&#39;m unemployed. I&#39;m retired.</p>\n<p>By the end of this lesson, you&#39;ll be able to ask and answer questions about someone&#39;s job and where they work.</p>",
       "examples": ["What does she do? She's a journalist. She works for a newspaper.", "He's a nurse. He works at a hospital.", "I'm a teacher. I work at a school."],
       "commonMistakes": ["'Work for' is used with a company or organization; 'work at' is used with a place: 'She works for a newspaper' but 'She works at an office'.", "Don't confuse the job (a teacher) with the workplace (a school) — they answer different questions: 'What do you do?' vs. 'Where do you work?'"],
       "exercises": [
@@ -637,13 +638,13 @@
     },
     {
       "key": "vocabulary.daily_routine.a_typical_day",
-      "title": "A typical day",
+      "title": "My Daily Routine",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.daily_routine",
-      "lessonBody": "In this lesson, you'll learn common verb phrases for describing your daily routine, from waking up to going to bed.\n\nA typical day:\n\nget up, take a shower/bath, have breakfast, go to work/school, have a coffee, have lunch, finish work, go home, go shopping, go to the gym, make dinner, have dinner, do housework, watch TV, go to bed\n\nRemember: make dinner/coffee, but do housework/homework. Also: go to the gym, go to the movies, go to work/school/bed, but go home (no 'to' or 'the').\n\nBy the end of this lesson, you'll be able to describe your own typical day, step by step, from morning to night.",
-      "examples": ["I get up at 7:00 and take a shower.", "She finishes work at 6:00 and has dinner at 8:00.", "We watch TV before we go to bed."],
-      "commonMistakes": ["'Get up' means leaving your bed; 'wake up' means stopping sleeping — you can wake up and stay in bed a while before you get up.", "Use 'have' with breakfast/dinner: 'I eat breakfast' is understandable but 'I have breakfast' is the more natural everyday phrase taught here."],
+      "lessonBody": "<p>In this lesson, you'll learn common verb phrases for describing your daily routine, from waking up to going to bed.</p>\n<p><strong>Vocabulary:</strong></p>\n<p>wake up, get up, take a shower/bath, have breakfast, have coffee, go to work/school, have lunch, finish work, go home, go shopping, go to the gym, make dinner, have dinner, do housework, do homework, watch TV, go to bed</p>\n<p><strong>Tips for verbs:</strong></p>\n<ul>\n  <li>Use <strong>have</strong> with meals: <em>have breakfast, have lunch, have dinner</em>.</li>\n  <li>Use <strong>make</strong> when you prepare food or drinks: <em>make dinner, make coffee</em>.</li>\n  <li>Use <strong>do</strong> with activities like chores or schoolwork: <em>do housework, do homework</em>.</li>\n  <li>Use <strong>go to</strong> with places you travel to: <em>go to the gym, go to work, go to bed</em>. Remember, we say <strong>go home</strong> (no 'to' or 'the').</li>\n</ul>\n<p>By the end of this lesson, you'll be able to describe your own typical day, step by step, from morning to night.</p>",
+      "examples": ["I wake up at 7:00 and get up.", "I get up at 7:00 and take a shower.", "She finishes work at 6:00 and has dinner at 8:00.", "We watch TV before we go to bed."],
+      "commonMistakes": ["'Wake up' means to stop sleeping. 'Get up' means to leave your bed. You can wake up and stay in bed a while before you get up.", "Use 'have' with meals: 'I eat breakfast' is understandable, but 'I have breakfast' is the more natural everyday phrase.", "Remember to use 'make' for preparing meals ('make dinner') and 'do' for activities ('do housework', 'do homework')."],
       "exercises": [
         {
           "title": "Put the day in order",
@@ -685,7 +686,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.common_verb_phrases",
-      "lessonBody": "In this lesson, you'll learn common verb phrases for talking about what you do with your free time, especially on weekends.\n\nFree-time verb phrases:\n\n• go out (for dinner or a movie) / stay home\n• meet friends\n• play sports / watch sports\n• play tennis / play the piano\n• do housework / relax\n• go to the beach\n• exercise / hike / swim\n• play computer games\n• travel\n\nBy the end of this lesson, you'll be able to describe your typical weekend and what you usually do with your free time.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn common verb phrases for talking about what you do with your free time, especially on weekends.</p>\n<p><strong>Free-time verb phrases:</strong></p>\n<ul>\n<li>go out (for dinner or a movie) / stay home</li>\n<li>meet friends</li>\n<li>play sports / watch sports</li>\n<li>play tennis / play the piano</li>\n<li>do housework / relax</li>\n<li>go to the beach</li>\n<li>exercise / hike / swim</li>\n<li>play computer games</li>\n<li>travel</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to describe your typical weekend and what you usually do with your free time.</p>",
       "examples": ["We usually go out for dinner on Saturday.", "I sometimes meet friends after work.", "On Sunday, I like to stay home and relax."],
       "commonMistakes": ["'Go out' needs no object — don't say 'go out the restaurant'; say 'go out for dinner' or 'go out to a restaurant'.", "'Play sports' is for active participation; 'watch sports' is for watching — they're not interchangeable."],
       "exercises": [
@@ -728,7 +729,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.entertainment",
-      "lessonBody": "In this lesson, you'll learn the words for common movie genres — useful for talking about what you like to watch.\n\nCommon kinds of movies:\n\ncomedies, action movies, horror movies, romance movies, science fiction movies, animated movies\n\nBy the end of this lesson, you'll be able to say what kinds of movies you like and dislike, and understand someone describing their taste in movies.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn the words for common movie genres — useful for talking about what you like to watch.</p>\n<p><strong>Common kinds of movies:</strong></p>\n<p>comedies, action movies, horror movies, romance movies, science fiction movies, animated movies</p>\n<p>By the end of this lesson, you&#39;ll be able to say what kinds of movies you like and dislike, and understand someone describing their taste in movies.</p>",
       "examples": ["I love science fiction movies, but I hate horror movies.", "She prefers comedies to dramas.", "Do you like animated movies?"],
       "commonMistakes": ["'Comedy' becomes 'comedies' in the plural — don't say 'comedys'.", "'Science fiction' is often shortened to 'sci-fi' in casual speech, but both refer to the same genre."],
       "exercises": [
@@ -761,7 +762,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.time_and_feelings",
-      "lessonBody": "In this lesson, you'll learn the months of the year and ordinal numbers — both essential for saying dates.\n\nMonths: January, February, March, April, May, June, July, August, September, October, November, December\n\nOrdinal numbers (used for dates): first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth... twentieth, twenty-first...\n\nBy the end of this lesson, you'll be able to say and write any month and ordinal number, ready to use them together to say a date.",
+      "lessonBody": "<p>In this lesson, you'll learn the months of the year and ordinal numbers — both essential for saying dates.</p><p>Months: January, February, March, April, May, June, July, August, September, October, November, December</p><p>Ordinal numbers (used for dates): first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth... twentieth, twenty-first...</p><p>By the end of this lesson, you'll be able to say and write any month and ordinal number, ready to use them together to say a date.</p>",
       "examples": ["My birthday is in March.", "Today is the twenty-third of July.", "The third month of the year is March."],
       "commonMistakes": ["Ordinal numbers have irregular spellings for 1st-3rd (first, second, third) — don't say 'oneth' or 'threeth'.", "Month names are always capitalized in English: 'march' is wrong — write 'March'."],
       "exercises": [
@@ -790,13 +791,13 @@
     },
     {
       "key": "vocabulary.common_verb_phrases.public_sign_phrases",
-      "title": "Common verb phrases 3: public signs",
+      "title": "Common Public Signs: Verb Phrases",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.common_verb_phrases",
-      "lessonBody": "In this lesson, you'll learn the verb phrases used on common public signs — useful for understanding what's allowed and not allowed in a public place.\n\nCommon sign phrases:\n\n• park (here) / swim (here)\n• pay by credit card\n• use your cell phone / use the internet\n• take photos\n• play soccer\n• change money\n\nThese are often combined with 'can' and 'can't' to explain rules: You can't swim here. You can pay by credit card.\n\nBy the end of this lesson, you'll be able to read and understand common public signs and explain the rules they show.",
-      "examples": ["You can't take photos here.", "You can pay by credit card in this store.", "You can't park here."],
-      "commonMistakes": ["'Pay by credit card' uses 'by', not 'with' — 'pay with credit card' sounds unnatural.", "'Play' is for sports/games (play soccer); 'watch' is for observing — they're not interchangeable."],
+      "lessonBody": "<p>In this lesson, you'll learn common verb phrases used on public signs. These phrases help you understand what is allowed or not allowed in public places.</p><p>Many signs use verb phrases to tell us about rules. For example, a sign might say 'No parking'. This is a rule about parking.</p><p>Here are some common verb phrases you will see on signs:</p><ul><li>'park (here)' / 'no parking'</li><li>'swim (here)' / 'no swimming'</li><li>'pay by credit card'</li><li>'use your cell phone' / 'no cell phones'</li><li>'take photos' / 'no photos'</li><li>'play soccer'</li><li>'change money'</li></ul><p>Understanding these phrases will help you follow the rules in public places.</p>",
+      "examples": ["You can't park here.", "You can pay by credit card in this store.", "You can't take photos here."],
+      "commonMistakes": ["'Pay by credit card' is the most common and standard phrase. While 'pay with credit card' might be understood, 'pay by' is preferred.", "'Play' is used for sports and games (e.g., 'play soccer'). 'Watch' is used for observing (e.g., 'watch a movie'). They are not interchangeable."],
       "exercises": [
         {
           "title": "Match the sign to the meaning",
@@ -822,13 +823,13 @@
     },
     {
       "key": "vocabulary.free_time.activities",
-      "title": "Activities",
+      "title": "Free Time Activities",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.free_time",
-      "lessonBody": "In this lesson, you'll learn common activity words — used with like/love/hate to talk about what you enjoy doing in your free time.\n\nCommon activities:\n\nreading, swimming, cooking, playing the piano, bike riding, buying clothes, camping, walking in the mountains, watching movies, shopping, doing yoga, eating out, flying, going for a walk, painting, running, singing, sleeping, traveling, watching TV shows\n\nBy the end of this lesson, you'll be able to name common leisure activities and talk about your own hobbies.",
-      "examples": ["I love reading and cooking.", "She likes bike riding and camping.", "He hates shopping."],
-      "commonMistakes": ["Activity words after like/love/hate use the -ing form: 'I love swim' is wrong — say 'I love swimming'.", "'Play the piano' needs 'the'; many sports (play soccer) do not — these patterns must be learned individually."],
+      "lessonBody": "<p>In this lesson, you'll learn common activity words. We often use these words with verbs like <strong>like</strong>, <strong>love</strong>, or <strong>hate</strong> to talk about what we enjoy doing in our free time.</p><p><strong>Common free time activities:</strong></p><p>reading, swimming, cooking, playing the piano, cycling, buying clothes, camping, watching movies, shopping, doing yoga, eating out, playing video games, listening to music, playing soccer, painting, running, singing, traveling, watching TV shows.</p><p>By the end of this lesson, you'll be able to name common leisure activities and talk about your own hobbies.</p>",
+      "examples": ["I love reading and cooking.", "She likes cycling and camping.", "He hates shopping."],
+      "commonMistakes": ["Activity words after like/love/hate use the -ing form: 'I love swim' is wrong. Say 'I love swimming'.", "'Play the piano' needs 'the', but many sports (like 'play soccer') do not. These patterns must be learned individually."],
       "exercises": [
         {
           "title": "Choose the matching activity",
@@ -867,13 +868,13 @@
     },
     {
       "key": "vocabulary.common_verb_phrases.traveling_phrases",
-      "title": "Common verb phrases 4: traveling",
+      "title": "Common Travel Verb Phrases",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.common_verb_phrases",
-      "lessonBody": "In this lesson, you'll learn verb phrases for describing what you and other people are doing while traveling or getting somewhere.\n\nTraveling phrases:\n\n• stay in a hotel\n• call someone / call home\n• leave the house\n• ride a bike\n• walk toward/wait outside a place\n• arrive somewhere / arrive at a hotel\n• be stuck in traffic\n• book tickets\n• pack/carry a suitcase\n• wear sunglasses\n• get a taxi\n• wait for a flight\n• rent a car\n• buy presents\n\nBy the end of this lesson, you'll be able to describe your own movements and a friend's while traveling or on the way somewhere.",
-      "examples": ["I'm staying in a hotel this week.", "Sorry, we're stuck in traffic. There in five minutes.", "I'm just leaving the house now."],
-      "commonMistakes": ["'Stay in a hotel' uses 'in', not 'at' — 'stay at a hotel' is also heard, but 'in' is the pattern taught here.", "'Stuck in traffic' means unable to move because of too many cars — don't confuse it with simply 'in a car'."],
+      "lessonBody": "<p>In this lesson, you'll learn common verb phrases for describing what you and other people do when traveling or getting somewhere.</p><p><strong>Common travel phrases:</strong></p><ul><li>stay in a hotel</li><li>call someone / call home</li><li>leave the house</li><li>ride a bike</li><li>arrive somewhere / arrive at a place</li><li>book tickets</li><li>pack a suitcase</li><li>carry a suitcase</li><li>wear sunglasses</li><li>get a taxi</li><li>wait for a flight</li><li>rent a car</li><li>buy presents</li></ul><p>By the end of this lesson, you'll be able to talk about your movements and a friend's when traveling or on the way somewhere.</p>",
+      "examples": ["I'm staying in a hotel this week.", "She is wearing sunglasses because the sun is bright.", "We need to book tickets for the train.", "He is getting a taxi to the airport.", "They are packing suitcases for their trip."],
+      "commonMistakes": ["'Stay in a hotel' uses 'in', not 'at'. Use 'stay in' for hotels and other places where you sleep overnight."],
       "exercises": [
         {
           "title": "Choose the correct phrase",
@@ -911,13 +912,13 @@
     },
     {
       "key": "vocabulary.clothes.clothing_items",
-      "title": "Clothes",
+      "title": "Clothes Vocabulary",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.clothes",
-      "lessonBody": "In this lesson, you'll learn common clothing words — useful for describing what you or someone else is wearing.\n\nCommon clothes:\n\na sweater, a T-shirt, a shirt, pants, jeans, shorts, a suit, a dress, a skirt, a coat, a jacket, socks, sneakers, shoes, a hat, a cap\n\nBy the end of this lesson, you'll be able to describe what you and other people are wearing, in detail.",
+      "lessonBody": "<p>In this lesson, you'll learn common clothing words — useful for describing what you or someone else is wearing.</p><p><strong>Common clothes:</strong></p><p>a sweater, a T-shirt, a shirt, pants, jeans, shorts, a suit, a dress, a skirt, a coat, a jacket, socks, sneakers, shoes, a hat, a cap</p><p>By the end of this lesson, you'll be able to describe what you and other people are wearing.</p>",
       "examples": ["I'm wearing a T-shirt and jeans today.", "She's wearing a black jacket and a dress.", "He usually wears a suit to work."],
-      "commonMistakes": ["'Jeans' and 'sneakers' are always plural — say 'these jeans', not 'this jeans'.", "'Wear' describes having clothes on your body; don't confuse it with 'carry' or 'have'."],
+      "commonMistakes": ["'Jeans' and 'sneakers' are always plural. Say 'these jeans', not 'this jeans'.", "'Wear' describes having clothes on your body; don't confuse it with 'carry' or 'have'."],
       "exercises": [
         {
           "title": "Choose the correct clothing word",
@@ -960,7 +961,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.hotels",
-      "lessonBody": "In this lesson, you'll learn words for a hotel room and its facilities — useful for booking a room and describing what it has.\n\nHotel facilities: a room, an elevator, a restaurant, wi-fi, a gift shop, a view, a swimming pool, a spa, restrooms, a kitchen, a gym, reception, a yard, a parking lot\n\nBedroom items: a bed, a pillow, a chair, a lamp, a light, a table, a window, the floor, the bathroom, a shower, a bathtub, a towel, a toilet, a closet, a remote control\n\nBy the end of this lesson, you'll be able to describe a hotel room and ask whether a hotel has a particular facility.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn words for a hotel room and its facilities — useful for booking a room and describing what it has.</p>\n<p>Hotel facilities: a room, an elevator, a restaurant, wi-fi, a gift shop, a view, a swimming pool, a spa, restrooms, a kitchen, a gym, reception, a yard, a parking lot</p>\n<p>Bedroom items: a bed, a pillow, a chair, a lamp, a light, a table, a window, the floor, the bathroom, a shower, a bathtub, a towel, a toilet, a closet, a remote control</p>\n<p>By the end of this lesson, you&#39;ll be able to describe a hotel room and ask whether a hotel has a particular facility.</p>",
       "examples": ["Is there an elevator? Yes, there is.", "The room has a great view and a comfortable bed.", "There's a shower, but there isn't a bathtub."],
       "commonMistakes": ["'Elevator' is American English; 'lift' is the British equivalent — both mean the same thing.", "'View' refers to what you can see from a window, not the window itself."],
       "exercises": [
@@ -1001,13 +1002,13 @@
     },
     {
       "key": "vocabulary.spatial_prepositions.in_on_under",
-      "title": "In, on, and under",
+      "title": "In, On, and Under: Prepositions of Place",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.spatial_prepositions",
-      "lessonBody": "In this lesson, you'll learn three simple prepositions for describing exactly where something is in relation to an object.\n\n• in — inside something (in the suitcase)\n• on — on top of the surface of something (on the table)\n• under — below something (under the bed)\n\nBy the end of this lesson, you'll be able to say exactly where something is when you can't find it, or describe where an object is placed.",
+      "lessonBody": "<p>In this lesson, you'll learn three simple prepositions to describe where something is. These are called prepositions of place.</p><ul><li><strong>in</strong>: This means something is inside a closed space. For example, the keys are <em>in the box</em>.</li><li><strong>on</strong>: This means something is on top of a surface. For example, the book is <em>on the table</em>.</li><li><strong>under</strong>: This means something is below another thing. For example, the cat is <em>under the chair</em>.</li></ul><p>By the end of this lesson, you'll be able to say exactly where something is!</p>",
       "examples": ["The remote control is on the table.", "Your keys are under the bed.", "Your phone is in your bag."],
-      "commonMistakes": ["'On' means touching the top surface; 'in' means inside — don't say 'on the suitcase' when you mean 'in the suitcase'.", "'Under' means below, not next to — don't confuse it with 'next to'."],
+      "commonMistakes": ["'On' means on a surface. Don't say 'on the box' if the item is inside the box.", "'In' means inside. Don't say 'in the table' when you mean 'on the table'.", "'Under' means below. Don't confuse it with 'next to'."],
       "exercises": [
         {
           "title": "Choose in, on, or under",
@@ -1037,7 +1038,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.spatial_prepositions",
-      "lessonBody": "In this lesson, you'll learn how to use in, on, and at for saying where you were — a different use from the physical in/on/under you already know.\n\n• in — an enclosed place or space: in the kitchen, in bed, in New York, in a car\n• on — a form of transportation you can walk around in: on a bus, on a train, on a plane, on a boat\n• at — a specific point or activity: at home, at work, at a meeting, at a restaurant\n\nBy the end of this lesson, you'll be able to say exactly where you were at a specific time, using the correct preposition.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to use in, on, and at for saying where you were — a different use from the physical in/on/under you already know.</p>\n<ul>\n<li>in — an enclosed place or space: in the kitchen, in bed, in New York, in a car</li>\n<li>on — a form of transportation you can walk around in: on a bus, on a train, on a plane, on a boat</li>\n<li>at — a specific point or activity: at home, at work, at a meeting, at a restaurant</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to say exactly where you were at a specific time, using the correct preposition.</p>",
       "examples": ["I was at home at seven o'clock.", "She was on a train to New York.", "They were in a meeting all morning."],
       "commonMistakes": ["Use 'on' for buses, trains, and planes, but 'in' for a car: 'in a bus' is wrong — say 'on a bus', but 'in a car' is correct.", "'At work' and 'at home' don't need 'the' — 'at the work' is wrong."],
       "exercises": [
@@ -1070,7 +1071,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.common_verb_phrases",
-      "lessonBody": "In this lesson, you'll learn verb phrases for describing the steps involved in a big life change, like moving to a new country.\n\nCommon phrases:\n\n• rent a house/apartment\n• book a flight\n• invite friends (to say goodbye)\n• pack a suitcase\n• decide to do something\n• offer someone a job\n\nBy the end of this lesson, you'll be able to describe the steps of a big life change, like a move, step by step.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn verb phrases for describing the steps involved in a big life change, like moving to a new country.</p>\n<p><strong>Common phrases:</strong></p>\n<ul>\n<li>rent a house/apartment</li>\n<li>book a flight</li>\n<li>invite friends (to say goodbye)</li>\n<li>pack a suitcase</li>\n<li>decide to do something</li>\n<li>offer someone a job</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to describe the steps of a big life change, like a move, step by step.</p>",
       "examples": ["We rented a house near the university.", "They offered her a great job abroad.", "We decided to move, so we booked our flights."],
       "commonMistakes": ["'Rent' means to pay to use something temporarily; don't confuse it with 'buy', which means to own it permanently.", "'Decide to' is followed by the base verb with 'to': 'decide going' is wrong — say 'decide to go'."],
       "exercises": [
@@ -1102,7 +1103,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "vocabulary.common_verb_phrases",
-      "lessonBody": "In this lesson, you'll learn everyday verb phrases built around four very common verbs — get, go, have, and do — used constantly to describe your day.\n\n• get: get up early, get a taxi, get a coffee\n• go: go to bed, go to school, go out\n• have: have breakfast, have dinner, have a nice day\n• do: do homework, do housework, do yoga\n\nBy the end of this lesson, you'll be able to describe your whole day using these common verb + noun combinations.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn everyday verb phrases built around four very common verbs — get, go, have, and do — used constantly to describe your day.</p>\n<ul>\n<li>get: get up early, get a taxi, get a coffee</li>\n<li>go: go to bed, go to school, go out</li>\n<li>have: have breakfast, have dinner, have a nice day</li>\n<li>do: do homework, do housework, do yoga</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to describe your whole day using these common verb + noun combinations.</p>",
       "examples": ["I got up early and had breakfast.", "She did her homework before dinner.", "We went out for the evening."],
       "commonMistakes": ["Don't mix up the verbs: 'do a taxi' or 'have homework done' are wrong patterns — each noun pairs with a specific verb (get a taxi, do homework).", "'Go to bed' and 'go to school' need 'to'; 'go out' does not — these patterns must be learned individually."],
       "exercises": [
@@ -1131,13 +1132,13 @@
     },
     {
       "key": "vocabulary.spatial_prepositions.location_and_directions",
-      "title": "Location words for giving directions",
+      "title": "Words for Describing Location and Giving Directions",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.spatial_prepositions",
-      "lessonBody": "In this lesson, you'll learn location words used specifically for describing where a building is in relation to another one — key vocabulary for giving and understanding directions.\n\nLocation words:\n\n• next to (right beside)\n• across from (on the opposite side)\n• between (with one thing on each side)\n• on the corner (where two streets meet)\n• on the left / on the right\n\nBy the end of this lesson, you'll be able to describe exactly where a building is on a street or map.",
-      "examples": ["The bank is next to the gym.", "The hotel is across from the park.", "The school is between the church and the park."],
-      "commonMistakes": ["'Between' needs two things: 'between the bank' alone is incomplete — say 'between the bank and the gym'.", "Don't confuse 'next to' (touching/beside) with 'across from' (on the opposite side, with a street between them)."],
+      "lessonBody": "<p>In this lesson, you'll learn words to describe where a building is in relation to another one. This vocabulary is key for giving and understanding directions.</p><p><strong>Location words:</strong></p><ul><li>next to (right beside)</li><li>across from (on the opposite side, with a street between)</li><li>between (with one thing on each side)</li><li>on the corner (where two streets meet)</li><li>on the left</li><li>on the right</li></ul><p>By the end of this lesson, you'll be able to describe exactly where a building is on a street or map.</p>",
+      "examples": ["The bank is next to the gym.", "The hotel is across from the park.", "The school is between the church and the park.", "The cafe is on the corner of Main Street and Elm Avenue.", "The bus stop is on the left.", "The supermarket is on the right."],
+      "commonMistakes": ["'Between' usually needs two things. 'The library is between the cafe' is incomplete. Say 'The library is between the cafe and the bookstore'.", "Don't confuse 'next to' (touching/beside) with 'across from' (on the opposite side, with a street between them)."],
       "exercises": [
         {
           "title": "Choose the correct location word",
@@ -1163,13 +1164,13 @@
     },
     {
       "key": "vocabulary.places_in_town.common_places",
-      "title": "Common places in town",
+      "title": "Places in Town",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "vocabulary.places_in_town",
-      "lessonBody": "In this lesson, you'll learn the words for common places you'll find in a town or city — essential for understanding a map or giving directions.\n\nCommon places:\n\na bank, a hospital, a train station, a parking lot, a gym, a factory, a restaurant, a movie theater, a supermarket, a bookstore, a park, a school, a hotel\n\nBy the end of this lesson, you'll be able to name common places in a town and understand a simple map.",
-      "examples": ["Is there a bank near here?", "The hospital is next to the train station.", "I need to go to the supermarket and the bookstore."],
-      "commonMistakes": ["'Movie theater' is American English; 'cinema' is the British equivalent.", "Don't confuse 'a park' (green space) with 'a parking lot' (for cars) — they're unrelated despite the similar spelling."],
+      "lessonBody": "<p>In this lesson, you'll learn the words for common places you'll find in a town or city. This is important for understanding a map or asking for directions.</p><p><strong>Places in town:</strong></p><p>a bank, a supermarket, a park, a hospital, a school, a restaurant, a train station, a hotel, a parking lot.</p><p>It's easy to confuse 'a park', which is a green space, with 'a parking lot', which is where cars go. They sound similar but are different!</p><p>By the end of this lesson, you'll be able to name common places in a town and understand a simple map.</p>",
+      "examples": ["Is there a bank near here?", "The hospital is next to the train station.", "I need to go to the supermarket.", "Where is the parking lot?"],
+      "commonMistakes": ["'A park' is a place with trees and grass for people to relax. 'A parking lot' is a place for cars."],
       "exercises": [
         {
           "title": "Choose the correct place",

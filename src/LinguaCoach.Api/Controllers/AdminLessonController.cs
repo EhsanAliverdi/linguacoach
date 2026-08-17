@@ -263,7 +263,7 @@ public sealed class AdminLessonController : ControllerBase
     {
         try
         {
-            var result = await _aiReviewService.ReviewAsync(id, ct);
+            var result = await _aiReviewService.ReviewAsync(id, ct: ct);
             return Ok(new
             {
                 lessonId = result.LessonId,

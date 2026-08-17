@@ -2,7 +2,8 @@
   "version": 1,
   "versionNotes": [
     "2026-07-31 rebuild — curated original content (containers + leaves + full lesson/exercise depth), replacing the retired CEFR-J-CSV-driven seed archived at data/seed-json/archive/2026-07-31-pre-rebuild/grammar-seed.json.",
-    "Every leaf's lessonBody/examples/exercises/questions are newly authored — no source text is copied from any external material."
+    "Every leaf's lessonBody/examples/exercises/questions are newly authored — no source text is copied from any external material.",
+    "2026-08-17 — AI Review batch fix pass: ran the app's own Lesson AI Review → \"Fix All with AI\" pipeline (Gemini) against every seeded Lesson, then synced the resulting title/lessonBody/examples/commonMistakes back into this file so a fresh reseed reproduces the fixed content. Along the way, fixed 3 real bugs in the shipped Fix-All feature itself (embedded media silently dropped when a fix didn't also regenerate it; a JS-style backslash-apostrophe escape crashing review-response JSON parsing; self-verification reviewing an unconfirmed draft with no Exercises pointing to it yet, producing false 'no Exercises linked' findings). Exercise content in this file's \"exercises\" arrays was NOT synced — the legacy text/choice shape here cannot represent the richer Form.io schemas the Exercise AI pipeline produces today; a fresh reseed still needs the app's own Exercise-generation step afterward."
   ],
   "containers": [
     { "key": "grammar.verb_be", "title": "Verb be", "cefrLevel": "A1", "difficultyBand": 1, "nodeType": "topic" },
@@ -30,7 +31,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to talk about yourself and one other person using the verb 'be' — the very first building block for introducing yourself in English.\n\nUse 'am' with 'I' and 'are' with 'you':\n\n• Full forms: I am / you are\n• Contractions: I'm / you're\n• Negative: I'm not / you aren't\n• Question: Am I...? / Are you...?\n• Short answers: Yes, I am. / No, I'm not. / Yes, you are. / No, you aren't.\n\nBy the end of this lesson, you'll be able to introduce yourself, say where you're from, and ask someone else simple questions about themselves.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to talk about yourself and one other person using the verb &#39;be&#39; — the very first building block for introducing yourself in English.</p>\n<p><strong>Use &#39;am&#39; with &#39;I&#39; and &#39;are&#39; with &#39;you&#39;:</strong></p>\n<ul>\n<li>Full forms: I am / you are</li>\n<li>Contractions: I&#39;m / you&#39;re</li>\n<li>Negative: I&#39;m not / you aren&#39;t</li>\n<li>Question: Am I...? / Are you...?</li>\n<li>Short answers: Yes, I am. / No, I&#39;m not. / Yes, you are. / No, you aren&#39;t.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to introduce yourself, say where you&#39;re from, and ask someone else simple questions about themselves.</p>",
       "examples": ["I am Diego. I'm from Mexico.", "You are Sara. You're from Chicago.", "Am I Marco? No, I'm Diego."],
       "commonMistakes": ["Do not say 'I is' or 'you is' — use 'am' with I and 'are' with you.", "Do not say 'Yes, I am not' as a short answer — say 'No, I'm not.'"],
       "exercises": [
@@ -88,7 +89,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to talk about other people and things — not just yourself — using 'he,' 'she,' and 'it.' This builds directly on what you already know about 'I' and 'you.'\n\nUse 'is' with 'he,' 'she,' and 'it':\n\n• Full forms: he is / she is / it is\n• Contractions: he's / she's / it's\n• Negative: he isn't / she isn't / it isn't\n• Question: Is he...? / Is she...? / Is it...?\n• Short answers: Yes, he is. / No, she isn't.\n\nBy the end of this lesson, you'll be able to describe a third person — a friend, a colleague, a place — the same way you already describe yourself.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to talk about other people and things — not just yourself — using &#39;he,&#39; &#39;she,&#39; and &#39;it.&#39; This builds directly on what you already know about &#39;I&#39; and &#39;you.&#39;</p>\n<p><strong>Use &#39;is&#39; with &#39;he,&#39; &#39;she,&#39; and &#39;it&#39;:</strong></p>\n<ul>\n<li>Full forms: he is / she is / it is</li>\n<li>Contractions: he&#39;s / she&#39;s / it&#39;s</li>\n<li>Negative: he isn&#39;t / she isn&#39;t / it isn&#39;t</li>\n<li>Question: Is he...? / Is she...? / Is it...?</li>\n<li>Short answers: Yes, he is. / No, she isn&#39;t.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to describe a third person — a friend, a colleague, a place — the same way you already describe yourself.</p>",
       "examples": ["He is Marco. He's from Peru.", "She is Sara. She's from Chile.", "It is Lima. It's in Peru."],
       "commonMistakes": ["Do not say 'he are' or 'she are' — use 'is' with he/she/it.", "Do not forget the apostrophe in contractions: 'hes' is wrong, 'he's' is correct."],
       "exercises": [
@@ -135,7 +136,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to talk about groups of people — including yourself as part of a group — using 'we,' 'you' (more than one person), and 'they.' Now that you can use 'be' for one person at a time, this extends the same idea to more than one.\n\nUse 'are' with 'we,' 'you' (plural), and 'they':\n\n• Full forms: we are / you are / they are\n• Contractions: we're / you're / they're\n• Negative: we aren't / you aren't / they aren't\n• Question: Are we...? / Are you...? / Are they...?\n\nBy the end of this lesson, you'll be able to talk about your team, your class, or a group of friends as a group, not just one person at a time.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to talk about groups of people — including yourself as part of a group — using &#39;we,&#39; &#39;you&#39; (more than one person), and &#39;they.&#39; Now that you can use &#39;be&#39; for one person at a time, this extends the same idea to more than one.</p>\n<p><strong>Use &#39;are&#39; with &#39;we,&#39; &#39;you&#39; (plural), and &#39;they&#39;:</strong></p>\n<ul>\n<li>Full forms: we are / you are / they are</li>\n<li>Contractions: we&#39;re / you&#39;re / they&#39;re</li>\n<li>Negative: we aren&#39;t / you aren&#39;t / they aren&#39;t</li>\n<li>Question: Are we...? / Are you...? / Are they...?</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to talk about your team, your class, or a group of friends as a group, not just one person at a time.</p>",
       "examples": ["We are Marco and Sara. We're from Peru.", "You are Ana and Leo. You're from Chile.", "They are Tom and Lily. They're from Canada."],
       "commonMistakes": ["Remember 'you' can be singular or plural, but the verb form is always 'are'.", "Do not say 'they is' — always 'they are' or 'they're'."],
       "exercises": [
@@ -164,7 +165,7 @@
     },
     {
       "key": "grammar.verb_be.wh_how_questions",
-      "title": "Wh- and How questions with be",
+      "title": "Asking for Information with 'Be'",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "grammar.verb_be",
@@ -172,9 +173,9 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to ask real questions with 'be' — not just yes/no questions, but questions that ask for information, like a name, a place, or an age. This is what you'll actually use to get to know someone.\n\nQuestion words (who, what, where, when, how) come before the verb be:\n\n• Where are you from?\n• How old are you?\n• Who is she?\n\nWe can contract 'is' after a question word (Where's he from?) but not after a pronoun at the end of the sentence (How old is he? — NOT How old's he?).\n\nBy the end of this lesson, you'll be able to ask someone their name, where they're from, and how old they are — real conversation-starter questions.",
-      "examples": ["Where are you from? I'm from Toronto.", "How old is she? She's ten.", "What's your name? My name is Marco."],
-      "commonMistakes": ["Do not put the verb before the question word: 'Are where you from?' is wrong.", "Do not contract 'is' when the sentence ends in a pronoun: 'Where is he?' NOT 'Where's he?'"],
+      "lessonBody": "<p>In this lesson, you'll learn to ask questions for specific information using the verb 'be'. These questions help you get to know people, like asking for their name, where they are from, or their age.</p><p><strong>Use question words (<em>who, what, where, how</em>) before the verb 'be':</strong></p><ul><li>Where are you from?</li><li>How old are you?</li><li>What is your name?</li><li>Who is he?</li></ul><p>In spoken English, we often use contractions with 'is' and 'are'. For example:</p><ul><li>Where<strong>'s</strong> he from? (This means 'Where is he from?')</li><li>What<strong>'s</strong> your name? (This means 'What is your name?')</li></ul><p>It's also common to contract 'is' before a pronoun, like in 'How old<strong>'s</strong> he?'. For simplicity at this level, 'How old is he?' is also perfectly correct and clear.</p>",
+      "examples": ["Where are you from? I'm from Toronto.", "How old are you? I'm ten.", "What's your name? My name is Marco."],
+      "commonMistakes": ["Put the question word before the verb 'be'. Correct: 'Where are you from?' Incorrect: 'Are where you from?'", "Contractions are common, but say them naturally. 'What's your name?' is good. 'How old is he?' is always clear and correct."],
       "exercises": [
         {
           "title": "Complete with the correct question word",
@@ -209,7 +210,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to talk about one thing versus more than one thing, and how to choose between 'a' and 'an' — two small words you'll use constantly.\n\nThere are three plural spelling patterns:\n\n• Most nouns just add -s: a pencil → two pencils, a key → three keys\n• Nouns ending in ch, sh, s, ss, or x add -es: a class → two classes, a watch → two watches\n• Nouns ending in a consonant + y change y to i and add -es: a country → two countries\n\nUse 'a' before a consonant sound and 'an' before a vowel sound (a, e, i, o, u):\n\n• a book, a phone, a wallet\n• an umbrella, an ID card, an orange\n\nBy the end of this lesson, you'll be able to say whether you have one thing or several, and choose 'a' or 'an' correctly every time.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to talk about one thing versus more than one thing, and how to choose between &#39;a&#39; and &#39;an&#39; — two small words you&#39;ll use constantly.</p>\n<p><strong>There are three plural spelling patterns:</strong></p>\n<ul>\n<li>Most nouns just add -s: a pencil → two pencils, a key → three keys</li>\n<li>Nouns ending in ch, sh, s, ss, or x add -es: a class → two classes, a watch → two watches</li>\n<li>Nouns ending in a consonant + y change y to i and add -es: a country → two countries</li>\n</ul>\n<p><strong>Use &#39;a&#39; before a consonant sound and &#39;an&#39; before a vowel sound (a, e, i, o, u):</strong></p>\n<ul>\n<li>a book, a phone, a wallet</li>\n<li>an umbrella, an ID card, an orange</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to say whether you have one thing or several, and choose &#39;a&#39; or &#39;an&#39; correctly every time.</p>",
       "examples": ["I have a pencil and two pens.", "She has an umbrella and three keys.", "It's a photo, not an ID card."],
       "commonMistakes": ["Don't forget the -s on plural nouns: 'two pencil' is wrong, 'two pencils' is correct.", "Choose 'a'/'an' by the sound, not the spelling: it's 'an hour' (vowel sound) but 'a university' (consonant sound).", "Don't just add -s to words ending in ch/sh/s/x or consonant+y: 'watchs' and 'countrys' are wrong — say 'watches' and 'countries'."],
       "exercises": [
@@ -251,7 +252,7 @@
     },
     {
       "key": "grammar.nouns_and_determiners.this_that_these_those",
-      "title": "This, that, these, and those",
+      "title": "This, That, These, Those: Pointing Things Out",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "grammar.nouns_and_determiners",
@@ -259,9 +260,9 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to point to things and say whether they're close to you or farther away — essential for shopping, showing photos, or describing what's around you.\n\nThe choice depends on two things: how many, and how close.\n\n• this (singular, near you) — This is my bag.\n• that (singular, farther away) — That is your bag.\n• these (plural, near you) — These are my keys.\n• those (plural, farther away) — Those are your keys.\n\nBy the end of this lesson, you'll be able to point out one or more things nearby or across the room and ask what they are.",
-      "examples": ["This is my phone. That is your phone.", "These are new shoes. Those are old shoes.", "What's this? It's a key chain."],
-      "commonMistakes": ["Don't use 'this'/'that' with plural nouns — say 'these keys', not 'this keys'.", "'These'/'those' need a plural verb: 'These are nice', not 'These is nice'."],
+      "lessonBody": "<p>In English, we use 'this', 'that', 'these', and 'those' to point to things. We choose which word to use based on two things: <strong>how many</strong> things there are (one or more) and <strong>how close</strong> they are (near or far).</p><p>Use 'this' and 'that' for one thing. Use 'these' and 'those' for more than one thing.</p><ul><li><strong>this</strong>: one thing, near you. Example: This is my bag.</li><li><strong>that</strong>: one thing, far from you. Example: That is your bag.</li><li><strong>these</strong>: more than one thing, near you. Example: These are my keys.</li><li><strong>those</strong>: more than one thing, far from you. Example: Those are your keys.</li></ul><p>By the end of this lesson, you'll be able to point out one or more things nearby or across the room and ask what they are.</p>",
+      "examples": ["This is my phone.", "That is your phone.", "These are new shoes.", "Those are old shoes.", "What's this?", "It's a key chain."],
+      "commonMistakes": ["Use 'this' or 'that' for ONE thing. Use 'these' or 'those' for MORE THAN ONE thing. Don't say 'this keys'.", "Use 'are' with 'these' and 'those'. Say 'These are nice', not 'These is nice'."],
       "exercises": [
         {
           "title": "Choose this, that, these, or those",
@@ -296,7 +297,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to say who something belongs to — a key skill for talking about your family, friends, and belongings.\n\nPossessive adjectives go before a noun:\n\n• I → my, you → your, he → his, she → her, it → its, we → our, you (plural) → your, they → their\n\nFor a person's name, add 's:\n\n• Sara's brother, Tom's sister, my parents' house (plural noun ending in -s: add just an apostrophe)\n\nBy the end of this lesson, you'll be able to talk about your own family and belongings, and ask who things belong to.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to say who something belongs to — a key skill for talking about your family, friends, and belongings.</p>\n<p><strong>Possessive adjectives go before a noun:</strong></p>\n<ul>\n<li>I → my, you → your, he → his, she → her, it → its, we → our, you (plural) → your, they → their</li>\n</ul>\n<p><strong>For a person&#39;s name, add &#39;s:</strong></p>\n<ul>\n<li>Sara&#39;s brother, Tom&#39;s sister, my parents&#39; house (plural noun ending in -s: add just an apostrophe)</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to talk about your own family and belongings, and ask who things belong to.</p>",
       "examples": ["This is my brother. His name is Leo.", "That's Maria's daughter.", "Is this your phone or her phone?"],
       "commonMistakes": ["'It's' means 'it is'; the possessive form is 'its' with no apostrophe — 'The bag is nice. Its color is blue.'", "Don't say 'the brother of Sara' as your default — 'Sara's brother' is the natural everyday form."],
       "exercises": [
@@ -325,7 +326,7 @@
     },
     {
       "key": "grammar.adjectives.word_order_and_form",
-      "title": "Adjectives: word order and form",
+      "title": "Adjectives: Where to Put Them",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "grammar.adjectives",
@@ -333,9 +334,9 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn where to put an adjective in a sentence and how adjectives behave differently from nouns in English.\n\nAn adjective goes before the noun it describes:\n\n• a small car (NOT a car small)\n• an expensive watch\n\nAdjectives never take a plural -s, even when the noun is plural:\n\n• good cars (NOT goods cars)\n• blue keys (NOT blues keys)\n\nAn adjective can also come after the verb 'be':\n\n• The car is fast. It's very expensive.\n\nBy the end of this lesson, you'll be able to describe things correctly, in the right word order, whether you're describing one thing or several.",
+      "lessonBody": "<p>In English, adjectives describe nouns. Here are the main rules for using adjectives.</p><p><strong>Rule 1: Adjectives go BEFORE the noun.</strong></p><ul><li>a small car (NOT a car small)</li><li>an expensive watch</li><li>a big house</li><li>a red bag</li></ul><p><strong>Rule 2: Adjectives DO NOT change.</strong> Adjectives never add an -s, even if the noun is plural.</p><ul><li>good cars (NOT goods cars)</li><li>blue keys (NOT blues keys)</li><li>small houses</li></ul><p><strong>Rule 3: Adjectives can come AFTER the verb 'be'.</strong></p><ul><li>The car is fast.</li><li>It's very expensive.</li><li>The keys are blue.</li></ul>",
       "examples": ["It's a beautiful photo.", "They're good books.", "This bag is cheap, but that one is expensive."],
-      "commonMistakes": ["Don't put the adjective after the noun: 'a watch small' is wrong.", "Don't add -s to an adjective: 'goods watches' is wrong — say 'good watches'."],
+      "commonMistakes": ["Don't put the adjective after the noun: 'a watch small' is wrong.", "Don't add -s to an adjective: 'goods watches' is wrong. Say 'good watches'."],
       "exercises": [
         {
           "title": "Choose the correct sentence",
@@ -369,7 +370,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to talk about habits, routines, and things that are generally true — like what you usually eat or drink — using the simple present.\n\nWith I, you, we, and they, use the base form of the verb:\n\n• I have breakfast at home.\n• We eat a lot of fruit.\n\nFor the negative, use don't + base form:\n\n• I don't drink coffee.\n• They don't eat meat.\n\nBy the end of this lesson, you'll be able to say what you usually do and don't do, especially around everyday habits like eating and drinking.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to talk about habits, routines, and things that are generally true — like what you usually eat or drink — using the simple present.</p>\n<p><strong>With I, you, we, and they, use the base form of the verb:</strong></p>\n<ul>\n<li>I have breakfast at home.</li>\n<li>We eat a lot of fruit.</li>\n</ul>\n<p><strong>For the negative, use don&#39;t + base form:</strong></p>\n<ul>\n<li>I don&#39;t drink coffee.</li>\n<li>They don&#39;t eat meat.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to say what you usually do and don&#39;t do, especially around everyday habits like eating and drinking.</p>",
       "examples": ["I have coffee every morning.", "We don't eat breakfast at work.", "They drink a lot of tea."],
       "commonMistakes": ["Don't add -s to the verb with I/you/we/they: 'I haves' is wrong — say 'I have'.", "Use 'don't', not 'not', for the negative: 'I not like fish' is wrong — say 'I don't like fish'."],
       "exercises": [
@@ -406,7 +407,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to ask yes/no questions and give short answers about habits and routines — building directly on the affirmative and negative forms you already know.\n\nUse Do + subject + base verb:\n\n• Do you live in London?\n• Do they have a car?\n\nShort answers use do/don't, not a repeat of the full verb:\n\n• Yes, I do. / No, I don't.\n• Yes, they do. / No, they don't.\n\nBy the end of this lesson, you'll be able to ask someone about their daily routines and habits, and answer the same questions naturally.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to ask yes/no questions and give short answers about habits and routines — building directly on the affirmative and negative forms you already know.</p>\n<p><strong>Use Do + subject + base verb:</strong></p>\n<ul>\n<li>Do you live in London?</li>\n<li>Do they have a car?</li>\n</ul>\n<p><strong>Short answers use do/don&#39;t, not a repeat of the full verb:</strong></p>\n<ul>\n<li>Yes, I do. / No, I don&#39;t.</li>\n<li>Yes, they do. / No, they don&#39;t.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to ask someone about their daily routines and habits, and answer the same questions naturally.</p>",
       "examples": ["Do you live near here? Yes, I do.", "Do they live in Peru? No, they don't.", "Do we have time for coffee? Yes, we do."],
       "commonMistakes": ["Don't forget 'Do' at the start of the question: 'You live in London?' should be 'Do you live in London?'", "Short answers don't repeat the main verb: 'Yes, I live' is wrong — say 'Yes, I do'."],
       "exercises": [
@@ -434,7 +435,7 @@
     },
     {
       "key": "grammar.simple_present.third_person_he_she_it",
-      "title": "Simple present — third person: he, she, it",
+      "title": "Simple Present: Third Person Singular Verbs (He, She, It)",
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "grammar.simple_present",
@@ -442,9 +443,9 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how the simple present changes when you talk about one other person or thing — he, she, or it — instead of yourself or a group.\n\nWith he, she, and it, add -s to most verbs, following the same spelling rules as plural nouns:\n\n• work → works (add -s)\n• watch → watches, finish → finishes (add -es after ch, sh, s, ss, x)\n• study → studies (consonant + y → -ies)\n\nThree common verbs are irregular in this form: have → has, do → does, go → goes.\n\nFor the negative and question, use doesn't/does instead of don't/do, and the main verb goes back to its base form:\n\n• She doesn't wear glasses. (NOT she doesn't wears)\n• What does he do? Where does she work?\n\nBy the end of this lesson, you'll be able to describe someone else's job, habits, and routine correctly in the third person.",
-      "examples": ["She works for a newspaper.", "He doesn't wear glasses now.", "What does she do? She's a teacher."],
-      "commonMistakes": ["Don't forget the -s on the verb with he/she/it: 'she work' is wrong — say 'she works'.", "Don't add -s twice: 'she doesn't works' is wrong — say 'she doesn't work'.", "have/do/go are irregular: 'she haves', 'he dos', and 'it gos' are all wrong — say 'has', 'does', 'goes'."],
+      "lessonBody": "<p>This lesson explains how the simple present tense changes when we talk about one other person (he, she) or a thing (it), instead of ourselves or a group.</p><p>For <strong>he</strong>, <strong>she</strong>, and <strong>it</strong>, we usually add <strong>-s</strong> to the end of most verbs. Here are the spelling rules:</p><ul><li>work → works (add -s)</li><li>watch → watches, finish → finishes (add -es after ch, sh, s, ss, x)</li><li>study → studies (if a verb ends in a consonant + y, change y to i and add -es)</li></ul><p>Three common verbs are irregular with he, she, and it: have → has, do → does, go → goes.</p><p>For negative sentences and questions, we use <strong>doesn't</strong> or <strong>does</strong> instead of <strong>don't</strong> or <strong>do</strong>. When we use doesn't/does, the main verb goes back to its base form:</p><ul><li>She doesn't wear glasses. (NOT: She doesn't wears.)</li><li>What does he do? Where does she work?</li></ul><p>After this lesson, you will be able to describe someone else's job, habits, and routines correctly in the third person singular.</p>",
+      "examples": ["She works in an office.", "He always drinks coffee in the morning.", "It often rains in autumn.", "What does she do?", "She is a doctor.", "They don't understand."],
+      "commonMistakes": ["Don't forget the -s with he, she, it: 'She work' is wrong. Say 'She works'.", "Don't add -s to the verb after doesn't/does: 'She doesn't works' is wrong. Say 'She doesn't work'.", "Remember the irregular verbs: 'She haves', 'He dos', and 'It gos' are wrong. Say 'She has', 'He does', 'It goes'."],
       "exercises": [
         {
           "title": "Complete with the third-person form",
@@ -490,7 +491,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to say how often you do something — not just what you do, but how regularly.\n\nCommon adverbs of frequency, from most to least often:\n\nalways, usually, sometimes, never\n\nThe adverb goes before the main verb, but after the verb 'be':\n\n• I always get up at 7:00.\n• I never drink coffee.\n• She is usually tired in the morning.\n\nBy the end of this lesson, you'll be able to describe your routines and habits with more precision — not just 'I do X' but 'I always/usually/sometimes/never do X.'",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to say how often you do something — not just what you do, but how regularly.</p>\n<p><strong>Common adverbs of frequency, from most to least often:</strong></p>\n<p>always, usually, sometimes, never</p>\n<p><strong>The adverb goes before the main verb, but after the verb &#39;be&#39;:</strong></p>\n<ul>\n<li>I always get up at 7:00.</li>\n<li>I never drink coffee.</li>\n<li>She is usually tired in the morning.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to describe your routines and habits with more precision — not just &#39;I do X&#39; but &#39;I always/usually/sometimes/never do X.&#39;</p>",
       "examples": ["I always get up at seven in the morning.", "He never eats breakfast.", "We're usually tired on Mondays."],
       "commonMistakes": ["Don't put the adverb before 'be': 'I always am tired' is wrong — say 'I am always tired.'", "Don't put the adverb after the main verb: 'I get up always at 7:00' is wrong — say 'I always get up at 7:00.'", "'Never' already makes a sentence negative, so it goes with an affirmative verb: 'He doesn't never eat meat' is wrong — say 'He never eats meat.'"],
       "exercises": [
@@ -526,7 +527,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll practice building correct questions from scratch, combining be-questions and do/does-questions — a skill for holding a real two-way conversation, not just answering.\n\nRemember the two patterns:\n\n• be-questions: (question word) + be + subject — Are you tired? What's your favorite day?\n• simple-present questions: (question word) + do/does + subject + base verb — What do you do on Saturday? Does she work on Sunday?\n\nMixing these up is the most common word-order mistake at this level — check whether the sentence needs 'be' or 'do/does' before you build it.\n\nBy the end of this lesson, you'll be able to build both types of questions correctly, even when a question word is involved.",
+      "lessonBody": "<p>In this lesson, you&#39;ll practice building correct questions from scratch, combining be-questions and do/does-questions — a skill for holding a real two-way conversation, not just answering.</p>\n<p><strong>Remember the two patterns:</strong></p>\n<ul>\n<li>be-questions: (question word) + be + subject — Are you tired? What&#39;s your favorite day?</li>\n<li>simple-present questions: (question word) + do/does + subject + base verb — What do you do on Saturday? Does she work on Sunday?</li>\n</ul>\n<p>Mixing these up is the most common word-order mistake at this level — check whether the sentence needs &#39;be&#39; or &#39;do/does&#39; before you build it.</p>\n<p>By the end of this lesson, you&#39;ll be able to build both types of questions correctly, even when a question word is involved.</p>",
       "examples": ["What do you usually do on Saturday?", "Are you tired on Sunday evening?", "What time do you usually have lunch?"],
       "commonMistakes": ["Don't mix 'be' and 'do' in the same question: 'Do you are tired?' is wrong — say 'Are you tired?'", "Don't forget 'do/does' with a simple-present question: 'What you do on Saturday?' is wrong — say 'What do you do on Saturday?'"],
       "exercises": [
@@ -562,7 +563,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to give instructions with the imperative form, and how to replace a noun with a short object pronoun once it's already clear who or what you mean.\n\nImperatives use the base verb, with no subject:\n\n• Be quiet, please. Sit down. Don't cry.\n\nObject pronouns replace a noun that's the object of a verb:\n\n• I → me, you → you, he → him, she → her, it → it, we → us, they → them\n\n• Talk to me. Listen to them. Don't look at him.\n\nBy the end of this lesson, you'll be able to give simple instructions and avoid repeating a name or noun once your listener already knows who you mean.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to give instructions with the imperative form, and how to replace a noun with a short object pronoun once it&#39;s already clear who or what you mean.</p>\n<p><strong>Imperatives use the base verb, with no subject:</strong></p>\n<ul>\n<li>Be quiet, please. Sit down. Don&#39;t cry.</li>\n</ul>\n<p><strong>Object pronouns replace a noun that&#39;s the object of a verb:</strong></p>\n<ul>\n<li>I → me, you → you, he → him, she → her, it → it, we → us, they → them</li>\n</ul>\n<ul>\n<li>Talk to me. Listen to them. Don&#39;t look at him.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to give simple instructions and avoid repeating a name or noun once your listener already knows who you mean.</p>",
       "examples": ["Open your books, please. Don't talk.", "I love him, but he doesn't know it.", "Listen to her. She's right."],
       "commonMistakes": ["Don't use a subject pronoun in an imperative: 'You sit down' is less natural than just 'Sit down.'", "Don't confuse subject and object pronouns: 'Talk to I' is wrong — say 'Talk to me.'"],
       "exercises": [
@@ -599,7 +600,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn 'can' and 'can't' — used for both ability (what you're able to do) and permission (what's allowed) — two of the most useful words in everyday English.\n\ncan/can't + base verb, the same for every subject:\n\n• I can drive. You can't park here. She can speak French.\n\nQuestions and short answers:\n\n• Can you come on Monday? Yes, I can. / No, I can't.\n\nBy the end of this lesson, you'll be able to talk about what you're able to do, ask permission, and understand signs and rules that use can/can't.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn &#39;can&#39; and &#39;can&#39;t&#39; — used for both ability (what you&#39;re able to do) and permission (what&#39;s allowed) — two of the most useful words in everyday English.</p>\n<p><strong>can/can&#39;t + base verb, the same for every subject:</strong></p>\n<ul>\n<li>I can drive. You can&#39;t park here. She can speak French.</li>\n</ul>\n<p><strong>Questions and short answers:</strong></p>\n<ul>\n<li>Can you come on Monday? Yes, I can. / No, I can&#39;t.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to talk about what you&#39;re able to do, ask permission, and understand signs and rules that use can/can&#39;t.</p>",
       "examples": ["Can I park here? No, you can't.", "She can speak Spanish.", "Can you come at 10:00? Yes, I can."],
       "commonMistakes": ["Don't add -s for he/she/it: 'she cans drive' is wrong — say 'she can drive'.", "Don't use 'to' after can: 'I can to swim' is wrong — say 'I can swim'."],
       "exercises": [
@@ -628,7 +629,7 @@
     },
     {
       "key": "grammar.liking_verbs.like_love_hate_ing",
-      "title": "Like, love, and hate + verb + -ing",
+      "title": "Like, Love, Hate + Verb-ing (Activities)",
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "grammar.liking_verbs",
@@ -636,9 +637,9 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to say how much you like or dislike an activity — not just a thing, but something you do.\n\nAfter like, love, and hate, use verb + -ing when talking about an activity:\n\n• I love cooking. I like reading. I hate cleaning.\n\nSpelling rules for the -ing form:\n\n• Most verbs just add -ing: read → reading\n• Verbs ending in a silent e drop the e: drive → driving\n• Verbs ending in one vowel + one consonant double the consonant: swim → swimming, shop → shopping\n\nFrom most positive to most negative: love → like → don't like → hate.\n\nUse don't/doesn't with like: I don't like camping. She doesn't like sports.\n\nBy the end of this lesson, you'll be able to talk about activities you enjoy and don't enjoy, with the right level of feeling.",
+      "lessonBody": "<p>In this lesson, you'll learn how to say how much you like or dislike doing an activity.</p><p><strong>After <em>like</em>, <em>love</em>, and <em>hate</em>, use verb + -ing when talking about an activity:</strong></p><ul><li>I love cooking.</li><li>I like reading.</li><li>I hate cleaning.</li></ul><p><strong>Spelling rules for the -ing form:</strong></p><ul><li>Most verbs just add -ing: read → reading</li><li>Verbs ending in a silent e drop the e: drive → driving</li><li>Verbs ending in one vowel + one consonant double the consonant: swim → swimming</li></ul><p>The order from most positive to most negative is: <em>love</em> → <em>like</em> → <em>don't like</em> → <em>hate</em>.</p><p>Use <em>don't</em>/<em>doesn't</em> with <em>like</em>: I don't like camping. She doesn't like sports.</p><p>By the end of this lesson, you'll be able to talk about activities you enjoy and don't enjoy, using the correct grammar.</p>",
       "examples": ["I love playing the piano.", "He doesn't like traveling.", "We hate cleaning."],
-      "commonMistakes": ["Use the base verb + -ing, not the infinitive, after these verbs in casual descriptions: 'I love to cook' is also correct, but 'I love cooking' is the more common everyday pattern taught here.", "Don't forget don't/doesn't with 'like': 'She not likes it' is wrong — say 'She doesn't like it'.", "Don't forget the spelling change: 'swiming' and 'driveing' are wrong — say 'swimming' and 'driving'."],
+      "commonMistakes": ["Don't forget to use the verb + -ing form after <em>like</em>, <em>love</em>, and <em>hate</em> for activities.", "Don't forget the spelling change for -ing: 'swiming' is wrong – say 'swimming'."],
       "exercises": [
         {
           "title": "Complete with the -ing form",
@@ -683,7 +684,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn a second present tense — the present continuous — used for things happening right now, at this exact moment.\n\nForm: am/is/are + verb + -ing\n\n• I'm making dinner. She's eating breakfast. They're reading.\n\nNegative and question:\n\n• I'm not working today. Is he sleeping? What are they doing?\n\nBy the end of this lesson, you'll be able to describe what's happening right now, for yourself and for other people.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn a second present tense — the present continuous — used for things happening right now, at this exact moment.</p>\n<p>Form: am/is/are + verb + -ing</p>\n<ul>\n<li>I&#39;m making dinner. She&#39;s eating breakfast. They&#39;re reading.</li>\n</ul>\n<p><strong>Negative and question:</strong></p>\n<ul>\n<li>I&#39;m not working today. Is he sleeping? What are they doing?</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to describe what&#39;s happening right now, for yourself and for other people.</p>",
       "examples": ["I'm staying with my family this week.", "She's eating breakfast right now.", "What are they doing? They're watching a movie."],
       "commonMistakes": ["Don't forget am/is/are — 'I working' is wrong — say 'I'm working'.", "Don't drop the -ing ending: 'She's eat breakfast' is wrong — say 'She's eating breakfast'."],
       "exercises": [
@@ -712,7 +713,7 @@
     },
     {
       "key": "grammar.present_continuous.vs_simple_present",
-      "title": "Present continuous or simple present?",
+      "title": "Simple Present vs. Present Continuous: When to Use Which?",
       "cefrLevel": "A1",
       "difficultyBand": 5,
       "parentKey": "grammar.present_continuous",
@@ -720,9 +721,9 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to choose between the two present tenses you now know — simple present and present continuous — a common source of confusion once you know both.\n\nUse the simple present for habits, routines, and things that are generally true:\n\n• He usually works in an office. She wears a suit every day.\n\nUse the present continuous for something happening right now or a temporary situation:\n\n• Today he's working in a hotel. Today she's wearing jeans.\n\nWords like 'usually' and 'every day' signal simple present; 'right now' and 'today' signal present continuous.\n\nBy the end of this lesson, you'll be able to choose the correct present tense depending on whether you mean a habit or something happening now.",
+      "lessonBody": "<p>In this lesson, you'll learn how to choose between the simple present and the present continuous. Knowing when to use each is important for clear communication.</p>\n<p><strong>Use the simple present for habits, routines, and things that are generally true:</strong></p>\n<ul>\n<li>Habits and routines happen regularly. For example, <em>She walks to work every day</em>.</li>\n<li>General truths are facts that are always true. For example, <em>The sun rises in the east</em>.</li>\n</ul>\n<p>Use the present continuous for something happening <strong>right now</strong> or a <strong>temporary situation</strong>:</p>\n<ul>\n<li>Happening now: <em>He is working on a project at this moment</em>.</li>\n<li>Temporary situation: This is something that is happening for a short time, perhaps this week or today. For example, <em>Today, she is wearing jeans to work</em> (but usually she wears a suit).</li>\n</ul>\n<p>Time expressions often help us choose the correct tense. Words like 'usually', 'every day', or 'always' often signal the simple present because they talk about habits or general truths. Words like 'right now', 'at the moment', or 'today' (when used for a temporary situation) often signal the present continuous.</p>",
       "examples": ["He usually works in an office, but today he's working from home.", "She usually wears a suit, but today she's wearing jeans.", "I usually walk to work, but today I'm driving."],
-      "commonMistakes": ["Don't use the present continuous for a general habit: 'I'm working in an office' (as a permanent job description) is less natural than 'I work in an office'.", "Don't use the simple present for something happening right now: 'I watch a movie now' is wrong — say 'I'm watching a movie now'."],
+      "commonMistakes": ["Don't use the present continuous for a permanent job or a general habit: 'I'm working in an office' (to describe your permanent job) is less natural than 'I work in an office'.", "Don't use the simple present for something happening right now: 'I watch a movie now' is wrong. You should say 'I'm watching a movie now'."],
       "exercises": [
         {
           "title": "Choose simple present or present continuous",
@@ -756,7 +757,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to say what exists or is present in a place — a room, a hotel, a city — without naming who owns it or where exactly it is yet.\n\nUse there's/there is + a singular noun, and there are + some + a plural noun:\n\n• There's a great view. There are some nice cafés nearby.\n\nNegative and question use any, not some:\n\n• There isn't a bathtub. Is there wi-fi? Are there any stores?\n\nBy the end of this lesson, you'll be able to describe what a place has and doesn't have, and ask whether something is available.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to say what exists or is present in a place — a room, a hotel, a city — without naming who owns it or where exactly it is yet.</p>\n<p><strong>Use there&#39;s/there is + a singular noun, and there are + some + a plural noun:</strong></p>\n<ul>\n<li>There&#39;s a great view. There are some nice caf&#233;s nearby.</li>\n</ul>\n<p><strong>Negative and question use any, not some:</strong></p>\n<ul>\n<li>There isn&#39;t a bathtub. Is there wi-fi? Are there any stores?</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to describe what a place has and doesn&#39;t have, and ask whether something is available.</p>",
       "examples": ["There's a room on the third floor.", "There are two restaurants in the hotel.", "Is there wi-fi? Yes, there is. Are there any elevators? No, there aren't."],
       "commonMistakes": ["Use 'any', not 'some', in questions and negatives: 'There aren't some elevators' is wrong — say 'There aren't any elevators'.", "Match singular/plural correctly: 'There's two restaurants' is wrong — say 'There are two restaurants'."],
       "exercises": [
@@ -793,7 +794,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn the past tense of 'be' — your first step into talking about the past, and the foundation every other simple past form builds on.\n\nWas/were forms:\n\n• I/he/she/it was — you/we/they were\n\nNegative: wasn't/weren't. Question: Was/Were + subject?\n\n• Where were you at seven o'clock? I was at home. Were you alone? No, I wasn't.\n\nThere is/there are also has a past form: there was (singular) and there were (plural).\n\n• There was a party at the school last night.\n\nCommon past time expressions: this morning, yesterday, last night, last week, last month, last year.\n\nBy the end of this lesson, you'll be able to say where you and others were at a specific past time, and ask the same about someone else.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn the past tense of &#39;be&#39; — your first step into talking about the past, and the foundation every other simple past form builds on.</p>\n<p><strong>Was/were forms:</strong></p>\n<ul>\n<li>I/he/she/it was — you/we/they were</li>\n</ul>\n<p>Negative: wasn&#39;t/weren&#39;t. Question: Was/Were + subject?</p>\n<ul>\n<li>Where were you at seven o&#39;clock? I was at home. Were you alone? No, I wasn&#39;t.</li>\n</ul>\n<p>There is/there are also has a past form: there was (singular) and there were (plural).</p>\n<ul>\n<li>There was a party at the school last night.</li>\n</ul>\n<p>Common past time expressions: this morning, yesterday, last night, last week, last month, last year.</p>\n<p>By the end of this lesson, you&#39;ll be able to say where you and others were at a specific past time, and ask the same about someone else.</p>",
       "examples": ["I was at home last night.", "They weren't at school.", "Were you at work yesterday? Yes, I was."],
       "commonMistakes": ["Use 'was' with I/he/she/it, and 'were' with you/we/they — don't mix them up: 'I were' is wrong.", "Don't add 'did' to a be-question: 'Did you were at home?' is wrong — say 'Were you at home?'"],
       "exercises": [
@@ -840,7 +841,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn how to talk about completed actions in the past using regular verbs — most English verbs follow this same simple pattern.\n\nFour spelling patterns:\n\n• Most verbs add -ed: work → worked, finish → finished\n• Verbs ending in e add -d: live → lived, arrive → arrived\n• Verbs ending in a consonant + y change y to i and add -ed: study → studied, cry → cried\n• Verbs ending consonant-vowel-consonant double the final consonant: stop → stopped, prefer → preferred\n\nNegative and question use didn't/did + the base verb, for every subject:\n\n• We didn't rent a car. Did they arrive on time? Yes, they did.\n\nBy the end of this lesson, you'll be able to describe completed past actions and events using regular verbs correctly.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to talk about completed actions in the past using regular verbs — most English verbs follow this same simple pattern.</p>\n<p><strong>Four spelling patterns:</strong></p>\n<ul>\n<li>Most verbs add -ed: work → worked, finish → finished</li>\n<li>Verbs ending in e add -d: live → lived, arrive → arrived</li>\n<li>Verbs ending in a consonant + y change y to i and add -ed: study → studied, cry → cried</li>\n<li>Verbs ending consonant-vowel-consonant double the final consonant: stop → stopped, prefer → preferred</li>\n</ul>\n<p><strong>Negative and question use didn&#39;t/did + the base verb, for every subject:</strong></p>\n<ul>\n<li>We didn&#39;t rent a car. Did they arrive on time? Yes, they did.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to describe completed past actions and events using regular verbs correctly.</p>",
       "examples": ["We rented a house near the university.", "They didn't invite everyone.", "Did you pack your suitcase? Yes, I did."],
       "commonMistakes": ["Don't forget -ed in the affirmative: 'We rent a house last year' is wrong — say 'We rented a house last year'.", "Don't add -ed after didn't/did: 'We didn't arrived' is wrong — say 'We didn't arrive'.", "Don't just add -ed to a consonant+y verb: 'studyed' and 'cryed' are wrong — say 'studied' and 'cried'."],
       "exercises": [
@@ -888,7 +889,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn the past forms of four extremely common irregular verbs — they don't follow the -ed pattern, so their past forms must be learned individually.\n\n• get → got, go → went, have → had, do → did\n\nNegative and question still use didn't/did + the base form, just like regular verbs:\n\n• I didn't go to school today. Did you have breakfast? Yes, I did.\n\nBy the end of this lesson, you'll be able to describe your day using these four very frequent irregular verbs correctly in the past.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn the past forms of four extremely common irregular verbs — they don&#39;t follow the -ed pattern, so their past forms must be learned individually.</p>\n<ul>\n<li>get → got, go → went, have → had, do → did</li>\n</ul>\n<p>Negative and question still use didn&#39;t/did + the base form, just like regular verbs:</p>\n<ul>\n<li>I didn&#39;t go to school today. Did you have breakfast? Yes, I did.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to describe your day using these four very frequent irregular verbs correctly in the past.</p>",
       "examples": ["I got up at 6:00 and got a taxi.", "We went to school and had lunch there.", "I did my homework, but I didn't do the housework."],
       "commonMistakes": ["Don't say 'goed', 'getted', 'haved', or 'doed' — these verbs are irregular: went, got, had, did.", "The base form returns after didn't/did: 'I didn't went' is wrong — say 'I didn't go'."],
       "exercises": [
@@ -925,7 +926,7 @@
       "cefrConfidence": "curated",
       "cefrSource": "hand_authored",
       "routingEligible": true,
-      "lessonBody": "In this lesson, you'll learn eight more common irregular past forms, building on 'get,' 'go,' 'have,' and 'do' — with practice choosing correctly between regular and irregular verbs together.\n\nMore irregular past forms:\n\n• buy → bought, leave → left, say → said, see → saw, send → sent, sit → sat, tell → told, write → wrote\n\nThere's no shortcut for irregular verbs — they simply need to be memorized, one at a time, through practice.\n\nBy the end of this lesson, you'll be able to use these eight verbs correctly in the past, alongside regular verbs, in real sentences about your own experiences.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn eight more common irregular past forms, building on &#39;get,&#39; &#39;go,&#39; &#39;have,&#39; and &#39;do&#39; — with practice choosing correctly between regular and irregular verbs together.</p>\n<p><strong>More irregular past forms:</strong></p>\n<ul>\n<li>buy → bought, leave → left, say → said, see → saw, send → sent, sit → sat, tell → told, write → wrote</li>\n</ul>\n<p>There&#39;s no shortcut for irregular verbs — they simply need to be memorized, one at a time, through practice.</p>\n<p>By the end of this lesson, you&#39;ll be able to use these eight verbs correctly in the past, alongside regular verbs, in real sentences about your own experiences.</p>",
       "examples": ["I bought a new book and saw a movie.", "She sat next to me and told me her name.", "I left my phone at home and sent an email instead."],
       "commonMistakes": ["Don't regularize irregular verbs: 'buyed', 'seed', 'sitted', and 'writed' are all wrong — the correct forms are bought, saw, sat, wrote.", "'Said' is pronounced /sɛd/, not like 'paid' — it's an irregular pronunciation as well as an irregular spelling."],
       "exercises": [

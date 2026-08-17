@@ -91,6 +91,24 @@ public sealed class LessonAiReviewServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ReviewAsync_recovers_from_a_javascript_style_escaped_apostrophe_in_the_response()
+    {
+        // Gemini occasionally writes \' (invalid JSON — only \" \\ \/ \b \f \n \r \t \uXXXX are
+        // legal escapes) instead of a bare '. Regression test for a real production failure.
+        var lesson = new Lesson("Contractions", "<p>Don't vs. do not.</p>", LessonSourceMode.Manual);
+        _db.Lessons.Add(lesson);
+        await _db.SaveChangesAsync();
+
+        var sut = CreateSut(new StubAiProvider(
+            "{ \"verdict\": \"NeedsWork\", \"findings\": [{ \"category\": \"Content\", \"severity\": \"Warning\", \"summary\": \"Doesn\\'t explain contractions clearly.\" }] }"));
+
+        var result = await sut.ReviewAsync(lesson.Id);
+
+        result.Verdict.Should().Be("NeedsWork");
+        result.Findings.Should().ContainSingle(f => f.Summary == "Doesn't explain contractions clearly.");
+    }
+
+    [Fact]
     public async Task ReviewAsync_throws_a_clear_error_for_an_unknown_lesson()
     {
         var sut = CreateSut(new StubAiProvider("""{ "verdict": "Pass", "findings": [] }"""));

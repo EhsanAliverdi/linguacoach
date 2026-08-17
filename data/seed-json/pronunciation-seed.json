@@ -2,7 +2,8 @@
   "version": 1,
   "versionNotes": [
     "2026-07-31 — first pronunciation seed file for this codebase (no prior domain file covered this content shape; pronunciation nodes previously existed only as pure CEFR Companion Volume taxonomy in cefr-scales-seed.json, with no lesson/exercise content attached).",
-    "Every leaf's lessonBody/examples/exercises/questions are newly authored."
+    "Every leaf's lessonBody/examples/exercises/questions are newly authored.",
+    "2026-08-17 — AI Review batch fix pass: ran the app's own Lesson AI Review → \"Fix All with AI\" pipeline (Gemini) against every seeded Lesson, then synced the resulting title/lessonBody/examples/commonMistakes back into this file so a fresh reseed reproduces the fixed content. Along the way, fixed 3 real bugs in the shipped Fix-All feature itself (embedded media silently dropped when a fix didn't also regenerate it; a JS-style backslash-apostrophe escape crashing review-response JSON parsing; self-verification reviewing an unconfirmed draft with no Exercises pointing to it yet, producing false 'no Exercises linked' findings). Exercise content in this file's \"exercises\" arrays was NOT synced — the legacy text/choice shape here cannot represent the richer Form.io schemas the Exercise AI pipeline produces today; a fresh reseed still needs the app's own Exercise-generation step afterward."
   ],
   "containers": [
     { "key": "pronunciation.beginner_sounds", "title": "Beginner sounds", "cefrLevel": "A1" }
@@ -10,13 +11,13 @@
   "leaves": [
     {
       "key": "pronunciation.beginner_sounds.h_ai_i",
-      "title": "Sounds /h/, /aɪ/, and /i/",
+      "title": "Pronouncing Sounds /h/, /aɪ/, and /iː/",
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice three sounds that are easy to mix up at first but are used constantly in everyday English words.\n\n• /h/ as in 'hat' — a soft breath sound at the start of a word\n• /aɪ/ as in 'my' — a long 'eye' sound\n• /i/ as in 'we' — a short, high 'ee' sound\n\nListen carefully to the difference between the long /aɪ/ sound and the short /i/ sound — they're one of the most common mix-ups for beginners.\n\nBy the end of this lesson, you'll be able to hear and say the difference between these three sounds clearly.",
-      "examples": ["hat, happy, hand — /h/", "my, like, nice — /aɪ/", "we, three, please — /i/"],
-      "commonMistakes": ["Don't drop the /h/ sound at the start of words like 'hat' or 'happy'.", "Don't confuse the short /i/ in 'we' with the long /aɪ/ in 'my' — they are different sounds."],
+      "lessonBody": "<p>In this lesson, you'll practice three sounds that are easy to mix up at first but are used constantly in everyday English words.</p><ul><li>/h/ as in 'hat' — a breath of air sound at the start of a word</li><li>/aɪ/ as in 'my' — the sound like the word 'eye'</li><li>/iː/ as in 'we' — the long 'ee' sound, like in 'see'</li></ul><p>Listen carefully to the difference between the sound in 'my' (/aɪ/) and the sound in 'we' (/iː/). These are often mixed up by beginners.</p><p>By the end of this lesson, you'll be able to hear and say the difference between these three sounds clearly.</p>",
+      "examples": ["hat, happy, hand", "my, like, nice", "we, three, please"],
+      "commonMistakes": ["Don't forget the /h/ sound at the start of words like 'hat' or 'happy'.", "Be careful not to confuse the long /iː/ sound in 'we' with other vowel sounds."],
       "exercises": [
         {
           "title": "Choose the matching sound",
@@ -44,13 +45,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.i_ou_s_sh",
-      "title": "Sounds /ɪ/, /oʊ/, /s/, and /ʃ/",
+      "title": "Pronouncing Common English Sounds: /ɪ/, /oʊ/, /s/, and /ʃ/",
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice four more sounds that appear in very common everyday words.\n\n• /ɪ/ as in 'sit' — short and relaxed\n• /oʊ/ as in 'go' — a diphthong that glides from 'oh' to a small 'oo'\n• /s/ as in 'say' — a hissing sound\n• /ʃ/ as in 'she' — a softer 'sh' sound, with rounder lips than /s/\n\nPay special attention to /s/ vs. /ʃ/ — they're easy to confuse but change the meaning of a word completely.\n\nBy the end of this lesson, you'll be able to hear and say all four sounds clearly in real words.",
-      "examples": ["sit, is, fish — /ɪ/", "go, no, home — /oʊ/", "say, city, nice — /s/", "she, English — /ʃ/"],
-      "commonMistakes": ["Don't confuse /s/ (say) and /ʃ/ (she) — /ʃ/ has rounder, more forward lips.", "Don't shorten /oʊ/ into a pure 'o' — it glides into a small 'oo' sound."],
+      "lessonBody": "<p>In this lesson, you'll practice four common English sounds that appear in everyday words. Pay close attention to how you make each sound!</p><ul><li>/ɪ/ as in 'sit' — a short, relaxed sound. Your mouth is slightly open, and the sound is quick.</li><li>/oʊ/ as in 'go' — this is a diphthong, meaning it's a glide from one vowel sound to another. Start with an 'oh' sound and glide your tongue towards a small 'oo' sound at the end.</li><li>/s/ as in 'say' — a hissing sound made by pushing air through a narrow gap between your tongue and the roof of your mouth, near your teeth.</li><li>/ʃ/ as in 'she' — a softer 'sh' sound, like in 'shoe'. Your lips should be more rounded and pushed forward slightly compared to the /s/ sound.</li></ul><p>Pay special attention to /s/ vs. /ʃ/. They're easy to confuse, but they change the meaning of a word completely. For example, 'sip' is different from 'ship'.</p><p>This lesson focuses on clear pronunciation. Linked exercises are available for you to practice these sounds further.</p>",
+      "examples": ["sit, is, bin", "go, no, home", "say, city, nice", "she, English, wish"],
+      "commonMistakes": ["Don't confuse /s/ (say) and /ʃ/ (she). For /ʃ/, round your lips more and push them slightly forward.", "Don't shorten /oʊ/ into a pure 'o'. Remember to glide from 'oh' to a small 'oo' sound."],
       "exercises": [
         {
           "title": "Choose the matching sound",
@@ -77,13 +78,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.dz_tsh_sh",
-      "title": "Sounds /dʒ/, /tʃ/, and /ʃ/",
+      "title": "Pronouncing Sounds /dʒ/, /tʃ/, and /ʃ/",
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice three related consonant sounds that are easy to confuse with each other at first, but sound quite different once you know what to listen for.\n\n• /dʒ/ as in 'job' — a voiced 'j' sound (your throat vibrates)\n• /tʃ/ as in 'chair' — the unvoiced version of the same sound (no vibration)\n• /ʃ/ as in 'shoe' — a soft 'sh' sound with no stop at the start\n\nThe letter 'j' and a soft 'g' are usually pronounced /dʒ/.\n\nBy the end of this lesson, you'll be able to tell these three sounds apart and use them correctly in common words.",
-      "examples": ["job, giant, page — /dʒ/", "chair, watch, cheese — /tʃ/", "shoe, wish, English — /ʃ/"],
-      "commonMistakes": ["Don't confuse /dʒ/ (voiced, like 'job') with /tʃ/ (unvoiced, like 'chair') — feel your throat vibrate for /dʒ/ but not /tʃ/.", "/ʃ/ has no stop at the start, unlike /tʃ/ which starts with a small stop."],
+      "lessonBody": "<p>In this lesson, you'll practice three related consonant sounds that are easy to confuse at first. We will learn to hear and say them clearly.</p><p>The sounds are:</p><ul><li>/dʒ/ as in 'job' — a voiced sound, like in 'jump'. Your throat vibrates when you make this sound.</li><li>/tʃ/ as in 'chair' — an unvoiced sound, like in 'cheese'. Your throat does not vibrate. It starts with a small puff of air.</li><li>/ʃ/ as in 'shoe' — a soft 'sh' sound, like in 'she'. This sound is made with air flowing smoothly.</li></ul><p>The letter 'j' and a soft 'g' are usually pronounced /dʒ/.</p><p>By the end of this lesson, you'll be able to tell these three sounds apart and use them correctly in common words.</p>",
+      "examples": ["/dʒ/ sounds: job, page, giant, jump", "/tʃ/ sounds: chair, cheese, watch, church", "/ʃ/ sounds: shoe, she, wish, English"],
+      "commonMistakes": ["Confusing /dʒ/ ('job') and /tʃ/ ('chair'): Remember to feel your throat vibrate for the voiced /dʒ/ sound, but not for the unvoiced /tʃ/ sound.", "Confusing /tʃ/ ('chair') and /ʃ/ ('shoe'): The /tʃ/ sound starts with a small stop and puff of air, while the /ʃ/ sound is a smooth flow of air."],
       "exercises": [
         {
           "title": "Choose the matching sound",
@@ -109,13 +110,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.number_stress_pairs",
-      "title": "Understanding number word pairs (13 vs. 30)",
+      "title": "Pronouncing Numbers: 13 vs. 30",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll learn to hear and say the difference between number pairs like 13 and 30 — a mix-up that can genuinely confuse a price, an age, or an address if you get it wrong.\n\nThe rule is about stress, not spelling:\n\n• Teen numbers (13, 14, 15...) are stressed on the second part: thir-TEEN, four-TEEN\n• Tens numbers (30, 40, 50...) are stressed on the first part: THIR-ty, FOR-ty\n\nThis stress difference is the main way native speakers tell these numbers apart in fast speech — the sounds themselves are very similar.\n\nBy the end of this lesson, you'll be able to hear and say number pairs like 13/30, 14/40, and 15/50 without confusing them.",
-      "examples": ["thirTEEN (13) vs. THIRty (30)", "fourTEEN (14) vs. FORty (40)", "fifTEEN (15) vs. FIFty (50)"],
-      "commonMistakes": ["Don't rely on the ending sound alone — in fast speech, 13 and 30 can sound similar unless you listen for the stress.", "Saying a stressed 'thirTEEN' as 'THIRteen' makes it sound like 30 to a native listener."],
+      "lessonBody": "<p>In this lesson, you'll learn to hear and say the difference between number pairs like 13 and 30. Getting these right is important because confusing them could change a price, an age, or an address.</p><p>The main difference is in the stress of the word. For numbers like <em>thir</em>-<strong>TEEN</strong> (13), <em>four</em>-<strong>TEEN</strong> (14), and <em>fif</em>-<strong>TEEN</strong> (15), the stress is on the second part, making that sound longer and clearer. For numbers like <strong>THIR</strong>-ty (30), <strong>FOR</strong>-ty (40), and <strong>FIF</strong>-ty (50), the stress is on the first part, making that sound longer and clearer.</p><p>When we speak quickly, these numbers can sound alike. Native speakers tell them apart by listening for which part of the word is stressed (made louder and longer).</p><p>By the end of this lesson, you'll be able to hear and say number pairs like 13/30, 14/40, and 15/50 correctly.</p>",
+      "examples": ["thir<em>TEEN</em> (13) vs. <em>THIR</em>ty (30)", "four<em>TEEN</em> (14) vs. <em>FOR</em>ty (40)", "fif<em>TEEN</em> (15) vs. <em>FIF</em>ty (50)"],
+      "commonMistakes": ["Don't just listen for the '-teen' sound. In fast speech, 13 and 30 can sound very similar. Listen carefully for the stress: is it on the first part (like 'thirty') or the second part (like 'thirteen')?", "Saying 'thirteen' with the stress on the first part sounds like 'thirty' (30) to a native listener."],
       "exercises": [
         {
           "title": "Choose the correct number",
@@ -146,7 +147,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll learn that the plural -s ending isn't always pronounced the same way — it changes depending on the sound before it.\n\n• /s/ after voiceless sounds — books, coats, tablets\n• /z/ after voiced sounds — bags, phones, keys, pens\n• /ɪz/ after 's', 'z', 'sh', 'ch' sounds — watches, glasses, pieces, change purses\n\nThis pattern also applies to the verb -s ending (he lives /z/, he watches /ɪz/), not just plural nouns.\n\nBy the end of this lesson, you'll be able to hear and produce the right plural ending sound automatically.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn that the plural -s ending isn&#39;t always pronounced the same way — it changes depending on the sound before it.</p>\n<ul>\n<li>/s/ after voiceless sounds — books, coats, tablets</li>\n<li>/z/ after voiced sounds — bags, phones, keys, pens</li>\n<li>/ɪz/ after &#39;s&#39;, &#39;z&#39;, &#39;sh&#39;, &#39;ch&#39; sounds — watches, glasses, pieces, change purses</li>\n</ul>\n<p>This pattern also applies to the verb -s ending (he lives /z/, he watches /ɪz/), not just plural nouns.</p>\n<p>By the end of this lesson, you&#39;ll be able to hear and produce the right plural ending sound automatically.</p>",
       "examples": ["books /s/, bags /z/, watches /ɪz/", "phones /z/, pens /z/, glasses /ɪz/", "coats /s/, tablets /s/, change purses /ɪz/"],
       "commonMistakes": ["Don't pronounce every plural -s the same way — 'bags' ends in /z/, not /s/.", "Words already ending in an s/z/sh/ch sound need an extra syllable: 'watches' has two syllables, not one."],
       "exercises": [
@@ -185,13 +186,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.voiced_th_and_rhythm",
-      "title": "Sound /ð/ and sentence rhythm",
+      "title": "The /ð/ Sound and English Sentence Rhythm",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice the voiced 'th' sound /ð/ — one of the most common sounds in English function words — and start noticing English sentence rhythm.\n\n/ð/ appears in very frequent short words:\n\nthis, that, these, those, the, they, mother\n\nEnglish sentences have a natural rhythm where the important words (nouns, verbs) are stressed and small words like 'this'/'the' are said quickly and lightly.\n\nBy the end of this lesson, you'll be able to produce /ð/ correctly and start copying natural English sentence rhythm.",
-      "examples": ["this, that, these, those — all start with /ð/", "The mother and they are both common /ð/ words.", "How much are these key chains?"],
-      "commonMistakes": ["Don't pronounce /ð/ like /d/ or /z/ — the tongue should lightly touch the back of the top teeth.", "Don't stress small words like 'the' or 'this' as heavily as the main noun in a sentence — that breaks the natural rhythm."],
+      "lessonBody": "<p>In this lesson, you'll practice the voiced 'th' sound /ð/. This is a common sound in English function words. You will also start to notice the natural rhythm of English sentences.</p><p><strong>The /ð/ sound appears in many frequent words, for example:</strong></p><p>this, that, these, those, the, they, their, there, then, than, other, mother, father, brother, with</p><p>English sentences have a natural rhythm. The important words (like nouns and verbs) are stressed, meaning they are said longer and louder. Smaller words (like 'the', 'this', 'is') are said quickly and lightly. For example, in the sentence 'The mother is here,' the words <strong>The</strong>, <strong>is</strong>, and <strong>here</strong> are light and quick, while <strong>mother</strong> is stressed.</p><p>By the end of this lesson, you'll be able to produce the /ð/ sound correctly and start copying natural English sentence rhythm.</p>",
+      "examples": ["this, that, these, those", "the mother", "they are there", "father and mother", "How much is this?", "Their car is over there."],
+      "commonMistakes": ["Don't pronounce /ð/ like /d/ or /z/. Your tongue should lightly touch the back of the top teeth.", "Don't stress small words like 'the' or 'this' as heavily as the main noun or verb in a sentence. This can break the natural rhythm. For example, say 'The MOTHER is HERE' not 'the mother IS here'."],
       "exercises": [
         {
           "title": "Choose the word with /ð/",
@@ -221,7 +222,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice three sounds that come up constantly in words about money, travel, and price — plus a spelling rule that tells you how to pronounce the letter 'c'.\n\n• /ʊr/ as in 'tourist' — euro, Europe, sure, tour\n• /s/ as in 'snake' — cent, city, pence, price\n• /k/ as in 'key' — coffee, Canada, credit card\n\nThe letter 'c' rule:\n\n• c = /s/ before e, i, and y — e.g., cent, city\n• c = /k/ before other letters — e.g., coffee\n\nBy the end of this lesson, you'll be able to pronounce price- and travel-related words correctly, and predict how an unfamiliar word with 'c' is pronounced.",
+      "lessonBody": "<p>In this lesson, you&#39;ll practice three sounds that come up constantly in words about money, travel, and price — plus a spelling rule that tells you how to pronounce the letter &#39;c&#39;.</p>\n<ul>\n<li>/ʊr/ as in &#39;tourist&#39; — euro, Europe, sure, tour</li>\n<li>/s/ as in &#39;snake&#39; — cent, city, pence, price</li>\n<li>/k/ as in &#39;key&#39; — coffee, Canada, credit card</li>\n</ul>\n<p><strong>The letter &#39;c&#39; rule:</strong></p>\n<ul>\n<li>c = /s/ before e, i, and y — e.g., cent, city</li>\n<li>c = /k/ before other letters — e.g., coffee</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to pronounce price- and travel-related words correctly, and predict how an unfamiliar word with &#39;c&#39; is pronounced.</p>",
       "examples": ["A tourist visits Europe and needs euros.", "The price is thirty cents.", "Can I pay by credit card?"],
       "commonMistakes": ["Don't pronounce 'c' as /k/ before e/i/y — 'city' is /s/, not /k/.", "'Sure' and 'tour' both use /ʊr/, even though they're spelled differently."],
       "exercises": [
@@ -249,13 +250,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.uh_ae_schwa",
-      "title": "Sounds /ʌ/, /æ/, and /ə/",
+      "title": "Pronouncing Common English Vowel Sounds: /ʌ/, /æ/, and /ə/",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice three vowel sounds that are extremely common in everyday family and people words.\n\n• /ʌ/ as in 'up' — husband, Sunday, son, mother, brother\n• /æ/ as in 'cat' — man, family, bag, thanks, that\n• /ə/ as in 'computer' — woman, children, welcome, parent\n\n/ə/ (schwa) is the most common vowel sound in English — it appears in syllables that aren't stressed, like the 'o' in 'welcome' or the 'a' in 'woman'.\n\nBy the end of this lesson, you'll be able to hear and produce these three vowel sounds correctly in common family and people words.",
-      "examples": ["My husband's brother is my mother's son.", "The man and woman are my grandparents.", "Welcome! This is my family."],
-      "commonMistakes": ["Don't confuse /ʌ/ (husband, son) with /æ/ (man, family) — they are different mouth shapes.", "Unstressed syllables usually reduce to /ə/, even if the spelling suggests a different vowel — 'woman' does not rhyme with 'man'."],
+      "lessonBody": "<p>In this lesson, you'll practice three common vowel sounds that appear in everyday words about family and people. We will focus on the sounds /ʌ/, /æ/, and /ə/.</p><ul><li>/ʌ/ as in 'up' (like in husband, Sunday, son, mother, brother)</li><li>/æ/ as in 'cat' (like in man, family, bag, thanks, that)</li><li>/ə/ as in 'computer' (like in woman, children, welcome, parent)</li></ul><p><strong>How to make the sounds:</strong></p><ul><li><strong>/ʌ/:</strong> Keep your mouth open naturally, like you are about to say 'ah'. Your tongue should be low and relaxed in your mouth. Try saying 'up'.</li><li><strong>/æ/:</strong> Open your mouth wider than for /ʌ/, and pull your lips back slightly, as if smiling. Your tongue should be lower and flatter. Try saying 'cat'.</li><li><strong>/ə/ (schwa):</strong> This is the most common vowel sound in English. It appears in unstressed syllables. Your mouth should be relaxed and slightly open, with your tongue resting in a neutral position in the middle of your mouth. Try saying the 'o' in 'welcome' or the 'a' in 'woman'.</li></ul><p>By the end of this lesson, you'll be able to hear and produce these three vowel sounds correctly in common family and people words.</p>",
+      "examples": ["My husband's brother is my mother's son.", "The man and woman are my parents.", "Welcome! This is my family."],
+      "commonMistakes": ["Don't confuse /ʌ/ (like in 'husband', 'son') with /æ/ (like in 'man', 'family') — they are made with different mouth shapes and tongue positions.", "Unstressed syllables often reduce to the /ə/ sound (schwa), even if the spelling looks different. For example, 'woman' does not rhyme with 'man'; the 'o' in 'woman' is pronounced with the /ə/ sound."],
       "exercises": [
         {
           "title": "Choose the matching sound",
@@ -280,13 +281,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.ar_or_linking",
-      "title": "Sounds /ɑr/ and /ɔr/, and linking",
+      "title": "Pronouncing /ɑːr/ and /ɔːr/ Sounds and Linking Words",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice two r-colored vowel sounds that are easy to confuse, plus how English speakers link words together in fast speech.\n\n• /ɑr/ as in 'car' — large, park, are, tomorrow\n• /ɔr/ as in 'horse' — short, sport, orange, door\n\nLinking: when a word ends in a consonant and the next word starts with a vowel sound, speakers often join them smoothly, e.g. 'a big‿umbrella', 'an old‿man', 'an expensive‿watch'.\n\nBy the end of this lesson, you'll be able to tell /ɑr/ and /ɔr/ apart and link words together more naturally when speaking.",
-      "examples": ["It's a large, expensive car.", "The short sport is popular here.", "This is a big umbrella and an old man's coat."],
-      "commonMistakes": ["Don't confuse /ɑr/ (car, park) with /ɔr/ (short, door) — they use different mouth shapes.", "Don't pause between a consonant and the next word's vowel sound — link them smoothly instead of saying each word separately."],
+      "lessonBody": "<p>In this lesson, you'll learn to pronounce two English vowel sounds that are often confused: /ɑːr/ and /ɔːr/. You'll also learn how English speakers connect words smoothly when they speak quickly.</p><ul><li><strong>The /ɑːr/ sound</strong>: This sound is like the 'ar' in 'car'. Practice with words like: <em>car, park, far, star, are</em>.</li><li><strong>The /ɔːr/ sound</strong>: This sound is like the 'or' in 'horse' or 'for'. Practice with words like: <em>horse, door, four, north, orange, tomorrow</em>.</li><li><strong>Linking words</strong>: When one word ends with a consonant sound and the next word starts with a vowel sound, we often link them together to make a smooth sound. For example, 'an‿apple' sounds like 'a-napple'. This helps speech flow naturally.</li></ul><p>To make the /ɑːr/ sound, your mouth is more open and your tongue is low. For the /ɔːr/ sound, your mouth is a little more rounded, and your tongue is a bit higher and further back.</p><p>When linking, try to move directly from the final consonant sound of the first word to the initial vowel sound of the second word without a pause. Your tongue and lips move to make the new sound. For example, 'a big umbrella' can sound like 'a-big-umbrella' when spoken quickly.</p>",
+      "examples": ["The car is parked far away.", "I opened the door for four horses.", "Are you going tomorrow?", "She saw an old car.", "He has a big umbrella."],
+      "commonMistakes": ["Confusing /ɑːr/ (like in 'car', 'park') with /ɔːr/ (like in 'horse', 'door'). Remember to open your mouth more for /ɑːr/ and round your lips slightly more for /ɔːr/.", "Pausing between words when linking. Instead of saying 'a big umbrella' with a pause, try to link the words smoothly like 'a-big-umbrella'."],
       "exercises": [
         {
           "title": "Choose the matching sound",
@@ -315,7 +316,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll learn how the letters 'g' and 'j' relate to sound in English — a common source of confusion since the same letter can be pronounced two different ways.\n\n• /dʒ/ as in 'jazz' — juice, vegetables, orange\n• /g/ as in 'girl' — sugar, yogurt, eggs\n\nThe letter j is always /dʒ/. The letter g is sometimes /g/ (sugar) and sometimes /dʒ/ (orange) — especially before the letter 'e'.\n\nBy the end of this lesson, you'll be able to predict and produce the correct sound for words spelled with 'g' or 'j'.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how the letters &#39;g&#39; and &#39;j&#39; relate to sound in English — a common source of confusion since the same letter can be pronounced two different ways.</p>\n<ul>\n<li>/dʒ/ as in &#39;jazz&#39; — juice, vegetables, orange</li>\n<li>/g/ as in &#39;girl&#39; — sugar, yogurt, eggs</li>\n</ul>\n<p>The letter j is always /dʒ/. The letter g is sometimes /g/ (sugar) and sometimes /dʒ/ (orange) — especially before the letter &#39;e&#39;.</p>\n<p>By the end of this lesson, you&#39;ll be able to predict and produce the correct sound for words spelled with &#39;g&#39; or &#39;j&#39;.</p>",
       "examples": ["I like orange juice and vegetables.", "She has eggs and yogurt with sugar.", "Jazz music is popular here."],
       "commonMistakes": ["Don't assume 'g' is always /g/ — before 'e', it's often /dʒ/, as in 'orange' and 'vegetables'.", "The letter 'j' is always /dʒ/, with no exceptions in common words."],
       "exercises": [
@@ -343,13 +344,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.w_v_linking",
-      "title": "Sounds /w/ and /v/, sentence rhythm and linking",
+      "title": "Sounds /w/ and /v/: Pronunciation and Linking",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice two consonant sounds that are easy to confuse for many learners, plus more practice linking words smoothly in a sentence.\n\n• /w/ as in 'witch' — want, work, when, where\n• /v/ as in 'vase' — very, have, live, TV\n\nFor /w/, round your lips; for /v/, touch your top teeth to your bottom lip — they use completely different mouth positions even though they can sound similar to some learners.\n\nLinking still matters here: 'live‿in a house', 'have‿a big family' — join the consonant to the next vowel sound smoothly.\n\nBy the end of this lesson, you'll be able to tell /w/ and /v/ apart and link them naturally into full sentences.",
+      "lessonBody": "<p>In this lesson, you'll practice two consonant sounds that are easy to confuse, /w/ and /v/. You'll also practice linking words smoothly in a sentence.</p>\n<ul>\n<li>/w/ as in 'wet' — <strong>want</strong>, <strong>work</strong>, <strong>when</strong>, <strong>where</strong></li>\n<li>/v/ as in 'van' — <strong>very</strong>, <strong>visit</strong>, <strong>voice</strong>, <strong>TV</strong></li>\n</ul>\n<p>For /w/, gently round your lips and push them forward a little, like you are saying 'oo'. For /v/, lightly touch your top front teeth to your bottom lip. These sounds use different mouth positions.</p>\n<p>Linking words smoothly is also important. For example, say <em>'live‿in'</em> and <em>'have‿a'</em> by joining the final consonant sound to the next vowel sound without a pause.</p>\n<p>By the end of this lesson, you'll be able to hear and say /w/ and /v/ sounds more clearly and link them naturally into sentences.</p>",
       "examples": ["I live in a very big house.", "Do you want to watch TV?", "We work in the same office."],
-      "commonMistakes": ["Don't substitute /v/ for /w/ or vice versa — 'want' and 'vant' are different sounds to a native listener.", "Remember to link 'have a' and 'live in' smoothly rather than pausing between the words."],
+      "commonMistakes": ["Don't confuse /w/ and /v/. Saying 'vant' instead of 'want' or 'wan' instead of 'van' sounds different to native speakers.", "Remember to link words like 'have a' and 'live in' smoothly, connecting the sounds together."],
       "exercises": [
         {
           "title": "Choose the matching sound",
@@ -375,13 +376,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.a_silent_consonants",
-      "title": "Sound /ɑ/ and silent consonants",
+      "title": "The /ɑ/ Sound and Silent Letters",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice the /ɑ/ vowel sound and learn about silent letters — letters that are written but not pronounced, which can trip up even careful readers.\n\n/ɑ/ appears in common words like: what, Oxford, sorry, coffee\n\nSome English words have a silent letter, e.g. in 'where', the 'h' is silent: /wɛr/. Other common examples: 'know' (silent k), 'listen' (silent t), 'half' (silent l), 'Wednesday' (silent d), 'write' (silent w).\n\nBy the end of this lesson, you'll be able to produce the /ɑ/ sound correctly and recognize common silent letters instead of pronouncing every letter you see.",
-      "examples": ["What time is it? I'm sorry, I don't know.", "Half past four on Wednesday.", "Listen and write the answer."],
-      "commonMistakes": ["Don't pronounce the 'h' in 'where' — it's silent: /wɛr/, not /hwɛr/.", "Don't pronounce the 'w' in 'write' or the 'k' in 'know' — both are silent letters."],
+      "lessonBody": "<p>In this lesson, you'll practice the /ɑ/ vowel sound and learn about silent letters. Silent letters are written but not pronounced, which can sometimes be tricky.</p><p>The /ɑ/ sound is like the 'a' in 'father' or 'car'. Practise it in words like: <strong>car, park, far, father, start</strong>.</p><p>Some English words have a silent letter. For example, in 'where', the 'h' is silent: /wɛr/. Other common examples include the silent 'k' in 'know' and the silent 'w' in 'write'.</p><p>By the end of this lesson, you'll be able to produce the /ɑ/ sound correctly and recognize common silent letters.</p>",
+      "examples": ["My car is in the park.", "I'm far away.", "My father will start soon."],
+      "commonMistakes": ["Don't pronounce the 'h' in 'where' — it's silent: /wɛr/.", "Don't pronounce the 'w' in 'write' or the 'k' in 'know' — both are silent letters."],
       "exercises": [
         {
           "title": "Choose the silent letter",
@@ -407,13 +408,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.y_yu",
-      "title": "Sounds /y/ and /yu/, and sentence rhythm",
+      "title": "Sounds /y/ and /yu/, and Sentence Rhythm",
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice the consonant /y/ and the combined sound /yu/, which appear in some very common everyday words.\n\n• /y/ as in 'yacht' — yes, you, young, yellow\n• /yu/ as in a longer glide — usually, university, uniform, beautiful\n\nNotice that /yu/ often appears at the start of words spelled with 'u', not 'y' — this is a spelling/sound mismatch worth noticing.\n\nBy the end of this lesson, you'll be able to produce /y/ and /yu/ correctly, and keep practicing natural sentence rhythm on longer sentences.",
-      "examples": ["Yes, you're young.", "I usually go to the university on Mondays.", "That's a beautiful yellow car."],
-      "commonMistakes": ["Don't confuse the letter 'u' at the start of a word with the vowel sound /ʌ/ — 'usually' and 'university' start with /yu/, not /ʌ/.", "/y/ is a consonant sound, even though it looks like a vowel letter — don't pronounce it like 'ee'."],
+      "lessonBody": "<p>In this lesson, you'll practice two common sounds in English: the consonant sound /y/ and the sound /yu/. These sounds can be a little tricky, but they are in many everyday words.</p><ul><li>The /y/ sound, like in 'yes'. We will practice it in words like: <strong>yes</strong>, <strong>yacht</strong>.</li><li>The /yu/ sound, like in 'you'. We will practice it in words like: <strong>you</strong>, <strong>your</strong>, <strong>music</strong>, <strong>beautiful</strong>.</li></ul><p>Sometimes, spelling can be confusing. For example, words starting with 'u' often have the /yu/ sound, like in 'use' or 'uniform'. We will also look at other words that have the /yu/ sound, like 'beautiful'.</p><p>By the end of this lesson, you'll be able to make the /y/ and /yu/ sounds more clearly. We will also practice keeping a natural rhythm in longer sentences.</p>",
+      "examples": ["Yes, I like your music.", "You are very young.", "Beautiful music is my favorite."],
+      "commonMistakes": ["Don't say 'oo' for the /y/ sound. It's a quick sound like in 'yes'.", "When you see 'u' at the start of a word like 'use' or 'uniform', say /yu/. Don't just say a vowel sound like 'uh'.", "Remember that words like 'beautiful' also have the /yu/ sound."],
       "exercises": [
         {
           "title": "Choose the word with the matching sound",
@@ -439,13 +440,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.w_h_er_au",
-      "title": "Sounds /w/, /h/, /ɛr/, and /aʊ/",
+      "title": "Pronouncing Sounds /w/, /h/, /ɛr/, and /aʊ/",
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice four sounds that appear constantly in everyday question words and common vocabulary.\n\n• /w/ as in 'witch' — what, when, why, walk, watch, always\n• /h/ as in 'house' — how, home, husband, her, who\n• /ɛr/ as in 'chair' — hair, where, there, their\n• /aʊ/ as in 'owl' — how, town, out, mountains\n\nNotice that 'how' appears in both the /h/ and /aʊ/ rows — it combines both sounds.\n\nBy the end of this lesson, you'll be able to produce all four sounds clearly in common question words and everyday vocabulary.",
-      "examples": ["How do you relax on the weekend?", "Where do they live? Their house is over there.", "I go to the mountains near my town."],
-      "commonMistakes": ["Don't drop the /h/ sound in 'how', 'home', or 'husband' — it should be clearly audible.", "Don't confuse /ɛr/ (chair, where) with /aʊ/ (how, town) — they are very different sounds despite both containing letters that can look similar in some words."],
+      "lessonBody": "<p>In this lesson, you'll practice four important English sounds that appear in many everyday question words and common vocabulary. We'll show you how to make each sound with your mouth and tongue.</p><ul><li><strong>/w/</strong> as in 'witch' - Make your lips round and push them forward slightly. Try it with words like: what, when, why, walk, watch, always.</li><li><strong>/h/</strong> as in 'house' - Breathe out gently with an open mouth, like you're warming your hands. Try it with words like: how, home, husband, her. (Note: The word 'who' has a slightly different sound, see below).</li><li><strong>/ɛr/</strong> as in 'chair' - Start with your mouth slightly open and then pull your tongue back, pressing the tip towards the roof of your mouth. Try it with words like: hair, where, there, their.</li><li><strong>/aʊ/</strong> as in 'owl' - Open your mouth wide, then move your jaw and lips to make an 'oo' sound. Try it with words like: how, town, out, mountains.</li></ul><p><strong>Special Note on 'how' and 'who':</strong></p><p>The word 'how' starts with the /h/ sound (like 'home') and then moves to the /aʊ/ sound (like 'owl'). Try saying /h/... /aʊ/ very quickly together: <strong>H</strong>ow.</p><p>The word 'who' starts with an /h/ sound, but it is followed by a /uː/ sound (like 'you'), not the /ɛr/ or /aʊ/ sounds. It sounds like <strong>H</strong>-oo.</p><p>By the end of this lesson, you'll be able to produce all four sounds clearly in common question words and everyday vocabulary.</p>",
+      "examples": ["What is your name?", "Where do you live?", "Her house is over there.", "I went to the mountains near my town."],
+      "commonMistakes": ["Don't forget the /h/ sound at the beginning of words like 'how', 'home', or 'husband'. Make sure it is clearly audible.", "Be careful not to confuse the /ɛr/ sound (chair, where) with the /aʊ/ sound (how, town). They sound very different."],
       "exercises": [
         {
           "title": "Choose the matching sound",
@@ -475,7 +476,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice sentence rhythm in the specific context of giving opinions — saying what you like, prefer, and think.\n\nWhen you give an opinion, stress falls on the key content words: the topic and the opinion word itself.\n\n• Do you LIKE horror MOVIES? No, I PREFER DRAmas.\n• Do you like Sigourney WEAver? Yes, I do. She's very GOOD.\n\nSmall words (do, you, it, is) stay light and quick; the important words get the stress.\n\nBy the end of this lesson, you'll be able to give and ask about opinions with natural, confident rhythm instead of stressing every word equally.",
+      "lessonBody": "<p>In this lesson, you&#39;ll practice sentence rhythm in the specific context of giving opinions — saying what you like, prefer, and think.</p>\n<p>When you give an opinion, stress falls on the key content words: the topic and the opinion word itself.</p>\n<ul>\n<li>Do you LIKE horror MOVIES? No, I PREFER DRAmas.</li>\n<li>Do you like Sigourney WEAver? Yes, I do. She&#39;s very GOOD.</li>\n</ul>\n<p>Small words (do, you, it, is) stay light and quick; the important words get the stress.</p>\n<p>By the end of this lesson, you&#39;ll be able to give and ask about opinions with natural, confident rhythm instead of stressing every word equally.</p>",
       "examples": ["Do you like comedies? Yes, I love them.", "I prefer dramas to action movies.", "I think he's a great actor."],
       "commonMistakes": ["Don't stress every word equally — this makes English sound robotic; only the key content words carry the stress.", "Small grammar words like 'do' and 'you' should be quick and light, not stressed."],
       "exercises": [
@@ -503,13 +504,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.theta_ordinal",
-      "title": "Sound /θ/ in ordinal numbers",
+      "title": "Pronouncing /θ/ in Ordinal Numbers",
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice the unvoiced 'th' sound /θ/, which appears in several common ordinal numbers.\n\n/θ/ appears in: thumb, three, Thursday, third, seventh, ninth\n\nRemember: /θ/ (unvoiced, as in 'thumb') is different from /ð/ (voiced, as in 'this') that you practiced earlier — the tongue position is similar, but /θ/ has no vibration in your throat.\n\nBy the end of this lesson, you'll be able to pronounce ordinal numbers containing /θ/ clearly and confidently.",
-      "examples": ["It's the third of March.", "My meeting is on Thursday.", "This is her seventh trip to the US."],
-      "commonMistakes": ["Don't voice /θ/ like /ð/ — 'third' should have no throat vibration, unlike 'this'.", "Don't substitute /t/ or /s/ for /θ/ — 'tree' and 'three' are different words with different sounds."],
+      "lessonBody": "<p>This lesson helps you practice the unvoiced 'th' sound, represented by /θ/. This sound is important in several common ordinal numbers.</p><p>The /θ/ sound appears in ordinal numbers like: <strong>third</strong>, <strong>seventh</strong>, and <strong>ninth</strong>.</p><p>Remember: /θ/ (unvoiced, as in '<strong>three</strong>') is different from /ð/ (voiced, as in 'this'). For /θ/, your tongue is between your teeth, and you blow air without vibrating your throat.</p><p>By the end of this lesson, you'll be able to say ordinal numbers with the /θ/ sound clearly and confidently.</p>",
+      "examples": ["It's the third of March.", "My meeting is on the third Thursday.", "This is her seventh trip."],
+      "commonMistakes": ["Don't voice /θ/ like /ð/: 'third' has no throat vibration, unlike 'this'.", "Don't substitute /t/ or /s/ for /θ/: 'tree' and 'three' are different words."],
       "exercises": [
         {
           "title": "Choose the word with /θ/",
@@ -535,13 +536,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.can_cant_stress",
-      "title": "Can/can't: /æ/ and /ə/, sentence rhythm",
+      "title": "Can vs. Can't: Pronunciation and Stress",
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll learn how 'can' and 'can't' are pronounced differently depending on whether they're stressed — a key listening skill, since the vowel sound is your main clue.\n\n• 'can' (unstressed, in a positive sentence) = /ə/ — a quick, light schwa sound: You can park here.\n• 'can't' (always stressed) = /æ/ — a clear, full vowel: You can't park here.\n\nIn fast speech, 'can' almost disappears; 'can't' is always clear and stressed, since it carries the important negative meaning.\n\nBy the end of this lesson, you'll be able to hear the difference between 'can' and 'can't' in natural spoken English, even when 'can' is very quiet.",
-      "examples": ["You can park here. (can = light, quick)", "You can't park here. (can't = clear, stressed)", "Yes, you can. No, you can't."],
-      "commonMistakes": ["Don't pronounce 'can' as fully and clearly as 'can't' in a positive sentence — it should sound light and quick.", "In short answers ('Yes, I can'), 'can' IS stressed and uses the full /æ/ sound — the rule about the light /ə/ only applies before a main verb."],
+      "lessonBody": "<p>In this lesson, you'll learn how <strong>'can'</strong> and <strong>'can't'</strong> are pronounced differently. This is important for understanding spoken English. The difference often depends on whether the word is stressed.</p><ul><li><strong>'can'</strong> (unstressed, before a main verb) = /ə/ - a quick, light sound like the 'a' in 'about'. <em>Example: You <strong>can</strong> park here.</em></li><li><strong>'can'</strong> (stressed, in short answers) = /æ/ - a clear, full vowel sound like in 'cat'. <em>Example: Yes, you <strong>can</strong>.</em></li><li><strong>'can't'</strong> (always stressed, carries negative meaning) = /æ/ - the same clear, full vowel sound as stressed 'can'. <em>Example: You <strong>can't</strong> park here.</em></li></ul><p>In fast speech, unstressed 'can' (/ə/) is very quiet and can be hard to hear. Stressed 'can' and 'can't' are always clearer because they carry important meaning.</p><p>By the end of this lesson, you'll be able to hear the difference between 'can' and 'can't' in natural spoken English.</p>",
+      "examples": ["You can park here. (can = light, quick /ə/)", "You can't park here. (can't = clear, stressed /æ/)", "Yes, you can. (can = stressed /æ/ in a short answer)", "No, you can't. (can't = stressed /æ/)", "She can swim. (can = light, quick /ə/)"],
+      "commonMistakes": ["Pronouncing 'can' as fully and clearly as 'can't' in a positive sentence when it comes before a main verb. Remember, it should be light and quick (/ə/).", "Confusing the pronunciation of 'can' in short answers ('Yes, I can') with its pronunciation before a main verb. In short answers, 'can' IS stressed and uses the full /æ/ sound."],
       "exercises": [
         {
           "title": "Choose can or can't",
@@ -567,13 +568,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.u_u_ng",
-      "title": "Sounds /ʊ/, /u/, and /ŋ/, sentence rhythm",
+      "title": "Pronouncing Vowel Sounds /ʊ/ and /u/, and the 'ng' Sound",
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice two similar-looking vowel sounds and the 'ng' consonant sound, all common in activity words.\n\n• /ʊ/ as in 'bull' — book, cook, look, good\n• /u/ as in 'boot' — too, food, soon, school\n• /ŋ/ as in 'singer' — doing, going, swimming, thing\n\n/ʊ/ is short and relaxed; /u/ is longer with rounder lips. /ŋ/ is the sound at the end of every -ing word — make sure you don't add a hard /g/ sound after it.\n\nBy the end of this lesson, you'll be able to tell /ʊ/ and /u/ apart and pronounce -ing activity words naturally.",
+      "lessonBody": "<p>In this lesson, you'll practice two vowel sounds that learners often confuse: /ʊ/ (as in 'book') and /u/ (as in 'boot'). You will also practice the common 'ng' consonant sound. These sounds are frequently used in everyday activity words.</p><ul><li>/ʊ/ as in 'book' (short, relaxed sound): book, cook, look, good</li><li>/u/ as in 'boot' (longer, rounded sound): too, food, soon, school, boot</li><li>/ŋ/ as in 'singer' (the sound at the end of -ing words): doing, going, swimming, thing</li></ul><p>To make the /ʊ/ sound, keep your mouth relaxed and the sound is short. For the /u/ sound, round your lips more and the sound is longer. For the /ŋ/ sound, make sure it ends cleanly without a hard 'g' sound after it.</p><p>By the end of this lesson, you'll be able to distinguish between /ʊ/ and /u/ and pronounce words ending in -ing naturally, improving your sentence rhythm.</p>",
       "examples": ["I love cooking and reading good books.", "We're going to school soon.", "Swimming and doing sports are great activities."],
-      "commonMistakes": ["Don't confuse /ʊ/ (book, cook) with /u/ (food, school) — they use different mouth shapes and lengths.", "Don't add a hard /g/ sound after /ŋ/: 'swimming' should end cleanly in /ŋ/, not /ŋg/."],
+      "commonMistakes": ["Don't confuse the /ʊ/ sound (like in 'book', 'cook') with the /u/ sound (like in 'food', 'school', 'boot'). They use different mouth shapes and sound lengths.", "Don't add a hard /g/ sound after the /ŋ/ sound: 'swimming' should end cleanly in /ŋ/, not /ŋg/."],
       "exercises": [
         {
           "title": "Choose the matching sound",
@@ -598,13 +599,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.rhythm_with_present_continuous",
-      "title": "Sentence rhythm with present continuous questions",
+      "title": "Sentence Rhythm: Present Continuous Questions",
       "cefrLevel": "A1",
       "difficultyBand": 5,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice sentence rhythm in present continuous questions and answers — a very common everyday pattern for checking in on someone.\n\nStress falls on the question word and the main verb (the -ing word):\n\n• What are you DOing? I'm MAking DINner.\n• Are the children DOing their HOMEwork? No, they AREN'T. They're WATCHing TV.\n\nSmall words (are, you, their) stay light and quick.\n\nBy the end of this lesson, you'll be able to ask and answer 'what are you doing' style questions with natural, confident rhythm.",
-      "examples": ["What are you doing? I'm making dinner.", "Are they watching TV? Yes, they are.", "What's your mother doing? She's helping me."],
-      "commonMistakes": ["Don't stress 'are' and 'you' as heavily as 'doing' — the content word (the -ing verb) carries the main stress.", "Don't flatten the rhythm by stressing every syllable equally — this makes the question sound unnatural."],
+      "lessonBody": "<p>In this lesson, you'll practice sentence rhythm in present continuous questions and answers. This is a common way to ask what someone is doing right now.</p><p>In questions like these, the most important words are usually the <strong>question word</strong> (like 'What') and the <strong>main verb</strong> (the '-ing' word, like 'doing'). These words get the main stress. Smaller words like 'are', 'you', or 'their' are usually unstressed and said quickly.</p><ul><li>What are you <em>doing</em>? I'm making <em>dinner</em>.</li><li>Are the children <em>doing</em> their homework? No, they aren't. They're watching <em>TV</em>.</li></ul><p>Listen to the rhythm: the stressed words are longer and louder, and the unstressed words are short and soft.</p>",
+      "examples": ["What are you <em>doing</em>?", "I'm making <em>dinner</em>.", "Are they watching <em>TV</em>?", "Yes, they <em>are</em>.", "What's your mother <em>doing</em>?", "She's helping <em>me</em>."],
+      "commonMistakes": ["Don't stress small words like 'are' and 'you' too much. Focus the stress on the question word (What) and the main '-ing' verb (doing).", "Don't say every word with the same loudness. Make the important words (question word, main verb) stronger and the small words weaker to create a natural rhythm."],
       "exercises": [
         {
           "title": "Choose the stressed word",
@@ -630,13 +631,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.er_vowel_sounds",
-      "title": "Sound /ər/ and other vowel sounds",
+      "title": "English Vowel Sounds: The /ər/ Sound",
       "cefrLevel": "A1",
       "difficultyBand": 5,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice /ər/, a very common vowel sound in English spelled several different ways, plus a quick review of vowel sounds you already know.\n\n/ər/ as in 'bird': shirt, skirt, T-shirt, serve, work\n\nMany different spellings (ir, or, er, ear) can all produce this same /ər/ sound — that's why it's worth practicing as a group.\n\nBy the end of this lesson, you'll be able to produce /ər/ correctly in common clothing and work-related words.",
-      "examples": ["She's wearing a shirt and skirt.", "He works hard every day.", "The waiters serve breakfast at 7:00."],
-      "commonMistakes": ["Don't pronounce the 'r' strongly in British-style /ər/ — in most varieties it's a soft, central vowel sound, not a hard 'er' sound.", "Different spellings (ir, or, er) can all make the same /ər/ sound — don't assume the spelling tells you the sound."],
+      "lessonBody": "<p>In this lesson, you will practice the very common English vowel sound /ər/. This sound is often found in unstressed syllables and at the end of words.</p><p>The /ər/ sound can be spelled in many ways. It is found in words like: <strong>artist</strong>, <strong>water</strong>, <strong>shirt</strong>, <strong>work</strong>, and <strong>early</strong>. Notice that while the spelling may vary, the sound is the same.</p><p>Many different spellings (like ir, or, er, ur, ear, ar) can produce this same /ər/ sound. It is important to practice this sound because it appears in many common words.</p><p>By the end of this lesson, you will be able to hear and say the /ər/ sound correctly.</p>",
+      "examples": ["The artist is painting.", "I need to drink water.", "She is wearing a blue shirt.", "He works hard.", "It is too early."],
+      "commonMistakes": ["Remember that the 'r' sound in /ər/ is often very soft.", "Different spellings can make the same /ər/ sound. Do not guess the sound from the spelling alone."],
       "exercises": [
         {
           "title": "Choose the word with /ər/",
@@ -662,13 +663,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.ir_er_spelling_ambiguity",
-      "title": "Sounds /ɪr/ and /ɛr/: same spelling, different sound",
+      "title": "Sounds /ɪr/ and /ɛr/: Near vs. Chair",
       "cefrLevel": "A1",
       "difficultyBand": 5,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice two sounds that share the same spelling patterns but sound completely different — a common source of confusion when reading unfamiliar words.\n\n• /ɪr/ as in 'ear' — near, here, dear, hear\n• /ɛr/ as in 'chair' — wear, there, their, where\n\nThe letters 'ere' and 'ear' can be pronounced either way — you can't always predict the sound from the spelling alone, so these words need to be learned individually.\n\nBy the end of this lesson, you'll be able to correctly pronounce common words with these tricky spelling patterns.",
-      "examples": ["Come here, near the window.", "Wear your coat — it's cold there.", "I hear a noise near the door."],
-      "commonMistakes": ["Don't assume 'ere' is always pronounced the same way — 'here' (/ɪr/) and 'there' (/ɛr/) look similar but sound different.", "Don't assume 'ear' is always the same — 'hear' (/ɪr/) and 'wear' (/ɛr/) also differ."],
+      "lessonBody": "<p>In this lesson, you'll practice two common vowel sounds in English that can be confusing because they share similar spelling patterns but sound very different. These are often called R-controlled vowels.</p>\n<ul>\n<li>The sound /ɪr/ as in 'near' (like the vowel in 'kit' followed by 'r'). Examples: <em>near</em>, <em>here</em>, <em>dear</em>, <em>hear</em>.</li>\n<li>The sound /ɛr/ as in 'chair' (like the vowel in 'dress' followed by 'r'). Examples: <em>chair</em>, <em>wear</em>, <em>there</em>, <em>their</em>, <em>where</em>.</li>\n</ul>\n<p>The spellings 'ear' and 'ere' can be pronounced with either the /ɪr/ or the /ɛr/ sound. Because the spelling doesn't always tell you the exact sound, it's best to learn these common words individually.</p>\n<p>By the end of this lesson, you'll be able to correctly pronounce common words with these tricky spelling patterns.</p>",
+      "examples": ["Come here, near the window.", "Wear your coat – it's cold there.", "I hear a noise near the door."],
+      "commonMistakes": ["Don't assume 'ere' always sounds the same. 'Here' (/ɪr/) and 'there' (/ɛr/) look similar but sound different.", "Don't assume 'ear' always sounds the same. 'Hear' (/ɪr/) and 'wear' (/ɛr/) also have different sounds."],
       "exercises": [
         {
           "title": "Choose the correct sound",
@@ -694,13 +695,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.was_were_stress",
-      "title": "Was and were: sentence rhythm",
+      "title": "Was and were: Stressed and Unstressed Pronunciation",
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll learn how 'was' and 'were' change pronunciation depending on whether they're stressed — similar to the pattern you already learned for can/can't.\n\n• Unstressed, in a statement: 'I was at home' — 'was' is quick and light, /wəz/.\n• Stressed, in a short answer or for emphasis: 'Yes, I WAS.' — full, clear vowel, /wʌz/.\n\nThe same applies to 'were': light in a statement, clear and stressed in a short answer.\n\nBy the end of this lesson, you'll be able to hear and produce the difference between light and stressed was/were in natural speech.",
-      "examples": ["I was at home. (light)", "Yes, I was! (stressed)", "Were you there all morning? No, we weren't."],
-      "commonMistakes": ["Don't stress 'was'/'were' as strongly in a plain statement as you would in a short answer — this makes speech sound unnatural.", "In short answers, 'was'/'were' IS stressed and clear — don't reduce it there."],
+      "lessonBody": "<p>In this lesson, you'll learn how 'was' and 'were' change their pronunciation depending on whether they are stressed or unstressed. This is similar to the pattern you learned for 'can' and 'can't'.</p>\n<ul>\n<li><strong>Unstressed:</strong> In a statement, 'was' and 'were' are usually quick and light, like /wəz/ and /wər/. For example, 'I <strong>was</strong> at home.'</li>\n<li><strong>Stressed:</strong> When used in a short answer or for emphasis, 'was' and 'were' have a full, clear vowel sound, like /wʌz/ and /wɜːr/. For example, 'Yes, I <strong>was</strong>.'</li>\n</ul>\n<p>Paying attention to this difference will help you understand and sound more natural when speaking English.</p>",
+      "examples": ["I was at home. (unstressed 'was')", "She was happy. (unstressed 'was')", "They were tired. (unstressed 'were')", "Yes, I was! (stressed 'was')", "Yes, she was! (stressed 'was')", "Yes, they were! (stressed 'were')"],
+      "commonMistakes": ["Don't stress 'was'/'were' too strongly in a plain statement. Use the light sound (e.g., /wəz/). Saying 'I WAS at home' sounds unnatural.", "In short answers or for emphasis, 'was'/'were' IS stressed and clear (e.g., /wʌz/). Don't reduce the sound there. Saying 'Yes, I wəz' sounds unnatural."],
       "exercises": [
         {
           "title": "Choose light or stressed",
@@ -726,13 +727,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.regular_past_endings",
-      "title": "Regular simple past endings: /d/, /t/, /ɪd/",
+      "title": "Past Tense -ed Endings: /d/, /t/, /ɪd/",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll learn that the regular past tense -ed ending, just like the -s ending, has three different pronunciations depending on the sound before it.\n\n• /d/ after voiced sounds — arrived, played, rented is an exception (see below)\n• /t/ after voiceless sounds — booked, packed, looked\n• /ɪd/ after a /t/ or /d/ sound — rented, invited, wanted\n\nThis is the exact same three-way pattern you already learned for plural/third-person -s, just applied to a different ending.\n\nBy the end of this lesson, you'll be able to pronounce regular past tense verbs with the correct ending sound.",
-      "examples": ["arrived /d/, booked /t/, rented /ɪd/", "played /d/, packed /t/, invited /ɪd/", "looked /t/, wanted /ɪd/, stayed /d/"],
-      "commonMistakes": ["Don't pronounce every -ed the same way — 'booked' ends in /t/, not /d/ or an extra syllable.", "Only verbs already ending in a /t/ or /d/ sound get an extra syllable: 'rented' has two syllables, but 'booked' has only one."],
+      "lessonBody": "<p>In English, the regular past tense ending '-ed' has three different pronunciations. The sound depends on the final sound of the verb <em>before</em> the '-ed'.</p><ul><li>Pronounce /d/ after voiced sounds (e.g., <em>play<u>ed</u></em>, <em> arriv<u>ed</u></em>).</li><li>Pronounce /t/ after voiceless sounds (e.g., <em> book<u>ed</u></em>, <em> pack<u>ed</u></em>).</li><li>Pronounce /ɪd/ after sounds /t/ or /d/ (e.g., <em> want<u>ed</u></em>, <em> invit<u>ed</u></em>, <em> rent<u>ed</u></em>).</li></ul>",
+      "examples": ["/d/ after voiced sounds: played, arrived, stayed", "/t/ after voiceless sounds: booked, packed, looked", "/ɪd/ after /t/ or /d/: wanted, invited, rented"],
+      "commonMistakes": ["Don't pronounce every '-ed' the same. For example, 'booked' ends with a /t/ sound, not /d/.", "Only add an extra syllable (/ɪd/) for verbs that already end in a /t/ or /d/ sound. 'Rented' has two syllables, but 'booked' has only one."],
       "exercises": [
         {
           "title": "Choose the correct ending sound",
@@ -758,13 +759,13 @@
     },
     {
       "key": "pronunciation.beginner_sounds.irregular_past_forms",
-      "title": "Vowel sounds in irregular past forms",
+      "title": "Pronouncing Irregular Past Tense Vowel Sounds",
       "cefrLevel": "A1",
       "difficultyBand": 5,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice the vowel sounds in common irregular past tense forms — since these don't follow the -ed pattern, their pronunciation must be learned individually, word by word.\n\nCompare these vowel sounds across common irregular past forms: got, went, had, did, bought, saw, sat, wrote, said, left, sent, told\n\nSome of these look like they might rhyme but don't (e.g. 'said' does not rhyme with 'paid'), and some that look different actually share a vowel sound (e.g. 'saw' and 'bought' share a similar rounded vowel).\n\nBy the end of this lesson, you'll be able to pronounce common irregular past forms confidently, without guessing from spelling alone.",
-      "examples": ["I bought a jacket and saw a movie.", "She said her name and sat down.", "He went home and had dinner."],
-      "commonMistakes": ["Don't assume 'said' rhymes with 'paid' — it's pronounced like 'said' /sɛd/, an irregular pronunciation.", "Don't guess a vowel sound from spelling alone with irregular verbs — each one may need to be learned individually."],
+      "lessonBody": "<p>In this lesson, you'll practice the vowel sounds in common irregular past tense forms. Since these don't follow the -ed pattern, their pronunciation must be learned individually.</p><p>Let's look at some common irregular past forms and their vowel sounds:</p><ul><li>got /ɡɒt/</li><li>went /wɛnt/</li><li>had /hæd/</li><li>did /dɪd/</li><li>bought /bɔːt/</li><li>saw /sɔː/</li><li>sat /sæt/</li><li>wrote /rəʊt/</li><li>said /sɛd/</li><li>left /lɛft/</li><li>sent /sɛnt/</li><li>told /təʊld/</li></ul><p>Notice how some words have similar vowel sounds, even if they look different. For example, 'bought' and 'saw' share a similar vowel sound (/ɔː/). Also, 'said' has a unique sound (/ɛ/) and does not rhyme with words like 'paid' (/eɪd/).</p><p>By the end of this lesson, you'll be able to pronounce these common irregular past forms confidently.</p>",
+      "examples": ["I bought a jacket and saw a movie.", "She said her name and sat down.", "He went home and had dinner.", "They got the bus and left early.", "He did his homework and told a story.", "She sent a letter and wrote a note."],
+      "commonMistakes": ["Don't assume 'said' rhymes with 'paid'. 'Said' is pronounced /sɛd/.", "Don't guess a vowel sound from spelling alone with irregular verbs. Each one may need to be learned individually."],
       "exercises": [
         {
           "title": "Choose the matching sound",
@@ -793,7 +794,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 5,
       "parentKey": "pronunciation.beginner_sounds",
-      "lessonBody": "In this lesson, you'll practice the polite, rising intonation used when asking a stranger for help — as important to sounding polite as the words themselves.\n\nWhen asking for directions or help from a stranger, use:\n\n• a slightly rising, gentle intonation on 'Excuse me'\n• stress on the key content word: Is there a BANK near here?\n• a warm, sincere tone on 'Thank you' / 'Thanks very much'\n\nA flat, falling tone on 'Excuse me' can sound abrupt or rude, even if the words are correct.\n\nBy the end of this lesson, you'll be able to ask a stranger for directions or help in a way that sounds genuinely polite, not just grammatically correct.",
+      "lessonBody": "<p>In this lesson, you&#39;ll practice the polite, rising intonation used when asking a stranger for help — as important to sounding polite as the words themselves.</p>\n<p><strong>When asking for directions or help from a stranger, use:</strong></p>\n<ul>\n<li>a slightly rising, gentle intonation on &#39;Excuse me&#39;</li>\n<li>stress on the key content word: Is there a BANK near here?</li>\n<li>a warm, sincere tone on &#39;Thank you&#39; / &#39;Thanks very much&#39;</li>\n</ul>\n<p>A flat, falling tone on &#39;Excuse me&#39; can sound abrupt or rude, even if the words are correct.</p>\n<p>By the end of this lesson, you&#39;ll be able to ask a stranger for directions or help in a way that sounds genuinely polite, not just grammatically correct.</p>",
       "examples": ["Excuse me, is there a bank near here?", "Thanks very much!", "Excuse me, this cash machine isn't working."],
       "commonMistakes": ["A flat or falling tone on 'Excuse me' can sound rude — use a gentle rising tone instead.", "Don't stress every word equally in the request — the key content word (bank, cash machine) should stand out most."],
       "exercises": [

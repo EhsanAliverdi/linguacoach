@@ -2,7 +2,8 @@
   "version": 1,
   "versionNotes": [
     "2026-07-31 — first functional-language seed file (fixed/social-purpose phrases, e.g. introductions, spelling requests, service transactions). Classified under Speaking (speaking.functional_phrases subskill), not Vocabulary, per the container/leaf redesign decision.",
-    "Every leaf's lessonBody/examples/exercises/questions are newly authored."
+    "Every leaf's lessonBody/examples/exercises/questions are newly authored.",
+    "2026-08-17 — AI Review batch fix pass: ran the app's own Lesson AI Review → \"Fix All with AI\" pipeline (Gemini) against every seeded Lesson, then synced the resulting title/lessonBody/examples/commonMistakes back into this file so a fresh reseed reproduces the fixed content. Along the way, fixed 3 real bugs in the shipped Fix-All feature itself (embedded media silently dropped when a fix didn't also regenerate it; a JS-style backslash-apostrophe escape crashing review-response JSON parsing; self-verification reviewing an unconfirmed draft with no Exercises pointing to it yet, producing false 'no Exercises linked' findings). Exercise content in this file's \"exercises\" arrays was NOT synced — the legacy text/choice shape here cannot represent the richer Form.io schemas the Exercise AI pipeline produces today; a fresh reseed still needs the app's own Exercise-generation step afterward."
   ],
   "containers": [
     { "key": "functional_language.meeting_people", "title": "Meeting people", "cefrLevel": "A1" },
@@ -15,18 +16,14 @@
   "leaves": [
     {
       "key": "functional_language.meeting_people.short_social_exchanges",
-      "title": "Understanding and practicing short social exchanges",
+      "title": "Practicing Short Social Exchanges: Greetings and Clarifications",
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "functional_language.meeting_people",
       "subskill": "speaking.roleplay",
-      "lessonBody": "In this lesson, you'll practice understanding and taking part in short, everyday spoken exchanges — the kind of quick back-and-forth you'll hear constantly in real life, like ordering something or being introduced to someone.\n\nThese short exchanges often combine several functions at once — ordering something, introducing yourself, and clarifying a name that wasn't heard clearly. Listen for the key words (the item ordered, the name given) even when several people are speaking.\n\nCommon clarification phrases:\n\n• Sorry, what was that?\n• Did you say...?\n• No, it's [name], not [name].\n\nBy the end of this lesson, you'll be able to follow a short real-life exchange and jump in naturally, including asking for clarification when you don't catch something.",
-      "examples": [
-        "A: A coffee, please. B: What's your name? A: Marco. B: Marco, coffee's ready!",
-        "A: Are you Elena? B: No, I'm not. I'm Farah. A: Oh sorry! B: No problem.",
-        "A: Hello! Are you Mr. Diallo? B: Yes, I am. Nice to meet you."
-      ],
-      "commonMistakes": ["Don't assume you heard a name correctly the first time — asking for clarification is normal and polite.", "'Sorry, what was that?' is more natural than 'Repeat, please' in casual conversation."],
+      "lessonBody": "<p>In this lesson, you'll practice understanding and taking part in short, everyday spoken exchanges. These are the quick back-and-forth conversations you'll hear often in real life, like when someone introduces themselves, or when you need to order something.</p><p>Short exchanges often combine several functions. For example, someone might introduce themselves, and you might need to ask for clarification if you don't hear the name clearly. Listen for key words, like names or items being ordered.</p><p>Sometimes, you might not hear everything clearly. It's normal and polite to ask for clarification. Try phrases like:</p><ul><li>Sorry, what was that?</li><li>Did you say [name]?</li><li>No, it's [correct name], not [incorrect name].</li></ul><p>By the end of this lesson, you'll be able to follow a short real-life exchange and participate naturally, including asking for clarification when you need it.</p>",
+      "examples": ["A: Hello! Are you Mr. Smith? B: No, I'm not. I'm John. A: Oh, sorry! Did you say John?", "B: Yes, John. A: John, nice to meet you.", "A: A coffee, please. B: Sorry, what was that?", "A: A coffee. B: Okay, and your name?", "A: Marco. B: Marco, coffee's ready!"],
+      "commonMistakes": ["Don't assume you heard a name correctly the first time. Asking for clarification is normal and polite.", "'Sorry, what was that?' is more natural than 'Repeat, please' in casual conversation."],
       "exercises": [
         {
           "title": "Complete the exchange",
@@ -56,7 +53,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "functional_language.classroom_management",
-      "lessonBody": "In this lesson, you'll learn the everyday phrases used in an English classroom — so you can follow what your teacher asks and respond naturally when you're unsure about something.\n\nCommon instructions a teacher gives:\n\n• Open your books. / Close your books.\n• Stand up, please. / Sit down, please.\n• Look at the board, please.\n• Go to page...\n\nCommon phrases a student uses:\n\n• How do you spell it?\n• Sorry, can you repeat that, please?\n• I don't understand.\n• I don't know.\n\nBy the end of this lesson, you'll be able to follow classroom instructions and speak up when you need something repeated or explained.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn the everyday phrases used in an English classroom — so you can follow what your teacher asks and respond naturally when you&#39;re unsure about something.</p>\n<p><strong>Common instructions a teacher gives:</strong></p>\n<ul>\n<li>Open your books. / Close your books.</li>\n<li>Stand up, please. / Sit down, please.</li>\n<li>Look at the board, please.</li>\n<li>Go to page...</li>\n</ul>\n<p><strong>Common phrases a student uses:</strong></p>\n<ul>\n<li>How do you spell it?</li>\n<li>Sorry, can you repeat that, please?</li>\n<li>I don&#39;t understand.</li>\n<li>I don&#39;t know.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to follow classroom instructions and speak up when you need something repeated or explained.</p>",
       "examples": ["Teacher: Open your books to page five, please.", "Student: Sorry, can you repeat that, please?", "Teacher: Stand up, please."],
       "commonMistakes": ["'Sorry?' alone is a polite, common way to ask someone to repeat something — you don't always need a full sentence.", "'I don't know' answers a question you can't answer; 'I don't understand' means the instruction itself was unclear — they aren't interchangeable."],
       "exercises": [
@@ -84,13 +81,13 @@
     },
     {
       "key": "functional_language.meeting_people.introducing_yourself",
-      "title": "Introducing yourself",
+      "title": "Meeting New People: Basic Introductions",
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "functional_language.meeting_people",
-      "lessonBody": "In this lesson, you'll learn the fixed phrases English speakers use every time they meet someone new — the very first words in almost any new conversation.\n\nKey phrases:\n\n• Hi, I'm...\n• What's your name?\n• Nice to meet you.\n\nThese phrases are fixed — native speakers use them almost word-for-word every time, so learning them exactly will make you sound natural right away.\n\nBy the end of this lesson, you'll be able to introduce yourself confidently and respond naturally when someone introduces themselves to you.",
-      "examples": ["A: Hi, I'm Priya. B: Hi, I'm Marco. Nice to meet you.", "A: What's your name? B: I'm Felix."],
-      "commonMistakes": ["Don't answer 'What's your name?' with just a name — a full response like 'I'm Felix' is more natural in this context."],
+      "lessonBody": "<p>In this lesson, you'll learn the phrases English speakers use when they meet someone new. These are the first words in many conversations.</p><p>You can start a conversation with:</p><ul><li>Hi, I'm...</li><li>Hello, I'm...</li></ul><p>When someone asks your name, you can say:</p><ul><li>What's your name?</li><li>My name is...</li><li>I'm...</li></ul><p>When you meet someone, it is polite to say:</p><ul><li>Nice to meet you.</li></ul><p>If someone says 'Nice to meet you' to you, you can reply:</p><ul><li>Nice to meet you too.</li></ul><p>These phrases are used very often, so learning them exactly as they are will help you sound natural.</p><p>By the end of this lesson, you'll be able to introduce yourself and respond when someone introduces themselves to you.</p>",
+      "examples": ["A: Hi, I'm Priya. B: Hello, I'm Marco. Nice to meet you.", "A: What's your name? B: I'm Felix.", "A: Nice to meet you. B: Nice to meet you too."],
+      "commonMistakes": ["When asked 'What's your name?', don't just say your name. Say 'My name is Felix' or 'I'm Felix' for a more natural response."],
       "exercises": [
         {
           "title": "Choose the best response",
@@ -121,7 +118,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "functional_language.meeting_people",
-      "lessonBody": "In this lesson, you'll learn how to end a conversation naturally in English — just as important as knowing how to start one.\n\nKey phrases:\n\n• Goodbye / Bye\n• See you tomorrow.\n• See you on Monday.\n\nThese phrases are fixed and very common — using them naturally at the end of a conversation makes you sound comfortable and fluent, not just correct.\n\nBy the end of this lesson, you'll be able to end a conversation smoothly and mention when you'll see the person again.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to end a conversation naturally in English — just as important as knowing how to start one.</p>\n<p><strong>Key phrases:</strong></p>\n<ul>\n<li>Goodbye / Bye</li>\n<li>See you tomorrow.</li>\n<li>See you on Monday.</li>\n</ul>\n<p>These phrases are fixed and very common — using them naturally at the end of a conversation makes you sound comfortable and fluent, not just correct.</p>\n<p>By the end of this lesson, you&#39;ll be able to end a conversation smoothly and mention when you&#39;ll see the person again.</p>",
       "examples": ["A: Bye! See you tomorrow. B: Bye!", "A: See you on Friday. B: OK, see you then."],
       "commonMistakes": ["'Goodbye' and 'Bye' both work, but don't mix them with 'Hello' at the end of a conversation."],
       "exercises": [
@@ -153,7 +150,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 1,
       "parentKey": "functional_language.everyday_transactions",
-      "lessonBody": "In this lesson, you'll learn how to ask someone to spell a word or name, and how to spell your own name out loud — something you'll need constantly for forms, bookings, and phone calls.\n\nKey phrases:\n\n• How do you spell that?\n• Can you spell your last name, please?\n\nAnswers are given letter by letter, e.g. \"W-A-L-K-E-R\" — never as a whole word.\n\nBy the end of this lesson, you'll be able to spell your own name clearly and ask someone else to spell theirs.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to ask someone to spell a word or name, and how to spell your own name out loud — something you&#39;ll need constantly for forms, bookings, and phone calls.</p>\n<p><strong>Key phrases:</strong></p>\n<ul>\n<li>How do you spell that?</li>\n<li>Can you spell your last name, please?</li>\n</ul>\n<p>Answers are given letter by letter, e.g. &quot;W-A-L-K-E-R&quot; — never as a whole word.</p>\n<p>By the end of this lesson, you&#39;ll be able to spell your own name clearly and ask someone else to spell theirs.</p>",
       "examples": ["A: How do you spell your last name? B: It's W-A-L-K-E-R.", "A: Sorry, can you spell that, please? B: Sure, it's M-A-R-C-O."],
       "commonMistakes": ["Say letters one at a time when spelling, not as a whole word.", "'How do you spell it?' is more natural than 'What is the spelling?' in everyday speech."],
       "exercises": [
@@ -181,13 +178,13 @@
     },
     {
       "key": "functional_language.everyday_transactions.service_requests",
-      "title": "Service requests (hotels and restaurants)",
+      "title": "Service Requests: Hotels & Restaurants",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "functional_language.everyday_transactions",
-      "lessonBody": "In this lesson, you'll learn the fixed phrases used for common service situations, like checking into a hotel or being seated at a restaurant — practical, real-world English you'll use while traveling or eating out.\n\nKey phrases:\n\n• I have a reservation.\n• A table for two, please.\n• Can I have the check, please?\n\nStaff often reply with short, fixed phrases too, like \"Sure,\" \"Right this way,\" or \"Just a moment.\"\n\nBy the end of this lesson, you'll be able to check into a hotel and order a table at a restaurant with confidence.",
-      "examples": ["A: I have a reservation. My name's Aliyah Reed. B: Let me check... Yes, you're in room 214.", "A: A table for two, please. B: Right this way."],
-      "commonMistakes": ["'I have a reservation' is more natural than 'I reserved' when checking in.", "'A table for two, please' doesn't need a full sentence like 'I want a table for two.'"],
+      "lessonBody": "<p>In this lesson, you'll learn useful phrases for common service situations, like checking into a hotel or ordering at a restaurant. These are practical, real-world English phrases you'll use while traveling or eating out. By the end of this lesson, you'll be able to make service requests at a hotel and a restaurant with confidence.</p>",
+      "examples": ["Guest: I have a reservation. My name's Aliyah Reed.; Staff: Let me check... Yes, you're in room 214.", "Guest: A table for two, please.; Staff: Right this way."],
+      "commonMistakes": ["'I have a reservation' is more natural than 'I reserved' when checking into a hotel because it refers to an existing booking.", "'A table for two, please' is a polite and direct request, making a full sentence like 'I want a table for two' unnecessary and less common in this context."],
       "exercises": [
         {
           "title": "Complete the exchange",
@@ -212,13 +209,13 @@
     },
     {
       "key": "functional_language.everyday_transactions.understanding_prices",
-      "title": "Understanding and asking about prices",
+      "title": "Asking About and Understanding Prices",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "functional_language.everyday_transactions",
-      "lessonBody": "In this lesson, you'll learn how to read and say prices in different currencies, and how to ask how much something costs — a skill you'll need in almost any store or market.\n\nSaying prices:\n\n• £12.75 — twelve pounds seventy-five\n• €15.99 — fifteen euros ninety-nine\n• $50.19 — fifty dollars and nineteen cents\n• 60p / 60 cents — sixty pence / sixty cents\n\nAsking the price:\n\n• How much is it? (one thing)\n• How much are they/these/those? (more than one thing)\n\nBy the end of this lesson, you'll be able to ask the price of something and understand the answer, in pounds, euros, or dollars.",
-      "examples": ["How much is this mug? It's twelve dollars fifty.", "How much are these key chains? They're eight euros twenty.", "That's five pounds thirty-five, please."],
-      "commonMistakes": ["Use 'is' for one thing and 'are' for more than one: 'How much are this?' is wrong — say 'How much is this?'", "Don't drop the currency word when speaking: say 'twelve dollars fifty', not just 'twelve fifty', unless the currency is already clear from context."],
+      "lessonBody": "<p>In this lesson, you'll learn how to understand and ask about prices in different currencies. This is a useful skill for shopping in any store or market.</p><p>You will also learn how to say prices clearly and understand the amount when someone tells you the price.</p>",
+      "examples": ["How much is this mug? It's twelve dollars fifty.", "How much are these keychains? They're eight euros twenty.", "That's five pounds thirty-five, please."],
+      "commonMistakes": ["Remember to use 'is' for one item and 'are' for more than one item. For example, say 'How much is this?' not 'How much are this?'.", "Always say the currency name with the price, like 'twelve dollars fifty' or 'sixty pence'. Don't just say 'twelve fifty' unless the currency is already very clear from the situation."],
       "exercises": [
         {
           "title": "Match the price to the words",
@@ -245,13 +242,13 @@
     },
     {
       "key": "functional_language.everyday_transactions.ordering_food",
-      "title": "Ordering food and drink",
+      "title": "Ordering Food and Drink Politely",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "functional_language.everyday_transactions",
-      "lessonBody": "In this lesson, you'll learn the fixed phrases used to order food and drink at a counter or café — practical language you'll use whenever you buy lunch or a snack.\n\nOrdering:\n\n• Can I have a [item], please?\n• And a [drink], please.\n\nServer follow-up questions and typical answers:\n\n• Anything else? — No, thanks. / And a coffee, please.\n• Ice and lemon? — Yes, please. / No, thanks.\n• How much is it? — That's [price].\n\nWhen you're handed your order, the server often says 'Here you are' or 'Here you go'; you can respond 'Thanks'.\n\nBy the end of this lesson, you'll be able to order food and a drink, answer follow-up questions, and pay with confidence.",
-      "examples": ["Can I have a cheese sandwich, please? And a coffee, please.", "Anything else? No, thanks. How much is it?", "Here you are. Thanks!"],
-      "commonMistakes": ["'Can I have...?' is more natural than 'I want...' when ordering politely.", "Answer 'Anything else?' with 'No, thanks' or a new item — not just 'No'."],
+      "lessonBody": "<p>In this lesson, you'll learn polite phrases for ordering food and drink at a counter or café. This is practical language you'll use often when buying lunch or a snack.</p><p><strong>Ordering Phrases:</strong></p><ul><li>Can I have a [item], please?</li><li>Can I get a [item], please?</li><li>And a [drink], please.</li></ul><p><strong>Typical Server Questions and Your Answers:</strong></p><ul><li>Anything else? — No, thanks. (If you don't want anything else)</li><li>Anything else? — And a [new item], please. (If you want something else)</li><li>Ice and lemon? — Yes, please. / No, thanks.</li><li>How much is it? — That's [price].</li></ul><p>When the server gives you your order, they might say 'Here you are' or 'Here you go'. A simple 'Thanks' is a good reply.</p><p><strong>Pronunciation Tip:</strong> Notice how our voice goes up slightly at the end of a question like 'Anything else?' or 'Ice and lemon?'. For requests like 'Can I have a coffee, please?', your voice often goes down at the end.</p><p>By the end of this lesson, you'll be able to order food and drink confidently using natural-sounding phrases.</p>",
+      "examples": ["Can I have a cheese sandwich, please?", "Can I get a water, please?", "And a coffee, please.", "Anything else? No, thanks.", "How much is it? That's three pounds.", "Here you are. Thanks!"],
+      "commonMistakes": ["'Can I have...?' or 'Can I get...?' are more polite than 'I want...' when ordering.", "When asked 'Anything else?', remember to say 'No, thanks' if finished, or add another item like 'And a croissant, please'."],
       "exercises": [
         {
           "title": "Complete the order",
@@ -281,7 +278,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "functional_language.time_and_arrangements",
-      "lessonBody": "In this lesson, you'll learn the fixed phrases for asking and telling the time in conversation, plus how to react politely when you're late for something.\n\nAsking and telling the time:\n\n• What time is it? — It's a quarter to eight.\n• What time's your train/meeting? — At seven forty-seven.\n\nTalking about lateness:\n\n• You need to hurry! You only have two minutes.\n• I'm sorry I'm late. / I'm really sorry.\n• Don't worry.\n• You're an hour late.\n\nBy the end of this lesson, you'll be able to ask what time it is, tell someone the time, and apologize naturally if you're running late.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn the fixed phrases for asking and telling the time in conversation, plus how to react politely when you&#39;re late for something.</p>\n<p><strong>Asking and telling the time:</strong></p>\n<ul>\n<li>What time is it? — It&#39;s a quarter to eight.</li>\n<li>What time&#39;s your train/meeting? — At seven forty-seven.</li>\n</ul>\n<p><strong>Talking about lateness:</strong></p>\n<ul>\n<li>You need to hurry! You only have two minutes.</li>\n<li>I&#39;m sorry I&#39;m late. / I&#39;m really sorry.</li>\n<li>Don&#39;t worry.</li>\n<li>You&#39;re an hour late.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to ask what time it is, tell someone the time, and apologize naturally if you&#39;re running late.</p>",
       "examples": ["Excuse me, what time is it? It's eleven o'clock.", "You need to hurry! Your train leaves in two minutes.", "I'm really sorry I'm late. — Don't worry."],
       "commonMistakes": ["'What time is it?' asks for the current time; 'What time's your train?' asks about a scheduled time — don't mix them up.", "'Don't worry' is the natural response to an apology — 'no problem' is fine too, but don't say 'don't sorry'."],
       "exercises": [
@@ -313,7 +310,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "functional_language.time_and_arrangements",
-      "lessonBody": "In this lesson, you'll learn how to ask for and say today's date — needed for appointments, forms, and everyday conversation.\n\nAsking the date:\n\n• What's the date today? — I think it's the second of June. / It's June second.\n• Are you sure? — No, definitely the third.\n\nWriting a date:\n\n• You say: April first → You write: April 1st / April 1 / 4/1\n\nNote: American English usually says 'June second' (month + ordinal); British English says 'the second of June' (the + ordinal + of + month).\n\nBy the end of this lesson, you'll be able to ask for, say, and write dates confidently, and double-check a date if you're unsure.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to ask for and say today&#39;s date — needed for appointments, forms, and everyday conversation.</p>\n<p><strong>Asking the date:</strong></p>\n<ul>\n<li>What&#39;s the date today? — I think it&#39;s the second of June. / It&#39;s June second.</li>\n<li>Are you sure? — No, definitely the third.</li>\n</ul>\n<p><strong>Writing a date:</strong></p>\n<ul>\n<li>You say: April first → You write: April 1st / April 1 / 4/1</li>\n</ul>\n<p>Note: American English usually says &#39;June second&#39; (month + ordinal); British English says &#39;the second of June&#39; (the + ordinal + of + month).</p>\n<p>By the end of this lesson, you&#39;ll be able to ask for, say, and write dates confidently, and double-check a date if you&#39;re unsure.</p>",
       "examples": ["What's the date today? It's May fourth.", "Are you sure? Yes, definitely the ninth.", "Her birthday is September twenty-second."],
       "commonMistakes": ["Don't say a date as a plain number: 'It's two June' is not natural — say 'It's June second' or 'the second of June'.", "Don't forget dates use ordinal numbers (first, second, third), not cardinal numbers (one, two, three)."],
       "exercises": [
@@ -341,13 +338,13 @@
     },
     {
       "key": "functional_language.time_and_arrangements.talking_on_the_phone",
-      "title": "Talking on the phone",
+      "title": "Starting Phone Calls",
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "functional_language.time_and_arrangements",
-      "lessonBody": "In this lesson, you'll learn the fixed phrases for starting a phone call, confirming who you're speaking to, and arranging to talk again — useful for both personal and work calls.\n\nStarting a call:\n\n• Is this Jenny? (American English) / Is that Jenny? (British English)\n• Yes. Who's this? (American) / Yes. Who's that? (British)\n\nExplaining why you're calling and arranging a follow-up:\n\n• We need to talk about your trip to London.\n• Call me on Monday at work.\n• Talk to you on Tuesday.\n\nBy the end of this lesson, you'll be able to start a phone call naturally, confirm who you're speaking to, and arrange a time to talk again.",
-      "examples": ["Is this Jenny? Yes. Who's this?", "We need to talk about the schedule.", "Call me on Monday at work. Talk to you then."],
-      "commonMistakes": ["American English uses 'this' for phone calls ('Is this...?'); British English uses 'that' ('Is that...?') — both are correct in their own variety.", "Don't say 'Who are you?' on the phone — it sounds rude; 'Who's this?'/'Who's that?' is the polite phone-specific phrase."],
+      "lessonBody": "<p>In this lesson, you'll learn phrases for starting phone calls, checking who you're speaking to, and arranging to talk again. These phrases are useful for personal and work calls.</p><p><strong>Starting a call and asking for someone:</strong></p><ul><li>Can I speak to [name], please? (Very common and polite for both personal and work calls)</li><li>Is this [name]? (Also used, especially in American English)</li><li>Is that [name]? (Also used, especially in British English)</li></ul><p><strong>Checking who is calling (if they didn't give their name):</strong></p><ul><li>Who's this?</li><li>Who's that?</li></ul><p><strong>Explaining why you're calling and arranging a follow-up:</strong></p><ul><li>I'm calling about...</li><li>We need to talk about the schedule.</li><li>Can we talk on Monday?</li><li>Let's talk on Tuesday.</li></ul><p>By the end of this lesson, you'll be able to start a phone call, politely ask for the person you want to speak to, confirm who is calling, and arrange a time to talk again.</p>",
+      "examples": ["Hello, can I speak to Sarah, please?", "Yes. Who's this?", "Hi, it's John. I'm calling about the new project.", "Can we talk on Monday?", "Yes, let's talk then."],
+      "commonMistakes": ["Don't say 'Who are you?' on the phone. It can sound rude.", "Use 'Who's this?' or 'Who's that?' to politely ask who is calling.", "When starting a call, 'Can I speak to [name], please?' is often more polite than directly asking 'Is this [name]?'."],
       "exercises": [
         {
           "title": "Complete the phone call",
@@ -373,13 +370,13 @@
     },
     {
       "key": "functional_language.invitations_and_offers.offering_food_and_drink",
-      "title": "Offering food and drink",
+      "title": "Offering Food and Drink",
       "cefrLevel": "A1",
       "difficultyBand": 2,
       "parentKey": "functional_language.invitations_and_offers",
-      "lessonBody": "In this lesson, you'll learn the fixed phrases for offering someone food or drink, and for saying what you'd like.\n\nOffering:\n\n• Would you like a burger? / Would you like a coffee?\n• How about a sandwich?\n\nAccepting or declining:\n\n• Yes, please. / No, thanks.\n\nSaying what you'd like:\n\n• I'd like a coffee, please. (I'd like = I would like)\n\nBy the end of this lesson, you'll be able to offer someone food or drink, and say clearly what you'd like yourself.",
-      "examples": ["Would you like a coffee? Yes, please.", "How about a sandwich? No, thanks, I'm not hungry.", "I'd like a burger and a soda, please."],
-      "commonMistakes": ["'Would you like' is much more polite than 'Do you want' for offering — use it especially with people you don't know well.", "'I'd like' is followed by a noun, not a full sentence: 'I'd like I have a coffee' is wrong — say 'I'd like a coffee'."],
+      "lessonBody": "<p>In this lesson, you'll learn useful phrases for offering food or drink to someone, and for saying what you want.</p><p><strong>Offering something:</strong></p><ul><li>Would you like a [food/drink]?</li><li>How about a [food/drink]?</li></ul><p><strong>Accepting or declining:</strong></p><ul><li>Yes, please.</li><li>No, thanks.</li></ul><p><strong>Saying what you'd like:</strong></p><ul><li>I'd like a [food/drink], please. (I'd like = I would like)</li></ul>",
+      "examples": ["Would you like a cup of tea? Yes, please.", "How about a cookie? No, thanks, I'm full.", "I'd like a glass of water, please."],
+      "commonMistakes": ["'Would you like' is more polite than 'Do you want'. Use 'Would you like' with people you don't know well.", "Remember that 'I'd like' is usually followed by a noun phrase (e.g., 'I'd like a coffee'), not a full sentence."],
       "exercises": [
         {
           "title": "Choose the best response",
@@ -409,7 +406,7 @@
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "functional_language.invitations_and_offers",
-      "lessonBody": "In this lesson, you'll learn how to invite someone to do something, and how to accept or politely decline an invitation.\n\nInviting:\n\n• Would you like to come to the match with me?\n• Would you like to come to a party at my house?\n\nAccepting:\n\n• Yeah, I'd love to. Thanks.\n\nDeclining politely:\n\n• Sorry, I can't. I'm busy on Saturday night.\n\nArranging details:\n\n• Let's meet at half past three. See you there.\n\nBy the end of this lesson, you'll be able to invite someone to an event, respond to an invitation, and arrange a time and place to meet.",
+      "lessonBody": "<p>In this lesson, you&#39;ll learn how to invite someone to do something, and how to accept or politely decline an invitation.</p>\n<p><strong>Inviting:</strong></p>\n<ul>\n<li>Would you like to come to the match with me?</li>\n<li>Would you like to come to a party at my house?</li>\n</ul>\n<p><strong>Accepting:</strong></p>\n<ul>\n<li>Yeah, I&#39;d love to. Thanks.</li>\n</ul>\n<p><strong>Declining politely:</strong></p>\n<ul>\n<li>Sorry, I can&#39;t. I&#39;m busy on Saturday night.</li>\n</ul>\n<p><strong>Arranging details:</strong></p>\n<ul>\n<li>Let&#39;s meet at half past three. See you there.</li>\n</ul>\n<p>By the end of this lesson, you&#39;ll be able to invite someone to an event, respond to an invitation, and arrange a time and place to meet.</p>",
       "examples": ["Would you like to come to the movies? Yeah, I'd love to.", "Would you like to come to a party? Sorry, I can't. I'm busy.", "Let's meet at the entrance at 8:00. See you there."],
       "commonMistakes": ["'Would you like to' + base verb, not '-ing': 'Would you like coming' is wrong — say 'Would you like to come'.", "'I'd love to' is a complete, natural response — you don't need to add 'come' again: 'I'd love to come' is also fine, but 'I'd love to' alone is very common."],
       "exercises": [
@@ -437,13 +434,13 @@
     },
     {
       "key": "functional_language.directions.asking_for_directions",
-      "title": "Asking for directions politely",
+      "title": "Asking for Directions Politely",
       "cefrLevel": "A1",
       "difficultyBand": 3,
       "parentKey": "functional_language.directions",
-      "lessonBody": "In this lesson, you'll learn how to politely stop a stranger and ask for directions to a place, and how to react if what you're looking for doesn't work.\n\nAsking:\n\n• Excuse me, is there a bank near here?\n• Sorry, where is that?\n\nWhen something isn't working:\n\n• Excuse me, this cash machine isn't working.\n\nResponding to help:\n\n• Thanks very much. / Thank you.\n\nBy the end of this lesson, you'll be able to politely ask a stranger for directions to a place you need, and thank them properly.",
-      "examples": ["Excuse me, is there a bank near here?", "Sorry, where is that?", "Thanks very much for your help."],
-      "commonMistakes": ["Always start with 'Excuse me' when approaching a stranger — starting directly with the question can sound abrupt.", "'Thanks very much' is warmer than a plain 'Thanks' — use it when someone has really helped you."],
+      "lessonBody": "<p>In this lesson, you'll learn how to politely ask a stranger for directions to a place. You'll also learn how to say thank you when someone helps you.</p><p><strong>To ask for directions:</strong></p><ul><li>Excuse me, is there a [place] near here?</li><li>Excuse me, where is the [place]?</li><li>Sorry, how do I get to the [place]?</li></ul><p><strong>To understand directions:</strong></p><ul><li>Go straight ahead.</li><li>Turn left at the [landmark].</li><li>Turn right at the [landmark].</li></ul><p><strong>When you receive help:</strong></p><ul><li>Thank you.</li><li>Thanks very much.</li></ul>",
+      "examples": ["Excuse me, is there a post office near here?", "Excuse me, where is the train station?", "Sorry, how do I get to the museum?", "Go straight ahead.", "Turn left at the bank.", "Thank you."],
+      "commonMistakes": ["Always start with 'Excuse me' or 'Sorry' when approaching a stranger. Starting directly with a question can sound abrupt."],
       "exercises": [
         {
           "title": "Complete the request",
@@ -468,13 +465,13 @@
     },
     {
       "key": "functional_language.directions.giving_directions",
-      "title": "Giving directions",
+      "title": "Giving Directions: Simple Phrases",
       "cefrLevel": "A1",
       "difficultyBand": 4,
       "parentKey": "functional_language.directions",
-      "lessonBody": "In this lesson, you'll learn the fixed phrases for giving someone directions to a place — turning your location vocabulary into clear step-by-step instructions.\n\nGiving directions:\n\n• Turn left. / Turn right. / Go straight ahead.\n• Turn left when you leave the station.\n• Go straight for a bit, then turn right.\n\nDescribing the final location:\n\n• It's on the corner of King Street and East Road.\n• It's on the right.\n\nBy the end of this lesson, you'll be able to give someone clear, step-by-step directions to a nearby place.",
-      "examples": ["Turn left, and it's on the right.", "Go straight ahead, then turn right at the bank.", "It's on the corner of Main Street and King Street."],
-      "commonMistakes": ["'Straight ahead' (American English) and 'straight on' (British English) mean the same thing.", "Give directions as a clear sequence of short steps — don't combine too many turns into one long sentence."],
+      "lessonBody": "<p>In this lesson, you'll learn simple phrases for giving someone directions to a place. We'll turn location vocabulary into clear, step-by-step instructions.</p>\n<p><strong>Giving Directions:</strong></p>\n<ul>\n<li>Turn left.</li>\n<li>Turn right.</li>\n<li>Go straight ahead.</li>\n</ul>\n<p><strong>Describing the Final Location:</strong></p>\n<ul>\n<li>It's on the corner of [Street Name 1] and [Street Name 2].</li>\n<li>It's on the right. / It's on the left.</li>\n<li>You can't miss it!</li>\n</ul>",
+      "examples": ["Turn left at the traffic lights, and it's on the right.", "Go straight ahead, then turn right at the bank.", "It's on the corner of Main Street and King Street. You can't miss it!"],
+      "commonMistakes": ["'Straight ahead' is common in American English, while 'straight on' is common in British English. Both mean to go forward.", "Give directions as a clear sequence of short steps. Don't combine too many instructions into one long sentence."],
       "exercises": [
         {
           "title": "Put the directions in order",

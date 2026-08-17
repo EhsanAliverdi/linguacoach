@@ -50,7 +50,7 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
         _logger = logger;
     }
 
-    public async Task<LessonAiReviewResult> ReviewAsync(Guid lessonId, CancellationToken ct = default)
+    public async Task<LessonAiReviewResult> ReviewAsync(Guid lessonId, Guid? exercisesLessonId = null, CancellationToken ct = default)
     {
         var lesson = await _db.Lessons.FirstOrDefaultAsync(l => l.Id == lessonId, ct)
             ?? throw new LessonAiReviewException("This Lesson no longer exists.");
@@ -59,7 +59,7 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
         var images = await AiImageExtractionHelper.LoadImageAttachmentsFromLessonMediaAsync(
             _storage, ImageSrcs(blocks), _logger, ct);
         var exercises = (await _db.Exercises
-            .Where(e => e.LessonId == lessonId && !e.IsArchived)
+            .Where(e => e.LessonId == (exercisesLessonId ?? lessonId) && !e.IsArchived)
             .Select(e => new { e.Title, e.ActivityType, e.Description, e.FormSchemaJson })
             .ToListAsync(ct))
             .Select(e => new { e.Title, e.ActivityType, e.Description, Instructions = FormIoInstructionsExtractor.Extract(e.FormSchemaJson) })
@@ -212,6 +212,13 @@ public sealed class LessonAiReviewService : ILessonAiReviewService
             if (firstNewline > 0 && lastFence > firstNewline)
                 cleaned = cleaned[(firstNewline + 1)..lastFence].Trim();
         }
+
+        // Gemini occasionally writes a JS-style escaped apostrophe (\') inside a string value
+        // (e.g. "don\'t") — not a valid JSON escape (JSON only allows \" \\ \/ \b \f \n \r \t
+        // \uXXXX), which JsonDocument.Parse rejects outright. A backslash immediately followed by
+        // an apostrophe never has any other valid meaning in JSON, so unescaping it in place is
+        // safe and recovers an otherwise well-formed response instead of failing the whole review.
+        cleaned = cleaned.Replace("\\'", "'");
         return cleaned;
     }
 }
