@@ -91,6 +91,13 @@
               </span>
             }
           }
+          @case ('manuallyReviewed') {
+            @if ($any(row).manuallyReviewed) {
+              <sp-admin-badge tone="success" appearance="soft">✓ Reviewed</sp-admin-badge>
+            } @else {
+              <span class="sp-admin-text-muted">—</span>
+            }
+          }
           @case ('createdAt') { {{ $any(row).createdAt | date:'short' }} }
           @case ('actions') {
             <span (click)="$event.stopPropagation()">

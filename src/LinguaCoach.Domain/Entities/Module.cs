@@ -80,6 +80,11 @@ public sealed class Module : BaseEntity
     /// keep resolving; archiving never deletes the row).</summary>
     public bool IsArchived { get; private set; }
 
+    /// <summary>Admin-facing "manually reviewed" flag — independent of <see cref="ReviewStatus"/>
+    /// (the approve/reject workflow) and <see cref="AiReviewVerdict"/> (the AI Review outcome).
+    /// Defaults false; only an explicit admin action via <see cref="SetManuallyReviewed"/> sets it.</summary>
+    public bool ManuallyReviewed { get; private set; }
+
     private Module() { }
 
     public Module(
@@ -214,6 +219,15 @@ public sealed class Module : BaseEntity
     public void Unarchive()
     {
         IsArchived = false;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Sets/clears the admin "manually reviewed" flag. Deliberately not gated on
+    /// <see cref="ReviewStatus"/> — it's independent tracking, not part of the approve/reject
+    /// workflow.</summary>
+    public void SetManuallyReviewed(bool value)
+    {
+        ManuallyReviewed = value;
         UpdatedAtUtc = DateTime.UtcNow;
     }
 

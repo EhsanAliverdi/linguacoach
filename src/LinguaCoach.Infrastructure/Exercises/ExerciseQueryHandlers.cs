@@ -37,6 +37,8 @@ public sealed class AdminExerciseListQueryHandler : IAdminExerciseListQuery
             filtered = filtered.Where(a => a.DifficultyBand == query.DifficultyBand.Value);
         if (query.LessonId.HasValue)
             filtered = filtered.Where(a => a.LessonId == query.LessonId.Value);
+        if (query.ManuallyReviewed.HasValue)
+            filtered = filtered.Where(a => a.ManuallyReviewed == query.ManuallyReviewed.Value);
         if (!string.IsNullOrWhiteSpace(query.ContextTag))
         {
             var needle = TagNeedle(query.ContextTag);

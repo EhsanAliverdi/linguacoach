@@ -44,6 +44,7 @@ internal sealed class LessonConfiguration : IEntityTypeConfiguration<Lesson>
         builder.Property(e => e.RejectionReason).HasColumnName("rejection_reason");
         builder.Property(e => e.ReviewNotes).HasColumnName("review_notes");
         builder.Property(e => e.IsArchived).HasColumnName("is_archived").IsRequired().HasDefaultValue(false);
+        builder.Property(e => e.ManuallyReviewed).HasColumnName("manually_reviewed").IsRequired().HasDefaultValue(false);
         builder.Property(e => e.SkillGraphNodeId).HasColumnName("skill_graph_node_id");
 
         builder.Property(e => e.AiReviewVerdict).HasColumnName("ai_review_verdict").HasMaxLength(32);

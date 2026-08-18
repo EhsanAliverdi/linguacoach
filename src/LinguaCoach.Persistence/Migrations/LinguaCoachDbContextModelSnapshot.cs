@@ -1207,6 +1207,12 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("lesson_id");
 
+                    b.Property<bool>("ManuallyReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("manually_reviewed");
+
                     b.Property<string>("PatternKey")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
@@ -1687,6 +1693,12 @@ namespace LinguaCoach.Persistence.Migrations
                     b.Property<long?>("DurationMs")
                         .HasColumnType("bigint")
                         .HasColumnName("duration_ms");
+
+                    b.Property<bool>("ManuallyReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("manually_reviewed");
 
                     b.Property<string>("MediaType")
                         .IsRequired()
@@ -3422,6 +3434,12 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_archived");
 
+                    b.Property<bool>("ManuallyReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("manually_reviewed");
+
                     b.Property<DateTimeOffset?>("RejectedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("rejected_at_utc");
@@ -3843,6 +3861,12 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_archived");
+
+                    b.Property<bool>("ManuallyReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("manually_reviewed");
 
                     b.Property<DateTimeOffset?>("RejectedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -5476,6 +5500,12 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("key");
+
+                    b.Property<bool>("ManuallyReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("manually_reviewed");
 
                     b.Property<string>("NodeType")
                         .HasMaxLength(32)

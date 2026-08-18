@@ -18,6 +18,10 @@ public interface IGeneratedMediaAssetService
     /// Idempotent. Returns null if the asset does not exist.</summary>
     Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Sets/clears the admin "manually reviewed" flag. Returns null if the asset does not
+    /// exist.</summary>
+    Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default);
+
     /// <summary>Lists generated assets, most recent first — backs the Media Library admin page.</summary>
     Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(
         string? mediaType = null, CancellationToken ct = default);
@@ -144,7 +148,8 @@ public sealed record GeneratedMediaAssetDto(
     long? DurationMs,
     string Status,
     DateTime CreatedAt,
-    string? Content = null);
+    string? Content = null,
+    bool ManuallyReviewed = false);
 
 /// <summary>Thrown when the underlying AI provider fails to generate media (bad prompt, no API
 /// key configured, provider error, etc.) — mirrors <c>LessonMediaValidationException</c>'s role

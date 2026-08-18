@@ -57,6 +57,7 @@ internal sealed class ExerciseConfiguration : IEntityTypeConfiguration<Exercise>
         builder.Property(e => e.AiReviewModel).HasColumnName("ai_review_model").HasMaxLength(100);
 
         builder.Property(e => e.IsArchived).HasColumnName("is_archived").IsRequired().HasDefaultValue(false);
+        builder.Property(e => e.ManuallyReviewed).HasColumnName("manually_reviewed").IsRequired().HasDefaultValue(false);
 
         // No FK constraint to lessons — Lesson has no delete path today, and keeping this
         // a soft reference (like ResourceCandidate.PublishedEntityId) avoids coupling Activity

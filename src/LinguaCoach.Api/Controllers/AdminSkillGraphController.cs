@@ -136,6 +136,7 @@ public sealed class AdminSkillGraphController : ControllerBase
         // Skill Graph rebuild Phase 4 (2026-07-27, user follow-up) — "Has children" filter for the
         // Nodes tree table's toolbar: true = containers only, false = leaves/standalone only.
         [FromQuery] bool? hasChildren = null,
+        [FromQuery] bool? manuallyReviewed = null,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 25, CancellationToken ct = default)
     {
         page = Math.Max(1, page);
@@ -157,6 +158,8 @@ public sealed class AdminSkillGraphController : ControllerBase
         }
         if (!string.IsNullOrWhiteSpace(reviewStatus) && Enum.TryParse<AdminReviewStatus>(reviewStatus, true, out var status))
             query = query.Where(n => n.ReviewStatus == status);
+        if (manuallyReviewed is not null)
+            query = query.Where(n => n.ManuallyReviewed == manuallyReviewed.Value);
         // Phase 6.1 — free-text title/description search + ContextTag/FocusTag filters (the Nodes
         // list previously only filtered on CEFR/skill/status). Tags are stored as a JSON string
         // array (ContextTagsJson/FocusTagsJson, not a jsonb column), so a tag filter is a plain
@@ -186,7 +189,7 @@ public sealed class AdminSkillGraphController : ControllerBase
             {
                 n.Id, n.Key, n.Title, n.Description, n.CefrLevel, n.Skill, n.Subskill,
                 n.DifficultyBand, n.ReviewStatus, n.IsActive, n.RejectionReason, n.CreatedAt,
-                n.ContextTagsJson, n.FocusTagsJson, n.ParentNodeId,
+                n.ContextTagsJson, n.FocusTagsJson, n.ParentNodeId, n.ManuallyReviewed,
             })
             .ToListAsync(ct);
 
@@ -217,6 +220,7 @@ public sealed class AdminSkillGraphController : ControllerBase
             LinkedModuleCount = linkCounts.GetValueOrDefault(n.Id, 0),
             n.ParentNodeId,
             ChildCount = childCounts.GetValueOrDefault(n.Id, 0),
+            n.ManuallyReviewed,
         });
 
         return Ok(new
@@ -419,7 +423,20 @@ public sealed class AdminSkillGraphController : ControllerBase
             node.CefrSource,
             node.NodeType,
             node.RoutingEligible,
+            node.ManuallyReviewed,
         });
+    }
+
+    // PATCH api/admin/skill-graph/nodes/{id}/manually-reviewed  { value }
+    [HttpPatch("nodes/{id:guid}/manually-reviewed")]
+    public async Task<IActionResult> SetNodeManuallyReviewed(Guid id, [FromBody] SetSkillGraphNodeManuallyReviewedRequest request, CancellationToken ct)
+    {
+        var node = await _db.SkillGraphNodes.FirstOrDefaultAsync(n => n.Id == id, ct);
+        if (node is null) return NotFound();
+
+        node.SetManuallyReviewed(request.Value);
+        await _db.SaveChangesAsync(ct);
+        return Ok(new { node.Id, node.ManuallyReviewed });
     }
 
     /// <summary>Container/leaf hierarchy (2026-07-24) — sets or clears this node's container. Own
@@ -1719,6 +1736,7 @@ public sealed record UpdateSkillGraphNodeRequest(
 /// <summary>Container/leaf hierarchy (2026-07-24) — null clears the node's parent (promotes it to
 /// a standalone/container node); a Guid sets/changes it.</summary>
 public sealed record AssignSkillGraphParentRequest(Guid? ParentNodeId);
+public sealed record SetSkillGraphNodeManuallyReviewedRequest(bool Value);
 
 public sealed record AddSkillGraphPrerequisiteRequest(Guid PrerequisiteNodeId);
 

@@ -125,6 +125,19 @@
       </sp-admin-card>
 
       <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+        <sp-admin-section-header slot="header" title="Review" />
+        <div style="padding: 20px;">
+          <sp-admin-form-field label="Manually reviewed" size="sm">
+            <sp-admin-toggle
+              [checked]="media.manuallyReviewed"
+              [loading]="manuallyReviewedSaving()"
+              (changed)="setManuallyReviewed($event)"
+            />
+          </sp-admin-form-field>
+        </div>
+      </sp-admin-card>
+
+      <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
         <sp-admin-section-header slot="header" title="Used in Lessons" />
         <div style="padding: 20px;">
           @if (usagesLoading()) {

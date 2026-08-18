@@ -32,7 +32,7 @@ export class AdminLessonService {
   list(
     page: number, pageSize: number, status?: string, cefrLevel?: string, skill?: string, subskill?: string,
     contextTag?: string, focusTag?: string, difficultyBand?: number, search?: string,
-    resourceType?: string, resourceId?: string,
+    resourceType?: string, resourceId?: string, manuallyReviewed?: boolean,
   ): Observable<LessonListResult> {
     let params = new HttpParams().set('page', page).set('pageSize', pageSize);
     if (status && status !== 'all') params = params.set('status', status);
@@ -45,6 +45,7 @@ export class AdminLessonService {
     if (search) params = params.set('search', search);
     if (resourceType) params = params.set('resourceType', resourceType);
     if (resourceId) params = params.set('resourceId', resourceId);
+    if (manuallyReviewed !== undefined && manuallyReviewed !== null) params = params.set('manuallyReviewed', manuallyReviewed);
     return this.http.get<LessonListResult>(this.base, { params });
   }
 
@@ -74,6 +75,10 @@ export class AdminLessonService {
 
   reject(id: string, reason: string): Observable<LessonDto> {
     return this.http.post<LessonDto>(`${this.base}/${id}/reject`, { reason });
+  }
+
+  setManuallyReviewed(id: string, value: boolean): Observable<LessonDto> {
+    return this.http.patch<LessonDto>(`${this.base}/${id}/manually-reviewed`, { value });
   }
 
   archive(ids: string[]): Observable<LessonArchiveResult> {

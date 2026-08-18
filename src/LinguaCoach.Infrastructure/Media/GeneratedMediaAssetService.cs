@@ -257,6 +257,16 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         return ToDto(asset);
     }
 
+    public async Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default)
+    {
+        var asset = await _db.GeneratedMediaAssets.FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (asset is null) return null;
+
+        asset.SetManuallyReviewed(value);
+        await _db.SaveChangesAsync(ct);
+        return ToDto(asset);
+    }
+
     public async Task<GeneratedMediaAssetDto?> UpdateMetadataAsync(
         Guid id, UpdateMediaAssetRequest request, CancellationToken ct = default)
     {
@@ -583,7 +593,8 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
     private static GeneratedMediaAssetDto ToDto(GeneratedMediaAsset asset) => new(
         asset.Id, asset.MediaType.ToString(), asset.SourceText, ParseTagsJson(asset.TagsJson),
         $"/api/lesson-media/{asset.StorageKey}", asset.ContentType, asset.Provider, asset.Model,
-        asset.Voice, asset.DurationMs, asset.Status.ToString(), asset.CreatedAt, asset.Content);
+        asset.Voice, asset.DurationMs, asset.Status.ToString(), asset.CreatedAt, asset.Content,
+        asset.ManuallyReviewed);
 
     private static string AudioContentTypeToExtension(string contentType) => contentType switch
     {

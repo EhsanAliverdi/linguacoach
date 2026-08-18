@@ -185,6 +185,9 @@ public sealed class LessonPronunciationVideoGenerationServiceTests : IDisposable
         public Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default) =>
             Task.FromResult<GeneratedMediaAssetDto?>(null);
 
+        public Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default) =>
+            Task.FromResult<GeneratedMediaAssetDto?>(null);
+
         public Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(
             string? mediaType = null, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<GeneratedMediaAssetDto>>([]);

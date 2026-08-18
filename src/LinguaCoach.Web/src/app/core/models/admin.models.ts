@@ -1582,6 +1582,9 @@ export interface SkillGraphNodeListItem {
   // container itself or a standalone (non-hierarchical) node; childCount > 0 means it's a container.
   parentNodeId: string | null;
   childCount: number;
+  /** Admin-facing "manually reviewed" flag — independent of reviewStatus. Defaults false; only
+   *  an explicit admin toggle sets it. */
+  manuallyReviewed: boolean;
 }
 
 export interface SkillGraphNodeListResponse {

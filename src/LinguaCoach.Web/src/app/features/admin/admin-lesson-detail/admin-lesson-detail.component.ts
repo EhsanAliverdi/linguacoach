@@ -34,6 +34,7 @@ import {
   SpAdminTableFilter,
   SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
+  SpAdminToggleComponent,
 } from '../../../design-system/admin';
 
 function parseJsonArray(json: string | null | undefined): string[] {
@@ -105,6 +106,7 @@ interface ExerciseTypeCount {
     SpAdminTableComponent,
     SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
+    SpAdminToggleComponent,
     SpLessonStudentPreviewComponent,
     SpAdminSkillGraphNodeDetailsModalComponent,
     FormioRendererComponent,
@@ -497,6 +499,25 @@ export class AdminLessonDetailComponent implements OnInit {
     if (status === 'Rejected') return 'danger';
     if (status === 'PendingReview') return 'warning';
     return 'neutral';
+  }
+
+  manuallyReviewedSaving = signal(false);
+
+  setManuallyReviewed(value: boolean): void {
+    const item = this.item();
+    if (!item) return;
+    this.manuallyReviewedSaving.set(true);
+    this.actionError.set('');
+    this.lessonSvc.setManuallyReviewed(item.id, value).subscribe({
+      next: updated => {
+        this.manuallyReviewedSaving.set(false);
+        this.item.set(updated);
+      },
+      error: err => {
+        this.manuallyReviewedSaving.set(false);
+        this.actionError.set(err.error?.error ?? 'Could not update the manually-reviewed flag.');
+      },
+    });
   }
 
   approveSelected(): void {

@@ -17,6 +17,7 @@ import {
   SpAdminPageHeaderComponent,
   SpAdminSectionHeaderComponent,
   SpAdminTextareaComponent,
+  SpAdminToggleComponent,
 } from '../../../design-system/admin';
 import { AdminGeneratedMediaService } from '../../../core/services/admin-generated-media.service';
 import { GeneratedMediaAssetDto, ImageEditChatTurn, MediaUsageDto } from '../../../core/models/generated-media.models';
@@ -43,7 +44,7 @@ interface ChatDisplayTurn {
     SpAdminAlertComponent, SpAdminBadgeComponent, SpAdminButtonComponent, SpAdminCardComponent,
     SpAdminErrorStateComponent, SpAdminFileInputComponent, SpAdminFormFieldComponent, SpAdminInputComponent,
     SpAdminLoadingStateComponent, SpAdminPageBodyComponent, SpAdminPageHeaderComponent,
-    SpAdminSectionHeaderComponent, SpAdminTextareaComponent,
+    SpAdminSectionHeaderComponent, SpAdminTextareaComponent, SpAdminToggleComponent,
   ],
   templateUrl: './admin-media-editor.component.html',
   styleUrl: './admin-media-editor.component.css',
@@ -196,6 +197,23 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
       error: err => {
         this.savingProperties.set(false);
         this.propertiesError.set(err?.error?.error ?? 'Failed to save changes.');
+      },
+    });
+  }
+
+  // ── Manually reviewed flag ─────────────────────────────────────────────────────────
+  manuallyReviewedSaving = signal(false);
+
+  setManuallyReviewed(value: boolean): void {
+    this.manuallyReviewedSaving.set(true);
+    this.mediaSvc.setManuallyReviewed(this.id, value).subscribe({
+      next: asset => {
+        this.applyAsset(asset);
+        this.manuallyReviewedSaving.set(false);
+      },
+      error: err => {
+        this.manuallyReviewedSaving.set(false);
+        this.propertiesError.set(err?.error?.error ?? 'Failed to update the manually-reviewed flag.');
       },
     });
   }

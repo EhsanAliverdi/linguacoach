@@ -43,6 +43,7 @@ export class AdminMediaLibraryComponent implements OnInit {
   loadError = signal('');
 
   typeFilter = signal<'All' | 'Image' | 'Audio' | 'Video'>('All');
+  reviewedFilter = signal<'All' | 'Reviewed' | 'NotReviewed'>('All');
   searchTerm = signal('');
 
   readonly typeOptions = [
@@ -50,6 +51,12 @@ export class AdminMediaLibraryComponent implements OnInit {
     { value: 'Image', label: 'Image' },
     { value: 'Audio', label: 'Audio' },
     { value: 'Video', label: 'Video' },
+  ];
+
+  readonly reviewedOptions = [
+    { value: 'All', label: 'All' },
+    { value: 'Reviewed', label: 'Reviewed' },
+    { value: 'NotReviewed', label: 'Not reviewed' },
   ];
 
   generateVideoOpen = signal(false);
@@ -60,9 +67,12 @@ export class AdminMediaLibraryComponent implements OnInit {
 
   readonly filteredAssets = computed(() => {
     const type = this.typeFilter();
+    const reviewed = this.reviewedFilter();
     const term = this.searchTerm().trim().toLowerCase();
     return this.assets().filter(a => {
       if (type !== 'All' && a.mediaType !== type) return false;
+      if (reviewed === 'Reviewed' && !a.manuallyReviewed) return false;
+      if (reviewed === 'NotReviewed' && a.manuallyReviewed) return false;
       if (!term) return true;
       return a.sourceText.toLowerCase().includes(term)
         || a.tags.some(t => t.toLowerCase().includes(term));

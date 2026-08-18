@@ -43,6 +43,7 @@ internal sealed class SkillGraphNodeConfiguration : IEntityTypeConfiguration<Ski
         builder.Property(e => e.CefrSource).HasColumnName("cefr_source").HasMaxLength(50);
         builder.Property(e => e.NodeType).HasColumnName("node_type").HasConversion<string>().HasMaxLength(32);
         builder.Property(e => e.RoutingEligible).HasColumnName("routing_eligible").IsRequired().HasDefaultValue(false);
+        builder.Property(e => e.ManuallyReviewed).HasColumnName("manually_reviewed").IsRequired().HasDefaultValue(false);
 
         builder.HasIndex(e => e.Key).IsUnique().HasDatabaseName("ix_skill_graph_nodes_key");
         builder.HasIndex(e => new { e.CefrLevel, e.Skill, e.IsActive }).HasDatabaseName("ix_skill_graph_nodes_cefr_skill_active");

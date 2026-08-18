@@ -14,7 +14,7 @@ internal static class LessonMappers
         item.CreatedAt, item.UpdatedAtUtc,
         links.Select(ToLinkDto).ToList(), item.IsArchived,
         item.AiReviewVerdict, item.AiReviewFindingsJson, item.AiReviewedAtUtc,
-        item.AiReviewProvider, item.AiReviewModel, item.SkillGraphNodeId);
+        item.AiReviewProvider, item.AiReviewModel, item.SkillGraphNodeId, item.ManuallyReviewed);
 
     public static LessonResourceLinkDto ToLinkDto(LessonResourceLink link) => new(
         link.Id, link.ResourceType.ToString(), link.ResourceId, link.Role.ToString(),

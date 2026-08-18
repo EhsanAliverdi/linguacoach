@@ -131,6 +131,26 @@ public sealed class AdminRejectModuleHandler : IAdminRejectModuleHandler
     }
 }
 
+public sealed class AdminSetModuleManuallyReviewedHandler : IAdminSetModuleManuallyReviewedHandler
+{
+    private readonly LinguaCoachDbContext _db;
+
+    public AdminSetModuleManuallyReviewedHandler(LinguaCoachDbContext db) => _db = db;
+
+    public async Task<ModuleDto> HandleAsync(SetModuleManuallyReviewedCommand command, CancellationToken ct = default)
+    {
+        var module = await _db.Modules.FirstOrDefaultAsync(m => m.Id == command.Id, ct)
+            ?? throw new ModuleValidationException($"Module '{command.Id}' was not found.");
+
+        module.SetManuallyReviewed(command.Value);
+        await _db.SaveChangesAsync(ct);
+
+        var lessonLinks = await _db.ModuleLessonLinks.Where(l => l.ModuleId == module.Id).ToListAsync(ct);
+        var exerciseLinks = await _db.ModuleExerciseLinks.Where(l => l.ModuleId == module.Id).ToListAsync(ct);
+        return ModuleMappers.ToDto(module, lessonLinks, exerciseLinks);
+    }
+}
+
 /// <summary>Shared link-creation logic for <see cref="AdminCreateModuleHandler"/> and
 /// <see cref="ModuleGenerationService"/>. When <paramref name="requireApproved"/> is true (every
 /// generation entry point), a Lesson/Exercise that isn't

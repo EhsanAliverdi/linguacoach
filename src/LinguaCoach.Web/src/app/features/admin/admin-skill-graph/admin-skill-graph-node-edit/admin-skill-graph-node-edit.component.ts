@@ -22,6 +22,7 @@ import {
   SpAdminSectionCardComponent,
   SpAdminSelectComponent,
   SpAdminTextareaComponent,
+  SpAdminToggleComponent,
 } from '../../../../design-system/admin';
 import { computeGraphNeighborhood, NodeGraphPreviewEdge, NodeGraphPreviewNode, SpAdminNodeGraphPreviewComponent } from '../node-graph-preview/sp-admin-node-graph-preview.component';
 import { SpAdminNodeHierarchyModalComponent } from '../node-hierarchy-modal/sp-admin-node-hierarchy-modal.component';
@@ -69,6 +70,7 @@ interface StagedNodeRef {
     SpAdminSectionCardComponent,
     SpAdminSelectComponent,
     SpAdminTextareaComponent,
+    SpAdminToggleComponent,
     SpAdminNodeGraphPreviewComponent,
     SpAdminNodeHierarchyModalComponent,
   ],
@@ -80,6 +82,23 @@ export class AdminSkillGraphNodeEditComponent implements OnInit {
   saving = signal(false);
   error = signal('');
   item = signal<SkillGraphNodeDetail | null>(null);
+  manuallyReviewedSaving = signal(false);
+
+  setManuallyReviewed(value: boolean): void {
+    const item = this.item();
+    if (!item) return;
+    this.manuallyReviewedSaving.set(true);
+    this.api.setSkillGraphNodeManuallyReviewed(item.id, value).subscribe({
+      next: () => {
+        this.manuallyReviewedSaving.set(false);
+        this.item.set({ ...item, manuallyReviewed: value });
+      },
+      error: err => {
+        this.manuallyReviewedSaving.set(false);
+        this.error.set(err.error?.error ?? 'Could not update the manually-reviewed flag.');
+      },
+    });
+  }
 
   // ── Staged edge changes (2026-07-23) — nothing here calls the API; all of it is applied
   // together in save(). ─────────────────────────────────────────────────────────────────────────

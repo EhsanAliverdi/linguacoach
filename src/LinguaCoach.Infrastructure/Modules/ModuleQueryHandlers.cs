@@ -30,6 +30,8 @@ public sealed class AdminModuleListQueryHandler : IAdminModuleListQuery
             filtered = filtered.Where(m => m.Subskill == query.Subskill.Trim());
         if (query.DifficultyBand.HasValue)
             filtered = filtered.Where(m => m.DifficultyBand == query.DifficultyBand.Value);
+        if (query.ManuallyReviewed.HasValue)
+            filtered = filtered.Where(m => m.ManuallyReviewed == query.ManuallyReviewed.Value);
         if (!string.IsNullOrWhiteSpace(query.ContextTag))
         {
             var needle = TagNeedle(query.ContextTag);

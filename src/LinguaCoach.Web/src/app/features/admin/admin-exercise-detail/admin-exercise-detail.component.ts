@@ -30,6 +30,7 @@ import {
   SpAdminSectionHeaderComponent,
   SpAdminTaxonomyBadgeComponent,
   SpAdminTextareaComponent,
+  SpAdminToggleComponent,
 } from '../../../design-system/admin';
 
 /** One scored question, ready to render as its own card under "Answer key" — merges the backend's
@@ -243,6 +244,7 @@ function parseJsonArray(json: string | null | undefined): string[] {
     SpAdminSectionHeaderComponent,
     SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
+    SpAdminToggleComponent,
     FormioRendererComponent,
   ],
   templateUrl: './admin-exercise-detail.component.html',
@@ -364,6 +366,25 @@ export class AdminExerciseDetailComponent implements OnInit {
     if (status === 'Rejected') return 'danger';
     if (status === 'PendingReview') return 'warning';
     return 'neutral';
+  }
+
+  manuallyReviewedSaving = signal(false);
+
+  setManuallyReviewed(value: boolean): void {
+    const item = this.item();
+    if (!item) return;
+    this.manuallyReviewedSaving.set(true);
+    this.actionError.set('');
+    this.exerciseSvc.setManuallyReviewed(item.id, value).subscribe({
+      next: updated => {
+        this.manuallyReviewedSaving.set(false);
+        this.item.set(updated);
+      },
+      error: err => {
+        this.manuallyReviewedSaving.set(false);
+        this.actionError.set(err.error?.error ?? 'Could not update the manually-reviewed flag.');
+      },
+    });
   }
 
   approveSelected(): void {

@@ -599,6 +599,8 @@ public static class DependencyInjection
             LinguaCoach.Infrastructure.Lessons.AdminApproveLessonHandler>();
         services.AddScoped<LinguaCoach.Application.Lessons.IAdminRejectLessonHandler,
             LinguaCoach.Infrastructure.Lessons.AdminRejectLessonHandler>();
+        services.AddScoped<LinguaCoach.Application.Lessons.IAdminSetLessonManuallyReviewedHandler,
+            LinguaCoach.Infrastructure.Lessons.AdminSetLessonManuallyReviewedHandler>();
         services.AddScoped<LinguaCoach.Application.Lessons.IGenerateLessonFromResourcesHandler,
             LinguaCoach.Infrastructure.Lessons.LessonGenerationService>();
         services.AddScoped<LinguaCoach.Application.Lessons.IGenerateLessonFromResourcesWithAiHandler,
@@ -647,6 +649,8 @@ public static class DependencyInjection
             LinguaCoach.Infrastructure.Exercises.AdminApproveExerciseHandler>();
         services.AddScoped<LinguaCoach.Application.Exercises.IAdminRejectExerciseHandler,
             LinguaCoach.Infrastructure.Exercises.AdminRejectExerciseHandler>();
+        services.AddScoped<LinguaCoach.Application.Exercises.IAdminSetExerciseManuallyReviewedHandler,
+            LinguaCoach.Infrastructure.Exercises.AdminSetExerciseManuallyReviewedHandler>();
         services.AddScoped<LinguaCoach.Infrastructure.Exercises.ActivityGenerationService>();
         services.AddScoped<LinguaCoach.Application.Exercises.IGenerateActivityFromLessonHandler>(
             sp => sp.GetRequiredService<LinguaCoach.Infrastructure.Exercises.ActivityGenerationService>());
@@ -687,6 +691,8 @@ public static class DependencyInjection
             LinguaCoach.Infrastructure.Modules.AdminApproveModuleHandler>();
         services.AddScoped<LinguaCoach.Application.Modules.IAdminRejectModuleHandler,
             LinguaCoach.Infrastructure.Modules.AdminRejectModuleHandler>();
+        services.AddScoped<LinguaCoach.Application.Modules.IAdminSetModuleManuallyReviewedHandler,
+            LinguaCoach.Infrastructure.Modules.AdminSetModuleManuallyReviewedHandler>();
         services.AddScoped<LinguaCoach.Infrastructure.Modules.ModuleGenerationService>();
         services.AddScoped<LinguaCoach.Application.Modules.IGenerateModuleFromItemsHandler>(
             sp => sp.GetRequiredService<LinguaCoach.Infrastructure.Modules.ModuleGenerationService>());

@@ -47,6 +47,7 @@
 
   <div class="sp-admin-filter-row" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
     <sp-admin-segmented-toggle [options]="typeOptions" [value]="typeFilter()" (valueChange)="typeFilter.set($any($event))" ariaLabel="Filter by media type" />
+    <sp-admin-segmented-toggle [options]="reviewedOptions" [value]="reviewedFilter()" (valueChange)="reviewedFilter.set($any($event))" ariaLabel="Filter by manually-reviewed status" />
     <sp-admin-input placeholder="Search prompt or tags…" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" style="max-width:280px;" />
   </div>
 
@@ -72,7 +73,12 @@
       </div>
       <div class="sp-adm-media-body">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-          <sp-admin-badge [tone]="asset.status === 'Attached' ? 'success' : 'neutral'">{{ asset.status }}</sp-admin-badge>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <sp-admin-badge [tone]="asset.status === 'Attached' ? 'success' : 'neutral'">{{ asset.status }}</sp-admin-badge>
+            @if (asset.manuallyReviewed) {
+              <sp-admin-badge tone="success" appearance="soft">✓ Reviewed</sp-admin-badge>
+            }
+          </div>
           <sp-admin-table-actions mode="dropdown" [richActions]="rowActions" (actionSelected)="onRowAction($event, asset)" />
         </div>
         @if (asset.content) {

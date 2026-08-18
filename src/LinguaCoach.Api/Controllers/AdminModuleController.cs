@@ -38,6 +38,7 @@ public sealed class AdminModuleController : ControllerBase
     private readonly IModuleContentQualityValidator _contentQualityValidator;
     private readonly IModuleAiReviewService _aiReviewService;
     private readonly IModuleAiFixService _aiFixService;
+    private readonly IAdminSetModuleManuallyReviewedHandler _setManuallyReviewedHandler;
 
     public AdminModuleController(
         IAdminModuleListQuery listQuery,
@@ -57,7 +58,8 @@ public sealed class AdminModuleController : ControllerBase
         IModuleRepairService repairService,
         IModuleContentQualityValidator contentQualityValidator,
         IModuleAiReviewService aiReviewService,
-        IModuleAiFixService aiFixService)
+        IModuleAiFixService aiFixService,
+        IAdminSetModuleManuallyReviewedHandler setManuallyReviewedHandler)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -77,6 +79,7 @@ public sealed class AdminModuleController : ControllerBase
         _contentQualityValidator = contentQualityValidator;
         _aiReviewService = aiReviewService;
         _aiFixService = aiFixService;
+        _setManuallyReviewedHandler = setManuallyReviewedHandler;
     }
 
     // GET api/admin/modules?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -88,11 +91,12 @@ public sealed class AdminModuleController : ControllerBase
         [FromQuery] string? contextTag = null, [FromQuery] string? focusTag = null,
         [FromQuery] int? difficultyBand = null, [FromQuery] Guid? lessonId = null,
         [FromQuery] Guid? exerciseId = null, [FromQuery] string? search = null,
+        [FromQuery] bool? manuallyReviewed = null,
         CancellationToken ct = default)
     {
         var result = await _listQuery.HandleAsync(new ListModulesQuery(
             page, pageSize, status, cefrLevel, skill, subskill, contextTag, focusTag,
-            difficultyBand, lessonId, exerciseId, search), ct);
+            difficultyBand, lessonId, exerciseId, search, manuallyReviewed), ct);
         return Ok(result);
     }
 
@@ -280,6 +284,21 @@ public sealed class AdminModuleController : ControllerBase
         }
     }
 
+    // PATCH api/admin/modules/{id}/manually-reviewed  { value }
+    [HttpPatch("{id:guid}/manually-reviewed")]
+    public async Task<IActionResult> SetManuallyReviewed(Guid id, [FromBody] SetManuallyReviewedRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _setManuallyReviewedHandler.HandleAsync(new SetModuleManuallyReviewedCommand(id, body.Value), ct);
+            return Ok(result);
+        }
+        catch (ModuleValidationException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+    }
+
     // GET api/admin/modules/{id}/diagnostics
     // Phase K8 — issues found on this Module (e.g. missing Description, no Lesson/Exercise linked).
     [HttpGet("{id:guid}/diagnostics")]
@@ -459,6 +478,7 @@ public sealed class AdminModuleController : ControllerBase
     );
 
     public sealed record ApproveModuleRequestBody(string? Notes = null);
+    public sealed record SetManuallyReviewedRequestBody(bool Value);
     public sealed record RejectModuleRequestBody(string Reason);
 
     public sealed record ModulePreviewSubmitRequestBody(Dictionary<string, JsonElement>? Answers = null);

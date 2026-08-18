@@ -84,6 +84,13 @@
               <span class="sp-admin-text-muted">—</span>
             }
           </sp-admin-form-field>
+          <sp-admin-form-field label="Manually reviewed" size="sm">
+            <sp-admin-toggle
+              [checked]="d.manuallyReviewed"
+              [loading]="manuallyReviewedSaving()"
+              (changed)="setManuallyReviewed($event)"
+            />
+          </sp-admin-form-field>
         </div>
 
         @if (contextTagsFor(d).length > 0 || focusTagsFor(d).length > 0) {

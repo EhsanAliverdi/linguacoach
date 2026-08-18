@@ -76,4 +76,6 @@ export interface GeneratedMediaAssetDto {
   status: string;
   createdAt: string;
   content: string | null;
+  /** Admin-facing "manually reviewed" flag. Defaults false; only an explicit admin toggle sets it. */
+  manuallyReviewed: boolean;
 }

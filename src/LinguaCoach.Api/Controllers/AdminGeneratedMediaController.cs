@@ -46,6 +46,14 @@ public sealed class AdminGeneratedMediaController : ControllerBase
         return result is null ? NotFound() : Ok(result);
     }
 
+    // PATCH api/admin/generated-media/{id}/manually-reviewed  { value }
+    [HttpPatch("{id:guid}/manually-reviewed")]
+    public async Task<IActionResult> SetManuallyReviewed(Guid id, [FromBody] SetManuallyReviewedRequestBody body, CancellationToken ct)
+    {
+        var result = await _mediaService.SetManuallyReviewedAsync(id, body.Value, ct);
+        return result is null ? NotFound() : Ok(result);
+    }
+
     // GET api/admin/generated-media?mediaType=Image|Audio|Video
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? mediaType, CancellationToken ct)
@@ -198,4 +206,6 @@ public sealed class AdminGeneratedMediaController : ControllerBase
 
     public sealed record ImageEditChatRequestBody(
         string Message, IReadOnlyList<ImageEditChatTurnBody>? History = null, string? ReferenceImageDataUrl = null);
+
+    public sealed record SetManuallyReviewedRequestBody(bool Value);
 }

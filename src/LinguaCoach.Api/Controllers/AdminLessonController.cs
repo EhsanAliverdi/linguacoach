@@ -33,6 +33,7 @@ public sealed class AdminLessonController : ControllerBase
     private readonly ILessonAiFixService _aiFixService;
     private readonly ILessonLinkedExercisesQuery _linkedExercisesQuery;
     private readonly ILessonPronunciationSoundService _pronunciationSoundService;
+    private readonly IAdminSetLessonManuallyReviewedHandler _setManuallyReviewedHandler;
 
     public AdminLessonController(
         IAdminLessonListQuery listQuery,
@@ -50,7 +51,8 @@ public sealed class AdminLessonController : ControllerBase
         ILessonAiReviewService aiReviewService,
         ILessonAiFixService aiFixService,
         ILessonLinkedExercisesQuery linkedExercisesQuery,
-        ILessonPronunciationSoundService pronunciationSoundService)
+        ILessonPronunciationSoundService pronunciationSoundService,
+        IAdminSetLessonManuallyReviewedHandler setManuallyReviewedHandler)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -68,6 +70,7 @@ public sealed class AdminLessonController : ControllerBase
         _aiFixService = aiFixService;
         _linkedExercisesQuery = linkedExercisesQuery;
         _pronunciationSoundService = pronunciationSoundService;
+        _setManuallyReviewedHandler = setManuallyReviewedHandler;
     }
 
     // GET api/admin/lessons?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -79,11 +82,12 @@ public sealed class AdminLessonController : ControllerBase
         [FromQuery] string? contextTag = null, [FromQuery] string? focusTag = null,
         [FromQuery] int? difficultyBand = null, [FromQuery] string? search = null,
         [FromQuery] string? resourceType = null, [FromQuery] Guid? resourceId = null,
+        [FromQuery] bool? manuallyReviewed = null,
         CancellationToken ct = default)
     {
         var result = await _listQuery.HandleAsync(new ListLessonsQuery(
             page, pageSize, status, cefrLevel, skill, subskill, contextTag, focusTag,
-            difficultyBand, search, resourceType, resourceId), ct);
+            difficultyBand, search, resourceType, resourceId, manuallyReviewed), ct);
         return Ok(result);
     }
 
@@ -222,6 +226,21 @@ public sealed class AdminLessonController : ControllerBase
         catch (LessonValidationException ex)
         {
             return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // PATCH api/admin/lessons/{id}/manually-reviewed  { value }
+    [HttpPatch("{id:guid}/manually-reviewed")]
+    public async Task<IActionResult> SetManuallyReviewed(Guid id, [FromBody] SetManuallyReviewedRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _setManuallyReviewedHandler.HandleAsync(new SetLessonManuallyReviewedCommand(id, body.Value), ct);
+            return Ok(result);
+        }
+        catch (LessonValidationException ex)
+        {
+            return NotFound(new { error = ex.Message });
         }
     }
 
@@ -531,6 +550,7 @@ public sealed class AdminLessonController : ControllerBase
     );
 
     public sealed record ApproveLessonRequestBody(string? Notes = null);
+    public sealed record SetManuallyReviewedRequestBody(bool Value);
     public sealed record RejectLessonRequestBody(string Reason);
     public sealed record LessonAiFixRequestBody(string Category, string Severity, string Summary, string? Detail);
     public sealed record LessonAiFixFindingInput(string Category, string Severity, string Summary, string? Detail);

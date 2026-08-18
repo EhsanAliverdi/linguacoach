@@ -61,6 +61,9 @@ export interface ModuleDto {
   lessonLinks: ModuleLessonLinkDto[];
   exerciseLinks: ModuleExerciseLinkDto[];
   isArchived: boolean;
+  /** Admin-facing "manually reviewed" flag — independent of reviewStatus/aiReviewVerdict.
+   *  Defaults false; only an explicit admin toggle sets it. */
+  manuallyReviewed: boolean;
   skillGraphNodeTags: ModuleSkillGraphNodeTagDto[];
   /** 2026-08-13 — the latest on-demand AI Review's outcome. Null until the first review runs. */
   aiReviewVerdict: string | null;

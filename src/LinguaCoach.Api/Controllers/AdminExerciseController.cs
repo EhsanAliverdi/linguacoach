@@ -37,6 +37,7 @@ public sealed class AdminExerciseController : ControllerBase
     private readonly IExerciseRepairService _repairService;
     private readonly IExerciseAiReviewService _aiReviewService;
     private readonly IExerciseAiFixService _aiFixService;
+    private readonly IAdminSetExerciseManuallyReviewedHandler _setManuallyReviewedHandler;
 
     public AdminExerciseController(
         IAdminExerciseListQuery listQuery,
@@ -51,7 +52,8 @@ public sealed class AdminExerciseController : ControllerBase
         IAdminExercisePreviewSubmitHandler previewSubmitHandler,
         IExerciseRepairService repairService,
         IExerciseAiReviewService aiReviewService,
-        IExerciseAiFixService aiFixService)
+        IExerciseAiFixService aiFixService,
+        IAdminSetExerciseManuallyReviewedHandler setManuallyReviewedHandler)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -66,6 +68,7 @@ public sealed class AdminExerciseController : ControllerBase
         _repairService = repairService;
         _aiReviewService = aiReviewService;
         _aiFixService = aiFixService;
+        _setManuallyReviewedHandler = setManuallyReviewedHandler;
     }
 
     // GET api/admin/exercises?page=&pageSize=&status=&activityType=&rendererType=&cefrLevel=&
@@ -77,11 +80,12 @@ public sealed class AdminExerciseController : ControllerBase
         [FromQuery] string? cefrLevel = null, [FromQuery] string? skill = null, [FromQuery] string? subskill = null,
         [FromQuery] string? contextTag = null, [FromQuery] string? focusTag = null,
         [FromQuery] int? difficultyBand = null, [FromQuery] Guid? lessonId = null, [FromQuery] string? search = null,
+        [FromQuery] bool? manuallyReviewed = null,
         CancellationToken ct = default)
     {
         var result = await _listQuery.HandleAsync(new ListExercisesQuery(
             page, pageSize, status, activityType, rendererType, cefrLevel, skill, subskill,
-            contextTag, focusTag, difficultyBand, lessonId, search), ct);
+            contextTag, focusTag, difficultyBand, lessonId, search, manuallyReviewed), ct);
         return Ok(result);
     }
 
@@ -226,6 +230,21 @@ public sealed class AdminExerciseController : ControllerBase
         catch (ExerciseValidationException ex)
         {
             return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // PATCH api/admin/exercises/{id}/manually-reviewed  { value }
+    [HttpPatch("{id:guid}/manually-reviewed")]
+    public async Task<IActionResult> SetManuallyReviewed(Guid id, [FromBody] SetManuallyReviewedRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _setManuallyReviewedHandler.HandleAsync(new SetExerciseManuallyReviewedCommand(id, body.Value), ct);
+            return Ok(result);
+        }
+        catch (ExerciseValidationException ex)
+        {
+            return NotFound(new { error = ex.Message });
         }
     }
 
@@ -514,6 +533,7 @@ public sealed class AdminExerciseController : ControllerBase
     );
 
     public sealed record ApproveExerciseRequestBody(string? Notes = null);
+    public sealed record SetManuallyReviewedRequestBody(bool Value);
     public sealed record RejectExerciseRequestBody(string Reason);
     public sealed record ExercisePreviewSubmitRequestBody(Dictionary<string, JsonElement>? Answers = null);
 }

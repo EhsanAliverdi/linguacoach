@@ -77,6 +77,11 @@ public sealed class Lesson : BaseEntity
     /// breaks an Exercise/Module that already references this Lesson, it only hides the row.</summary>
     public bool IsArchived { get; private set; }
 
+    /// <summary>Admin-facing "manually reviewed" flag — independent of <see cref="ReviewStatus"/>
+    /// (the approve/reject workflow) and <see cref="AiReviewVerdict"/> (the AI Review outcome).
+    /// Defaults false; only an explicit admin action via <see cref="SetManuallyReviewed"/> sets it.</summary>
+    public bool ManuallyReviewed { get; private set; }
+
     /// <summary>2026-08-03 leaf/lesson/module clarification — the <see cref="Entities.SkillGraphNode"/>
     /// leaf this Lesson is the canonical explanation for. Nullable (not a constructor parameter)
     /// deliberately: Lesson is also created by admin/AI authoring flows
@@ -331,6 +336,15 @@ public sealed class Lesson : BaseEntity
     public void Unarchive()
     {
         IsArchived = false;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Sets/clears the admin "manually reviewed" flag. Deliberately not gated on
+    /// <see cref="ReviewStatus"/> — it's independent tracking, not part of the approve/reject
+    /// workflow.</summary>
+    public void SetManuallyReviewed(bool value)
+    {
+        ManuallyReviewed = value;
         UpdatedAtUtc = DateTime.UtcNow;
     }
 

@@ -42,6 +42,13 @@
         <sp-admin-form-field label="AI reasoning context" hint="Internal — shown to the AI composer, never to students.">
           <sp-admin-textarea [(ngModel)]="descriptionForAi" />
         </sp-admin-form-field>
+        <sp-admin-form-field label="Manually reviewed" size="sm">
+          <sp-admin-toggle
+            [checked]="n.manuallyReviewed"
+            [loading]="manuallyReviewedSaving()"
+            (changed)="setManuallyReviewed($event)"
+          />
+        </sp-admin-form-field>
       </div>
     </sp-admin-section-card>
 

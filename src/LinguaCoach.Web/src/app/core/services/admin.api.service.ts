@@ -216,6 +216,7 @@ export class AdminApiService {
     topLevelOnly?: boolean; parentNodeId?: string;
     // Skill Graph rebuild Phase 4 (2026-07-27, user follow-up) — "Has children" filter.
     hasChildren?: boolean;
+    manuallyReviewed?: boolean;
     page?: number; pageSize?: number;
   }): Observable<SkillGraphNodeListResponse> {
     const qs = Object.entries(params)
@@ -226,6 +227,9 @@ export class AdminApiService {
   }
   getSkillGraphNode(id: string): Observable<SkillGraphNodeDetail> {
     return this.http.get<SkillGraphNodeDetail>(`${this.api}/skill-graph/nodes/${id}`);
+  }
+  setSkillGraphNodeManuallyReviewed(id: string, value: boolean): Observable<{ id: string; manuallyReviewed: boolean }> {
+    return this.http.patch<{ id: string; manuallyReviewed: boolean }>(`${this.api}/skill-graph/nodes/${id}/manually-reviewed`, { value });
   }
   batchApproveSkillGraphNodes(ids: string[]): Observable<SkillGraphBatchActionResponse> {
     return this.http.post<SkillGraphBatchActionResponse>(`${this.api}/skill-graph/nodes/batch/approve`, { ids });

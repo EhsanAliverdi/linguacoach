@@ -51,6 +51,9 @@ export interface LessonDto {
   /** The Skill Graph leaf node this Lesson is assigned to (Lesson.AssignToLeaf), if any — see
    *  sp-admin-skill-graph-node-details for what "linked to" means (prerequisites/unlocks). */
   skillGraphNodeId: string | null;
+  /** Admin-facing "manually reviewed" flag — independent of reviewStatus/aiReviewVerdict.
+   *  Defaults false; only an explicit admin toggle sets it. */
+  manuallyReviewed: boolean;
 }
 
 export interface LessonAiReviewFinding {

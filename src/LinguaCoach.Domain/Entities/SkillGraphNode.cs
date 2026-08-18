@@ -108,6 +108,11 @@ public sealed class SkillGraphNode : BaseEntity
     /// never silently participate in routing.</summary>
     public bool RoutingEligible { get; private set; }
 
+    /// <summary>Admin-facing "manually reviewed" flag — independent of <see cref="ReviewStatus"/>
+    /// (the approve/reject workflow). Defaults false; only an explicit admin action via
+    /// <see cref="SetManuallyReviewed"/> sets it.</summary>
+    public bool ManuallyReviewed { get; private set; }
+
     private SkillGraphNode() { }
 
     public SkillGraphNode(
@@ -275,4 +280,13 @@ public sealed class SkillGraphNode : BaseEntity
 
     public void Deactivate() => IsActive = false;
     public void Activate() => IsActive = true;
+
+    /// <summary>Sets/clears the admin "manually reviewed" flag. Deliberately not gated on
+    /// <see cref="ReviewStatus"/> — it's independent tracking, not part of the approve/reject
+    /// workflow.</summary>
+    public void SetManuallyReviewed(bool value)
+    {
+        ManuallyReviewed = value;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
 }

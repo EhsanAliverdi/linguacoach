@@ -64,6 +64,9 @@ export interface ExerciseDto {
   canLaunchOnceApproved: boolean;
   launchUnsupportedReason: string | null;
   isArchived: boolean;
+  /** Admin-facing "manually reviewed" flag — independent of reviewStatus/aiReviewVerdict.
+   *  Defaults false; only an explicit admin toggle sets it. */
+  manuallyReviewed: boolean;
   /** 2026-08-12 — the admin-authored Form.io schema with inline per-component "quiz" annotations
    *  (correct answers set via the shared builder's Quiz tab), mirroring
    *  AdminPlacementItemDto.authoringSchemaJson. Seeds the edit page's builder when present; null

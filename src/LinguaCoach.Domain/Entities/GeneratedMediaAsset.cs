@@ -42,6 +42,10 @@ public sealed class GeneratedMediaAsset : BaseEntity
     public Guid? CreatedByUserId { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
 
+    /// <summary>Admin-facing "manually reviewed" flag. Defaults false; only an explicit admin
+    /// action via <see cref="SetManuallyReviewed"/> sets it.</summary>
+    public bool ManuallyReviewed { get; private set; }
+
     private GeneratedMediaAsset() { }
 
     public GeneratedMediaAsset(
@@ -121,6 +125,13 @@ public sealed class GeneratedMediaAsset : BaseEntity
         ContentType = contentType.Trim();
         // Status is deliberately untouched: StorageKey didn't change, so if this asset was already
         // Attached (embedded in a Lesson), it still is — replacing the file content doesn't detach it.
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Sets/clears the admin "manually reviewed" flag.</summary>
+    public void SetManuallyReviewed(bool value)
+    {
+        ManuallyReviewed = value;
         UpdatedAtUtc = DateTime.UtcNow;
     }
 }
