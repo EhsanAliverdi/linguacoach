@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentAssertions;
 using LinguaCoach.Application.Activity;
+using LinguaCoach.Application.Media;
 using LinguaCoach.Application.Onboarding;
 using LinguaCoach.Application.ResourceImport;
 using LinguaCoach.Domain.Entities;
@@ -34,7 +35,8 @@ public sealed class ResourceCandidatePreviewServiceTests : IDisposable
         _db.Database.OpenConnection();
         _db.Database.EnsureCreated();
 
-        var audioService = new ResourceCandidateAudioService(_db, new FakeFileStorageService(), NullLogger<ResourceCandidateAudioService>.Instance);
+        var audioService = new ResourceCandidateAudioService(
+            _db, new FakeFileStorageService(), new NoOpGeneratedMediaAssetService(), NullLogger<ResourceCandidateAudioService>.Instance);
         _sut = new ResourceCandidatePreviewService(_db, new FormIoSchemaValidationService(), audioService);
     }
 
@@ -356,5 +358,32 @@ public sealed class ResourceCandidatePreviewServiceTests : IDisposable
         preview!.Media.Should().NotBeNull();
         preview.Media!.State.Should().Be(ResourceCandidateMediaState.Invalid);
         preview.Media.FileName.Should().Be("cover.jpg");
+    }
+
+    /// <summary>Not under test here — ResourceCandidatePreviewService never reads media assets,
+    /// only the ResourceCandidateAudioService dependency it's wired through needs one to
+    /// construct.</summary>
+    private sealed class NoOpGeneratedMediaAssetService : IGeneratedMediaAssetService
+    {
+        public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(
+            RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) =>
+            Task.FromResult(new GeneratedMediaAssetDto(
+                Guid.NewGuid(), request.MediaType, request.SourceText, request.Tags ?? [],
+                $"/api/lesson-media/{request.StorageKey}", request.ContentType, "Manual Upload", null, null, null,
+                "Attached", DateTime.UtcNow));
+
+        public Task<GeneratedMediaAssetDto> GenerateAsync(GenerateMediaRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(string? mediaType = null, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> UpdateMetadataAsync(Guid id, UpdateMediaAssetRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<bool> DeleteAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<MediaUsageDto>> GetUsagesAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> ReplaceFileAsync(Guid id, Stream fileStream, string contentType, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<RegeneratePreviewResultDto?> RegeneratePreviewAsync(Guid id, string newSourceText, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> RegenerateConfirmAsync(Guid id, RegenerateConfirmRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ImageEditChatResultDto> EditChatAsync(Guid id, ImageEditChatRequest request, CancellationToken ct = default) => throw new NotSupportedException();
     }
 }

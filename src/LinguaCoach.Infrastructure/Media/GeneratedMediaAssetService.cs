@@ -26,6 +26,7 @@ namespace LinguaCoach.Infrastructure.Media;
 public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
 {
     private const string StorageCategory = "generated-media";
+    private const string ManualUploadProvider = "Manual Upload";
     private const string AudioFeatureKey = "media.audio-generation";
     private const string AudioCategoryKey = "tts.media-generation";
     private const string ImageFeatureKey = "media.image-generation";
@@ -470,6 +471,32 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
 
         var dataUrl = $"data:{result.ImageContentType};base64,{Convert.ToBase64String(result.ImageBytes)}";
         return new ImageEditChatResultDto(dataUrl, result.ResponseText);
+    }
+
+    public async Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(
+        RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.SourceText))
+            throw new GeneratedMediaGenerationException("A description or prompt is required.");
+
+        if (!Enum.TryParse<GeneratedMediaType>(request.MediaType, ignoreCase: true, out var mediaType))
+        {
+            throw new GeneratedMediaGenerationException(
+                $"Unsupported media type '{request.MediaType}'. Allowed: Image, Audio, Video.");
+        }
+
+        var asset = new GeneratedMediaAsset(
+            mediaType, request.SourceText, request.StorageKey, request.ContentType,
+            ManualUploadProvider, model: null, voice: null, durationMs: null,
+            ToTagsJson(request.Tags), createdByUserId, content: request.Content);
+        // Manual uploads are inserted into their destination the moment they're saved (a Lesson
+        // body, a resource candidate) — there's no separate preview step for the caller to later
+        // call MarkAttachedAsync from, unlike GenerateAsync's generate-then-maybe-attach flow.
+        asset.MarkAttached();
+
+        _db.GeneratedMediaAssets.Add(asset);
+        await _db.SaveChangesAsync(ct);
+        return ToDto(asset);
     }
 
     public async Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default)

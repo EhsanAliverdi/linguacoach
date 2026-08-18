@@ -33,7 +33,7 @@ const NODES: SkillGraphNodeListResponse = {
       cefrLevel: 'A1', skill: 'grammar', subskill: null, difficultyBand: 1,
       reviewStatus: 'PendingReview', isActive: true, rejectionReason: null, createdAt: '2026-07-17T00:00:00Z',
       contextTags: [], focusTags: [], linkedModuleCount: 0,
-      parentNodeId: null, childCount: 0,
+      parentNodeId: null, childCount: 0, manuallyReviewed: false,
     },
   ],
   totalCount: 1, totalPages: 1, page: 1, pageSize: 25,

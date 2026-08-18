@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using LinguaCoach.Application.Lessons;
+using LinguaCoach.Application.Media;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace LinguaCoach.Api.Controllers;
 
@@ -28,12 +30,14 @@ public sealed class AdminLessonController : ControllerBase
     private readonly ILessonArchiveHandler _archiveHandler;
     private readonly ILessonRepairService _repairService;
     private readonly ILessonMediaService _mediaService;
+    private readonly IGeneratedMediaAssetService _generatedMediaAssetService;
     private readonly ILessonContentQualityValidator _contentQualityValidator;
     private readonly ILessonAiReviewService _aiReviewService;
     private readonly ILessonAiFixService _aiFixService;
     private readonly ILessonLinkedExercisesQuery _linkedExercisesQuery;
     private readonly ILessonPronunciationSoundService _pronunciationSoundService;
     private readonly IAdminSetLessonManuallyReviewedHandler _setManuallyReviewedHandler;
+    private readonly ILogger<AdminLessonController> _logger;
 
     public AdminLessonController(
         IAdminLessonListQuery listQuery,
@@ -47,12 +51,14 @@ public sealed class AdminLessonController : ControllerBase
         ILessonArchiveHandler archiveHandler,
         ILessonRepairService repairService,
         ILessonMediaService mediaService,
+        IGeneratedMediaAssetService generatedMediaAssetService,
         ILessonContentQualityValidator contentQualityValidator,
         ILessonAiReviewService aiReviewService,
         ILessonAiFixService aiFixService,
         ILessonLinkedExercisesQuery linkedExercisesQuery,
         ILessonPronunciationSoundService pronunciationSoundService,
-        IAdminSetLessonManuallyReviewedHandler setManuallyReviewedHandler)
+        IAdminSetLessonManuallyReviewedHandler setManuallyReviewedHandler,
+        ILogger<AdminLessonController> logger)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -65,12 +71,14 @@ public sealed class AdminLessonController : ControllerBase
         _archiveHandler = archiveHandler;
         _repairService = repairService;
         _mediaService = mediaService;
+        _generatedMediaAssetService = generatedMediaAssetService;
         _contentQualityValidator = contentQualityValidator;
         _aiReviewService = aiReviewService;
         _aiFixService = aiFixService;
         _linkedExercisesQuery = linkedExercisesQuery;
         _pronunciationSoundService = pronunciationSoundService;
         _setManuallyReviewedHandler = setManuallyReviewedHandler;
+        _logger = logger;
     }
 
     // GET api/admin/lessons?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -175,16 +183,27 @@ public sealed class AdminLessonController : ControllerBase
         }
     }
 
-    // POST api/admin/lessons/media  (multipart/form-data, field name "file")
+    // POST api/admin/lessons/media  (multipart/form-data: file, sourceText, tags?, content?)
     // Uploads an image/audio/video file for embedding in a Lesson's rich-text fields (Body,
     // UsageNotes, Examples, CommonMistakes). Returns a stable serving URL — never the raw
     // storage-provider URL, since that gets embedded permanently in saved HTML.
+    // 2026-08-19: also registers the upload as a GeneratedMediaAsset (Provider "Manual Upload") so
+    // it shows up in the admin Media Library and is resolvable by GetByUrlAsync — before this,
+    // only AI-generated media got a Media Library row, and a manually-uploaded image/audio embed
+    // had no editor entry at all ("This image was not generated through the Media Library").
+    // `sourceText` is required for the same reason a generation's prompt is required: for audio,
+    // the script/text the clip was recorded or generated from; for image/video, a description of
+    // what it depicts.
     [HttpPost("media")]
     [RequestSizeLimit(150 * 1024 * 1024)] // matches LessonMediaService's video ceiling
-    public async Task<IActionResult> UploadMedia(IFormFile file, CancellationToken ct)
+    public async Task<IActionResult> UploadMedia(
+        IFormFile file, [FromForm] string sourceText, [FromForm] string? tags, [FromForm] string? content,
+        CancellationToken ct)
     {
         if (file is null || file.Length == 0)
             return BadRequest(new { error = "A file is required." });
+        if (string.IsNullOrWhiteSpace(sourceText))
+            return BadRequest(new { error = "A description or prompt is required." });
 
         var mimeType = file.ContentType?.Split(';')[0].Trim() ?? string.Empty;
         if (!_mediaService.IsAllowedMimeType(mimeType))
@@ -195,7 +214,30 @@ public sealed class AdminLessonController : ControllerBase
             return BadRequest(new { error = $"File is too large. Maximum size is {maxBytes / (1024 * 1024)} MB." });
 
         await using var stream = file.OpenReadStream();
-        var result = await _mediaService.UploadAsync(stream, mimeType, GetCurrentUserId(), ct);
+        var currentUserId = GetCurrentUserId();
+        var result = await _mediaService.UploadAsync(stream, mimeType, currentUserId, ct);
+
+        var mediaType = mimeType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ? "Audio"
+            : mimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ? "Video"
+            : "Image";
+        var tagList = string.IsNullOrWhiteSpace(tags)
+            ? null
+            : tags.Split(',').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+
+        try
+        {
+            await _generatedMediaAssetService.RegisterUploadedAssetAsync(
+                new RegisterUploadedAssetRequest(mediaType, sourceText, result.StorageKey, mimeType, tagList, content),
+                currentUserId, ct);
+        }
+        catch (GeneratedMediaGenerationException ex)
+        {
+            // The file is already safely in storage and usable — a Media Library registration
+            // failure (should only happen on a malformed mediaType, which can't occur here) must
+            // never make the upload itself fail and strand the admin mid-insert.
+            _logger.LogWarning(ex, "Failed to register uploaded Lesson media as a Media Library asset");
+        }
+
         return Ok(result);
     }
 

@@ -8,7 +8,8 @@ namespace LinguaCoach.Application.ResourceImport;
 
 public sealed record ResourceCandidateAudioUploadResult(
     Guid CandidateId,
-    string AudioContentType);
+    string AudioContentType,
+    string StorageKey);
 
 public sealed record ResourceCandidateAudioUrlResult(
     string Url,

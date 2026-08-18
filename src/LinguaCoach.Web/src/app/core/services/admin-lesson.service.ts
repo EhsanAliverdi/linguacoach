@@ -22,6 +22,7 @@ import {
   LessonPronunciationVideoDto,
 } from '../models/admin-lesson.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
+import { SpAdminRichTextMediaMeta } from '../models/generated-media.models';
 
 @Injectable({ providedIn: 'root' })
 export class AdminLessonService {
@@ -180,10 +181,15 @@ export class AdminLessonService {
   }
 
   /** Uploads an image/audio/video file for embedding into a Lesson's rich-text fields (Body,
-   *  Usage Notes, Examples, Common Mistakes) or as the cover image. */
-  uploadMedia(file: File): Observable<LessonMediaUploadResult> {
+   *  Usage Notes, Examples, Common Mistakes) or as the cover image. `meta.sourceText` is required
+   *  server-side — it's what registers the upload as a Media Library asset (see
+   *  `RegisterUploadedAssetRequest`), same as an AI generation's prompt. */
+  uploadMedia(file: File, meta: SpAdminRichTextMediaMeta): Observable<LessonMediaUploadResult> {
     const form = new FormData();
     form.append('file', file, file.name);
+    form.append('sourceText', meta.sourceText);
+    if (meta.tags?.length) form.append('tags', meta.tags.join(','));
+    if (meta.content) form.append('content', meta.content);
     return this.http.post<LessonMediaUploadResult>(`${this.base}/media`, form);
   }
 }

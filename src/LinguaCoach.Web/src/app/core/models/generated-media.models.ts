@@ -16,6 +16,20 @@ export interface GenerateMediaRequestBody {
   content?: string | null;
 }
 
+/** Metadata captured for a manually-uploaded (not AI-generated) file before it's registered as a
+ * Media Library asset — the sp-admin-rich-text "Insert media" prompt collects this for every
+ * upload path (file picker, drag/drop, paste) so an upload is just as findable/reviewable as a
+ * generation. Mirrors LinguaCoach.Application/Media/GeneratedMediaContracts.cs's
+ * RegisterUploadedAssetRequest (minus the file itself/storage key, which the upload call fills in
+ * server-side). */
+export interface SpAdminRichTextMediaMeta {
+  /** Required. For audio, the prompt/script this clip was generated or recorded from; for
+   * image/video, a description of what it depicts. */
+  sourceText: string;
+  tags?: string[];
+  content?: string;
+}
+
 export interface UpdateMediaAssetRequestBody {
   sourceText: string;
   tags?: string[] | null;

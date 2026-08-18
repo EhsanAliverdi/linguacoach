@@ -217,6 +217,9 @@ public sealed class LessonPronunciationVideoGenerationServiceTests : IDisposable
 
         public Task<ImageEditChatResultDto> EditChatAsync(Guid id, ImageEditChatRequest request, CancellationToken ct = default) =>
             throw new NotSupportedException();
+
+        public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class StubContextBuilder : IAiContextBuilder

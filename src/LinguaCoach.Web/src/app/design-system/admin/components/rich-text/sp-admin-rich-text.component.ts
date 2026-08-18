@@ -2,7 +2,7 @@ import {
   AfterViewInit, Component, ElementRef, EventEmitter, forwardRef, Input, OnDestroy, Output, ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { Editor } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
@@ -33,13 +33,19 @@ import { SlashCommand, buildSlashMenuItems } from './slash-command';
 import { SpAdminGenerateMediaModalComponent } from '../generate-media-modal/sp-admin-generate-media-modal.component';
 import { SpAdminMediaLibraryPickerModalComponent } from '../media-library-picker/sp-admin-media-library-picker-modal.component';
 import { SpAdminModalComponent } from '../modal/sp-admin-modal.component';
-import { GeneratedMediaAssetDto } from '../../../../core/models/generated-media.models';
+import { SpAdminButtonComponent } from '../button/sp-admin-button.component';
+import { SpAdminFormFieldComponent } from '../form-field/sp-admin-form-field.component';
+import { SpAdminInputComponent } from '../input/sp-admin-input.component';
+import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.component';
+import { GeneratedMediaAssetDto, SpAdminRichTextMediaMeta } from '../../../../core/models/generated-media.models';
 import { AdminGeneratedMediaService } from '../../../../core/services/admin-generated-media.service';
 
 export interface SpAdminRichTextUploadResult {
   url: string;
   mimeType: string;
 }
+
+export type { SpAdminRichTextMediaMeta };
 
 /**
  * TipTap-backed rich text editor with inline image/audio/video embeds, replacing the plain
@@ -49,14 +55,24 @@ export interface SpAdminRichTextUploadResult {
  * `[(ngModel)]` bindings unchanged.
  *
  * Media upload is intentionally NOT baked in: the caller supplies `[uploadMedia]`, a function
- * that uploads a `File` and resolves to `{ url, mimeType }` (see `AdminLessonService.uploadMedia`)
- * — keeps this design-system component free of any feature-specific HTTP dependency, matching
- * `sp-admin-file-dropzone`'s emit-only convention as closely as an inline-insert editor allows.
+ * that uploads a `File` + `SpAdminRichTextMediaMeta` and resolves to `{ url, mimeType }` (see
+ * `AdminLessonService.uploadMedia`) — keeps this design-system component free of any
+ * feature-specific HTTP dependency, matching `sp-admin-file-dropzone`'s emit-only convention as
+ * closely as an inline-insert editor allows.
+ *
+ * Every upload path (file picker, drag/drop, paste) first opens a small "Insert media" prompt
+ * (see `mediaMetaOpen`) asking for a required description/prompt (+ optional tags/content) before
+ * calling `uploadMedia` — 2026-08-19: matches the "Generate with AI" modal's fields, so an
+ * uploaded file is just as findable/reviewable in the Media Library as a generated one.
  */
 @Component({
   selector: 'sp-admin-rich-text',
   standalone: true,
-  imports: [CommonModule, SpAdminGenerateMediaModalComponent, SpAdminMediaLibraryPickerModalComponent, SpAdminModalComponent],
+  imports: [
+    CommonModule, FormsModule,
+    SpAdminGenerateMediaModalComponent, SpAdminMediaLibraryPickerModalComponent, SpAdminModalComponent,
+    SpAdminButtonComponent, SpAdminFormFieldComponent, SpAdminInputComponent, SpAdminTextareaComponent,
+  ],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -215,6 +231,26 @@ export interface SpAdminRichTextUploadResult {
       <sp-admin-media-library-picker-modal
         mediaType="Image" [open]="libraryPickerOpen"
         (selected)="onLibrarySelected($event)" (closed)="libraryPickerOpen = false" />
+      <sp-admin-modal [open]="mediaMetaOpen" title="Insert media" subtitle="Needed for the Media Library entry."
+                       variant="form" (closed)="cancelMediaMeta()">
+        <div class="sp-admin-form-stack">
+          <sp-admin-form-field label="Description / prompt" [required]="true" [hint]="mediaMetaHint">
+            <sp-admin-textarea [(ngModel)]="mediaMetaSourceText" [rows]="3" />
+          </sp-admin-form-field>
+          <sp-admin-form-field label="Content / transcript" hint="What the file actually says or depicts, if different from the description above. Optional.">
+            <sp-admin-textarea [(ngModel)]="mediaMetaContent" [rows]="2" />
+          </sp-admin-form-field>
+          <sp-admin-form-field label="Tags" hint="Comma-separated — helps find this again later.">
+            <sp-admin-input [(ngModel)]="mediaMetaTags" />
+          </sp-admin-form-field>
+        </div>
+        <div slot="footer">
+          <sp-admin-button variant="neutral" appearance="outline" (clicked)="cancelMediaMeta()">Cancel</sp-admin-button>
+          <sp-admin-button variant="primary" [disabled]="!mediaMetaSourceText.trim() || uploading" (clicked)="submitMediaMeta()">
+            {{ uploading ? 'Uploading…' : 'Insert' }}
+          </sp-admin-button>
+        </div>
+      </sp-admin-modal>
     }
   `,
   styles: [`
@@ -344,7 +380,7 @@ export interface SpAdminRichTextUploadResult {
 export class SpAdminRichTextComponent implements ControlValueAccessor, AfterViewInit, OnDestroy {
   @Input() compact = false;
   @Input() placeholder = '';
-  @Input() uploadMedia?: (file: File) => Observable<SpAdminRichTextUploadResult>;
+  @Input() uploadMedia?: (file: File, meta: SpAdminRichTextMediaMeta) => Observable<SpAdminRichTextUploadResult>;
   /** Emits an embedded image's src when its toolbar's "Edit" button is clicked — wired
    *  unconditionally onto every image node (see AtomImage.addOptions in
    *  rich-text-media-nodes.ts); a host with no listener simply never observes the emission. */
@@ -362,6 +398,15 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
   aiVideoModalOpen = false;
   libraryPickerOpen = false;
   selectedImage: { alt: string; width: string; caption: string; align: 'left' | 'center' | 'right' } | null = null;
+
+  // ── "Insert media" metadata prompt — required before any upload (file picker, drag/drop,
+  // paste) is actually sent, so every uploaded asset gets a Media Library entry with the same
+  // description/prompt an AI generation would have. See class doc comment.
+  mediaMetaOpen = false;
+  mediaMetaSourceText = '';
+  mediaMetaContent = '';
+  mediaMetaTags = '';
+  private pendingUpload: { file: File; kind: 'image' | 'audio' | 'video'; pos?: number } | null = null;
 
   @ViewChild('imageInput') private imageInputRef!: ElementRef<HTMLInputElement>;
   @ViewChild('audioInput') private audioInputRef!: ElementRef<HTMLInputElement>;
@@ -529,7 +574,9 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
   }
 
   /** Shared by FileHandler's onDrop/onPaste — mime-sniffs since drag/drop and paste have no
-   *  "which hidden input did they use" context the way the Media chooser's file inputs do. */
+   *  "which hidden input did they use" context the way the Media chooser's file inputs do. Stages
+   *  the file and opens the metadata prompt rather than uploading immediately; the actual upload
+   *  happens in submitMediaMeta() once the admin fills in a description. */
   private uploadAndInsertFile(file: File, pos?: number): void {
     const kind = file.type.startsWith('image/') ? 'image'
       : file.type.startsWith('audio/') ? 'audio'
@@ -537,23 +584,7 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
       : null;
     if (!kind || !this.uploadMedia || !this.editor) return;
 
-    this.uploading = true;
-    this.uploadError = '';
-    this.uploadMedia(file).subscribe({
-      next: result => {
-        this.uploading = false;
-        if (!this.editor) return;
-        const chain = this.editor.chain().focus();
-        if (pos != null) chain.setTextSelection(pos);
-        if (kind === 'image') chain.setImage({ src: result.url }).run();
-        else if (kind === 'audio') chain.setAudio({ src: result.url }).run();
-        else chain.setVideo({ src: result.url }).run();
-      },
-      error: err => {
-        this.uploading = false;
-        this.uploadError = err?.error?.error ?? 'Upload failed.';
-      },
-    });
+    this.stageUpload(file, kind, pos);
   }
 
   onFileSelected(event: Event, kind: 'image' | 'audio' | 'video'): void {
@@ -562,15 +593,53 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
     input.value = '';
     if (!file || !this.uploadMedia || !this.editor) return;
 
+    this.stageUpload(file, kind);
+  }
+
+  private stageUpload(file: File, kind: 'image' | 'audio' | 'video', pos?: number): void {
+    this.pendingUpload = { file, kind, pos };
+    this.mediaMetaSourceText = '';
+    this.mediaMetaContent = '';
+    this.mediaMetaTags = '';
+    this.uploadError = '';
+    this.mediaMetaOpen = true;
+  }
+
+  get mediaMetaHint(): string {
+    const kind = this.pendingUpload?.kind;
+    if (kind === 'audio') return 'The exact text this audio reads aloud (its script/transcript).';
+    if (kind === 'video') return 'Describe the short clip.';
+    return 'Describe what the image shows.';
+  }
+
+  cancelMediaMeta(): void {
+    this.mediaMetaOpen = false;
+    this.pendingUpload = null;
+  }
+
+  submitMediaMeta(): void {
+    const pending = this.pendingUpload;
+    const sourceText = this.mediaMetaSourceText.trim();
+    if (!pending || !sourceText || !this.uploadMedia || !this.editor) return;
+
+    const tags = this.mediaMetaTags.split(',').map(t => t.trim()).filter(t => t.length > 0);
     this.uploading = true;
     this.uploadError = '';
-    this.uploadMedia(file).subscribe({
+    this.uploadMedia(pending.file, {
+      sourceText,
+      tags: tags.length > 0 ? tags : undefined,
+      content: this.mediaMetaContent.trim() || undefined,
+    }).subscribe({
       next: result => {
         this.uploading = false;
+        this.mediaMetaOpen = false;
+        this.pendingUpload = null;
         if (!this.editor) return;
-        if (kind === 'image') this.editor.chain().focus().setImage({ src: result.url }).run();
-        else if (kind === 'audio') this.editor.chain().focus().setAudio({ src: result.url }).run();
-        else this.editor.chain().focus().setVideo({ src: result.url }).run();
+        const chain = this.editor.chain().focus();
+        if (pending.pos != null) chain.setTextSelection(pending.pos);
+        if (pending.kind === 'image') chain.setImage({ src: result.url }).run();
+        else if (pending.kind === 'audio') chain.setAudio({ src: result.url }).run();
+        else chain.setVideo({ src: result.url }).run();
       },
       error: err => {
         this.uploading = false;

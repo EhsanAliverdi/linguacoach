@@ -36,12 +36,17 @@ public sealed class AdminLessonMediaEndpointTests : IClassFixture<ApiTestFactory
         return await second.Content.ReadAsByteArrayAsync();
     }
 
-    private static MultipartFormDataContent MediaForm(string text, string contentType, string fileName)
+    private static MultipartFormDataContent MediaForm(
+        string text, string contentType, string fileName, string sourceText = "A description of the media.")
     {
         var bytes = Encoding.UTF8.GetBytes(text);
         var fileContent = new ByteArrayContent(bytes);
         fileContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        return new MultipartFormDataContent { { fileContent, "file", fileName } };
+        return new MultipartFormDataContent
+        {
+            { fileContent, "file", fileName },
+            { new StringContent(sourceText), "sourceText" },
+        };
     }
 
     [Fact]
@@ -53,6 +58,36 @@ public sealed class AdminLessonMediaEndpointTests : IClassFixture<ApiTestFactory
         var response = await client.PostAsync("/api/admin/lessons/media", form);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UploadMedia_rejects_a_missing_source_text()
+    {
+        var client = await AdminClientAsync();
+        using var form = MediaForm("fake png bytes", "image/png", "cover.png", sourceText: "");
+
+        var response = await client.PostAsync("/api/admin/lessons/media", form);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UploadMedia_registers_a_media_library_asset_resolvable_by_its_url()
+    {
+        var client = await AdminClientAsync();
+        using var form = MediaForm("fake png bytes", "image/png", "cover.png", sourceText: "A red circle on white.");
+
+        var uploadResp = await client.PostAsync("/api/admin/lessons/media", form);
+        Assert.Equal(HttpStatusCode.OK, uploadResp.StatusCode);
+        var uploadBody = await uploadResp.Content.ReadFromJsonAsync<JsonElement>();
+        var url = uploadBody.GetProperty("url").GetString()!;
+
+        var byUrlResp = await client.GetAsync($"/api/admin/generated-media/by-url?url={Uri.EscapeDataString(url)}");
+        Assert.Equal(HttpStatusCode.OK, byUrlResp.StatusCode);
+        var asset = await byUrlResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("A red circle on white.", asset.GetProperty("sourceText").GetString());
+        Assert.Equal("Manual Upload", asset.GetProperty("provider").GetString());
+        Assert.Equal("Attached", asset.GetProperty("status").GetString());
     }
 
     [Fact]

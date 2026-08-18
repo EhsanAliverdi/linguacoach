@@ -9,7 +9,7 @@ const IMAGE_RESULT: GeneratedMediaAssetDto = {
   id: 'asset-1', mediaType: 'Image', sourceText: 'A red apple', tags: ['fruit'],
   url: '/api/lesson-media/generated-media/x/1.png', contentType: 'image/png',
   provider: 'Fake', model: null, voice: null, durationMs: null,
-  status: 'Generated', createdAt: '2026-08-04T00:00:00Z', content: null,
+  status: 'Generated', createdAt: '2026-08-04T00:00:00Z', content: null, manuallyReviewed: false,
 };
 
 function makeMediaSvc(overrides: Partial<Record<string, unknown>> = {}) {

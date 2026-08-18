@@ -207,6 +207,10 @@ public sealed class LessonMediaGapFillServiceTests : IDisposable
         public Task<ImageEditChatResultDto> EditChatAsync(
             Guid id, ImageEditChatRequest request, CancellationToken ct = default) =>
             throw new NotSupportedException("Not used by LessonMediaGapFillService.");
+
+        public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(
+            RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) =>
+            throw new NotSupportedException("Not used by LessonMediaGapFillService.");
     }
 
     private sealed class StubProviderResolver : IAiProviderResolver

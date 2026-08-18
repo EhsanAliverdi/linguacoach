@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { AdminGeneratedMediaService } from '../../../core/services/admin-generated-media.service';
+import { SpAdminRichTextMediaMeta } from '../../../core/models/generated-media.models';
 import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal, TargetSoundDto, LessonPronunciationVideoDto } from '../../../core/models/admin-lesson.models';
 import {
   SpAdminAlertComponent,
@@ -110,7 +111,8 @@ export class AdminLessonEditComponent implements OnInit {
   pronunciationSoundsError = signal('');
   pronunciationSoundsSaved = signal(false);
 
-  readonly uploadMedia = (file: File): Observable<SpAdminRichTextUploadResult> => this.lessonSvc.uploadMedia(file);
+  readonly uploadMedia = (file: File, meta: SpAdminRichTextMediaMeta): Observable<SpAdminRichTextUploadResult> =>
+    this.lessonSvc.uploadMedia(file, meta);
 
   // ── "View as Student" — previews the live, unsaved draft (not just the last-saved item) ─────
   // 2026-08-06: previewLesson used to be a getter, re-invoked (and returning a brand-new object,
