@@ -46,7 +46,7 @@ public sealed class AdminGeneratedMediaController : ControllerBase
         return result is null ? NotFound() : Ok(result);
     }
 
-    // GET api/admin/generated-media?mediaType=Image|Audio
+    // GET api/admin/generated-media?mediaType=Image|Audio|Video
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? mediaType, CancellationToken ct)
     {

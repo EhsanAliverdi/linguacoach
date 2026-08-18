@@ -157,4 +157,27 @@ describe('LessonPdfExportService', () => {
 
     await expectAsync(service.exportLesson(lesson)).toBeResolved();
   });
+
+  it('embeds video as a PDF attachment and prints its caption as text', async () => {
+    spyOn(window, 'fetch').and.resolveTo({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(10)),
+    } as Response);
+
+    const lesson = baseLesson({
+      body: '<figure class="lesson-media"><video controls src="/api/lesson-media/clip.mp4"></video><figcaption>A mouth pronouncing /dʒ/.</figcaption></figure>',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+  });
+
+  it('does not throw when a video file fails to download', async () => {
+    spyOn(window, 'fetch').and.resolveTo({ ok: false } as Response);
+
+    const lesson = baseLesson({
+      body: '<p>Some text.</p><figure class="lesson-media"><video controls src="/api/lesson-media/missing.mp4"></video></figure>',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+  });
 });

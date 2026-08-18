@@ -1,6 +1,16 @@
 <sp-admin-page-header title="Media Library"
-  subtitle="All AI-generated images and audio — browse, preview, edit, or delete.">
+  subtitle="All AI-generated images, audio, and video — browse, preview, edit, or delete.">
+  <sp-admin-button variant="primary" (clicked)="openGenerateVideo()">🎬 Generate video with AI</sp-admin-button>
 </sp-admin-page-header>
+
+<!-- Standalone generation, not embedding into a Lesson — "Attach" here just marks the asset
+     used (harmless either way); closing (with or without attaching) always refreshes the list
+     below, since the asset is persisted the moment generation succeeds either way. -->
+<sp-admin-generate-media-modal
+  mediaType="Video" [open]="generateVideoOpen()"
+  (closed)="onGenerateVideoClosed()"
+  (attached)="onGenerateVideoClosed()"
+/>
 
 <sp-admin-page-body>
 
@@ -17,6 +27,10 @@
     <sp-admin-card variant="bordered" padding="sm">
       <span class="sp-admin-hint">AUDIO</span>
       <div class="sp-admin-num" style="font-size:22px;font-weight:800;">{{ summary().audio }}</div>
+    </sp-admin-card>
+    <sp-admin-card variant="bordered" padding="sm">
+      <span class="sp-admin-hint">VIDEO</span>
+      <div class="sp-admin-num" style="font-size:22px;font-weight:800;">{{ summary().video }}</div>
     </sp-admin-card>
     <sp-admin-card variant="bordered" padding="sm">
       <span class="sp-admin-hint">ATTACHED</span>
@@ -46,6 +60,9 @@
         @if (asset.mediaType === 'Image') {
           <img [src]="asset.url" [alt]="asset.sourceText" (click)="openEdit(asset)"
             style="cursor: pointer;" title="Click to open" />
+        } @else if (asset.mediaType === 'Video') {
+          <video [src]="asset.url" controls style="width:100%; display:block; cursor:pointer;"
+            (click)="openEdit(asset)" title="Click to open"></video>
         } @else {
           <div class="sp-adm-media-audio">
             <sp-admin-icon name="headphones" size="lg" tone="primary" />

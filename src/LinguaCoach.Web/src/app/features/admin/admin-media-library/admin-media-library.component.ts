@@ -4,10 +4,12 @@ import { FormsModule } from '@angular/forms';
 import {
   SpAdminAlertComponent,
   SpAdminBadgeComponent,
+  SpAdminButtonComponent,
   SpAdminButtonGroupComponent,
   SpAdminCardComponent,
   SpAdminEmptyStateComponent,
   SpAdminErrorStateComponent,
+  SpAdminGenerateMediaModalComponent,
   SpAdminIconComponent,
   SpAdminInputComponent,
   SpAdminLoadingStateComponent,
@@ -26,11 +28,11 @@ import { GeneratedMediaAssetDto } from '../../../core/models/generated-media.mod
   standalone: true,
   imports: [
     CommonModule, FormsModule,
-    SpAdminAlertComponent, SpAdminBadgeComponent, SpAdminButtonGroupComponent,
+    SpAdminAlertComponent, SpAdminBadgeComponent, SpAdminButtonComponent, SpAdminButtonGroupComponent,
     SpAdminCardComponent, SpAdminEmptyStateComponent, SpAdminErrorStateComponent,
     SpAdminIconComponent, SpAdminInputComponent, SpAdminLoadingStateComponent,
     SpAdminPageBodyComponent, SpAdminPageHeaderComponent, SpAdminSegmentedToggleComponent,
-    SpAdminSlideOverComponent, SpAdminTableActionsComponent,
+    SpAdminSlideOverComponent, SpAdminTableActionsComponent, SpAdminGenerateMediaModalComponent,
   ],
   templateUrl: './admin-media-library.component.html',
   styleUrl: './admin-media-library.component.css',
@@ -40,14 +42,17 @@ export class AdminMediaLibraryComponent implements OnInit {
   loading = signal(true);
   loadError = signal('');
 
-  typeFilter = signal<'All' | 'Image' | 'Audio'>('All');
+  typeFilter = signal<'All' | 'Image' | 'Audio' | 'Video'>('All');
   searchTerm = signal('');
 
   readonly typeOptions = [
     { value: 'All', label: 'All' },
     { value: 'Image', label: 'Image' },
     { value: 'Audio', label: 'Audio' },
+    { value: 'Video', label: 'Video' },
   ];
+
+  generateVideoOpen = signal(false);
 
   deleteTarget = signal<GeneratedMediaAssetDto | null>(null);
   deleteBusy = signal(false);
@@ -70,6 +75,7 @@ export class AdminMediaLibraryComponent implements OnInit {
       total: list.length,
       images: list.filter(a => a.mediaType === 'Image').length,
       audio: list.filter(a => a.mediaType === 'Audio').length,
+      video: list.filter(a => a.mediaType === 'Video').length,
       attached: list.filter(a => a.status === 'Attached').length,
     };
   });
@@ -87,6 +93,18 @@ export class AdminMediaLibraryComponent implements OnInit {
       next: assets => { this.assets.set(assets); this.loading.set(false); },
       error: err => { this.loadError.set(err?.error?.error ?? 'Failed to load media library.'); this.loading.set(false); },
     });
+  }
+
+  // Standalone "Generate video" — not scoped to a Lesson (that's the rich-text editor's own
+  // generate flow, which embeds directly into a Lesson body). Pronunciation videos in particular
+  // are pre-generated into the library ahead of being attached to any specific Lesson.
+  openGenerateVideo(): void {
+    this.generateVideoOpen.set(true);
+  }
+
+  onGenerateVideoClosed(): void {
+    this.generateVideoOpen.set(false);
+    this.load();
   }
 
   // "View" and "Edit" are the same full page now — it already shows the full-size file,

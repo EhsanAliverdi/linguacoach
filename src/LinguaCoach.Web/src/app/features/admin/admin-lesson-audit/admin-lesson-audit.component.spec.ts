@@ -45,6 +45,8 @@ describe('AdminLessonAuditComponent', () => {
         examples: [], commonMistakes: [], remember: [], usageNotes: null, provider: 'gemini', model: null,
       })),
       update: jasmine.createSpy('update').and.returnValue(of(makeLesson())),
+      listPronunciationVideosNeedingAttention: jasmine.createSpy('listPronunciationVideosNeedingAttention').and.returnValue(of([])),
+      retryPronunciationVideo: jasmine.createSpy('retryPronunciationVideo').and.returnValue(of({} as never)),
       ...overrides,
     };
 

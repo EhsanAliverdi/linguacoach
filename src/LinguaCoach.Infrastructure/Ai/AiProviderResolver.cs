@@ -81,6 +81,28 @@ public sealed class AiProviderResolver : IAiProviderResolver
             GetStoredEndpoint(config.ProviderName!));
     }
 
+    public AiVideoProviderSelection ResolveVideo(string featureKey, string categoryKey)
+    {
+        var config = ResolveCategoryConfig(categoryKey, allowDefaultLlm: false);
+        if (!IsUsable(config.ProviderName, config.ModelName))
+        {
+            throw new AiConfigurationUnavailableException(
+                $"Video generation provider is not configured for feature '{featureKey}' in category '{categoryKey}'.");
+        }
+
+        if (config.ProviderName is not "gemini")
+        {
+            throw new AiConfigurationUnavailableException(
+                $"Unsupported video generation provider '{config.ProviderName}'. Allowed: Gemini (Veo).");
+        }
+
+        return new AiVideoProviderSelection(
+            config.ProviderName!,
+            config.ModelName,
+            GetStoredApiKey(config.ProviderName!) ?? GetEnvApiKey(config.ProviderName!),
+            GetStoredEndpoint(config.ProviderName!));
+    }
+
     private (string? ProviderName, string? ModelName, string? VoiceName) ResolveCategoryConfig(
         string categoryKey,
         bool allowDefaultLlm)

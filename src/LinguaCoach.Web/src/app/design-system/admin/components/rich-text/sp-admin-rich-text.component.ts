@@ -195,6 +195,9 @@ export interface SpAdminRichTextUploadResult {
           <button type="button" class="sp-adm-rt-media-choice" (click)="chooseMedia('ai-audio')">
             <span class="sp-adm-rt-media-choice-icon">✨</span> Generate audio with AI
           </button>
+          <button type="button" class="sp-adm-rt-media-choice" (click)="chooseMedia('ai-video')">
+            <span class="sp-adm-rt-media-choice-icon">✨</span> Generate video with AI
+          </button>
           <button type="button" class="sp-adm-rt-media-choice" (click)="chooseMedia('library')">
             <span class="sp-adm-rt-media-choice-icon">📁</span> Browse media library
           </button>
@@ -206,6 +209,9 @@ export interface SpAdminRichTextUploadResult {
       <sp-admin-generate-media-modal
         mediaType="Audio" [open]="aiAudioModalOpen"
         (attached)="onGenerated($event, 'audio')" (closed)="aiAudioModalOpen = false" />
+      <sp-admin-generate-media-modal
+        mediaType="Video" [open]="aiVideoModalOpen"
+        (attached)="onGenerated($event, 'video')" (closed)="aiVideoModalOpen = false" />
       <sp-admin-media-library-picker-modal
         mediaType="Image" [open]="libraryPickerOpen"
         (selected)="onLibrarySelected($event)" (closed)="libraryPickerOpen = false" />
@@ -353,6 +359,7 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
   mediaChooserOpen = false;
   aiImageModalOpen = false;
   aiAudioModalOpen = false;
+  aiVideoModalOpen = false;
   libraryPickerOpen = false;
   selectedImage: { alt: string; width: string; caption: string; align: 'left' | 'center' | 'right' } | null = null;
 
@@ -508,7 +515,7 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
     if (url) this.editor.chain().focus().setLink({ href: url }).run();
   }
 
-  chooseMedia(option: 'upload-image' | 'upload-audio' | 'upload-video' | 'ai-image' | 'ai-audio' | 'library'): void {
+  chooseMedia(option: 'upload-image' | 'upload-audio' | 'upload-video' | 'ai-image' | 'ai-audio' | 'ai-video' | 'library'): void {
     this.mediaChooserOpen = false;
     switch (option) {
       case 'upload-image': this.imageInputRef.nativeElement.click(); break;
@@ -516,6 +523,7 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
       case 'upload-video': this.videoInputRef.nativeElement.click(); break;
       case 'ai-image': this.aiImageModalOpen = true; break;
       case 'ai-audio': this.aiAudioModalOpen = true; break;
+      case 'ai-video': this.aiVideoModalOpen = true; break;
       case 'library': this.libraryPickerOpen = true; break;
     }
   }
@@ -571,12 +579,14 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
     });
   }
 
-  onGenerated(result: { url: string; mimeType: string }, kind: 'image' | 'audio'): void {
+  onGenerated(result: { url: string; mimeType: string }, kind: 'image' | 'audio' | 'video'): void {
     if (!this.editor) return;
     if (kind === 'image') this.editor.chain().focus().setImage({ src: result.url }).run();
-    else this.editor.chain().focus().setAudio({ src: result.url }).run();
+    else if (kind === 'audio') this.editor.chain().focus().setAudio({ src: result.url }).run();
+    else this.editor.chain().focus().setVideo({ src: result.url }).run();
     if (kind === 'image') this.aiImageModalOpen = false;
-    else this.aiAudioModalOpen = false;
+    else if (kind === 'audio') this.aiAudioModalOpen = false;
+    else this.aiVideoModalOpen = false;
   }
 
   applyImageAlt(value: string): void {

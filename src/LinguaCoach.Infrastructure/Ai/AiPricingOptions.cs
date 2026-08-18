@@ -48,6 +48,17 @@ public static class AiPricingOptions
         return perImage is >= 0 ? perImage : null;
     }
 
+    /// <summary>Config fallback for video generation models (Veo — priced per second, not per
+    /// clip/image) — independent of every other lookup above.</summary>
+    public static decimal? GetProviderVideoSecondPricing(IConfiguration configuration, string providerName, string modelName)
+    {
+        if (string.IsNullOrWhiteSpace(modelName)) return null;
+
+        var section = configuration.GetSection($"{providerName}:Pricing:{modelName}");
+        var perSecond = section.GetValue<decimal?>("PricePerVideoSecond");
+        return perSecond is >= 0 ? perSecond : null;
+    }
+
     public static decimal EstimateCostUsd(int inputTokens, int outputTokens, AiModelPricing pricing)
     {
         if (inputTokens < 0) throw new ArgumentOutOfRangeException(nameof(inputTokens));

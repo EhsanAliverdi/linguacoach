@@ -399,6 +399,16 @@ public static class DependencyInjection
         services.AddScoped<LinguaCoach.Infrastructure.Images.GeminiImageGenerationService>();
         services.AddScoped<LinguaCoach.Infrastructure.Images.ImageProviderResolver>();
 
+        // Video generation (2026-08-17): mirrors the image block above — FakeVideoGenerationService
+        // is the default (no API key needed), VideoProviderResolver reads the DB config (AI Config
+        // → "video.media-generation") and returns the correct implementation. Only Gemini/Veo is a
+        // real provider — see VideoProviderResolver's own doc comment.
+        services.AddScoped<LinguaCoach.Application.Ai.IVideoGenerationService,
+            LinguaCoach.Infrastructure.Videos.FakeVideoGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Videos.FakeVideoGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Videos.GeminiVideoGenerationService>();
+        services.AddScoped<LinguaCoach.Infrastructure.Videos.VideoProviderResolver>();
+
         // Reusable AI media generation (image/audio, video reserved for later) — backs the
         // Lesson rich-text editor's "Generate with AI" flow and any future admin surface.
         services.AddScoped<LinguaCoach.Application.Media.IGeneratedMediaAssetService,
@@ -615,6 +625,13 @@ public static class DependencyInjection
         // 2026-08-10 — targeted single-finding fix proposal following an AI Review.
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonAiFixService,
             LinguaCoach.Infrastructure.Lessons.LessonAiFixService>();
+        // 2026-08-17 — Phase 3 of video support: extracts a pronunciation Lesson's distinct sounds.
+        services.AddScoped<LinguaCoach.Application.Lessons.ILessonPronunciationSoundService,
+            LinguaCoach.Infrastructure.Lessons.LessonPronunciationSoundService>();
+        // 2026-08-17 — Phase 4 of video support: drains the pronunciation-video work queue
+        // (PronunciationVideoGenerationJob, registered in QuartzConfiguration, calls this).
+        services.AddScoped<LinguaCoach.Application.Lessons.ILessonPronunciationVideoGenerationService,
+            LinguaCoach.Infrastructure.Lessons.LessonPronunciationVideoGenerationService>();
 
         // Phase H4 — Activity foundation (reviewable, editable practice task designs generated
         // from published Resource Bank rows or a Lesson).

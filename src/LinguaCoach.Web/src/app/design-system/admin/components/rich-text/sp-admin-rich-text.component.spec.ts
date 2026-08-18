@@ -58,7 +58,7 @@ describe('SpAdminRichTextComponent', () => {
     expect(text).not.toContain('Media');
   });
 
-  it('the Media button opens a chooser with all six insert options', async () => {
+  it('the Media button opens a chooser with all seven insert options', async () => {
     await setup();
     const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
     expect(component.mediaChooserOpen).toBeFalse();
@@ -74,6 +74,7 @@ describe('SpAdminRichTextComponent', () => {
     expect(text).toContain('Upload video');
     expect(text).toContain('Generate image with AI');
     expect(text).toContain('Generate audio with AI');
+    expect(text).toContain('Generate video with AI');
     expect(text).toContain('Browse media library');
   });
 
@@ -86,6 +87,18 @@ describe('SpAdminRichTextComponent', () => {
     component.chooseMedia('ai-image');
 
     expect(component.aiImageModalOpen).toBeTrue();
+    expect(component.mediaChooserOpen).toBeFalse();
+  });
+
+  it('choosing "Generate video with AI" opens the generate-media modal for video and closes the chooser', async () => {
+    await setup();
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    expect(component.aiVideoModalOpen).toBeFalse();
+
+    component.mediaChooserOpen = true;
+    component.chooseMedia('ai-video');
+
+    expect(component.aiVideoModalOpen).toBeTrue();
     expect(component.mediaChooserOpen).toBeFalse();
   });
 
@@ -102,7 +115,7 @@ describe('SpAdminRichTextComponent', () => {
     expect(component.aiImageModalOpen).toBeFalse();
   });
 
-  it('onGenerated inserts generated audio and closes the AI Audio modal', async () => {
+  it('onGenerated inserts generated audio (wrapped in a lesson-media figure) and closes the AI Audio modal', async () => {
     await setup('<p>Listen:</p>');
     const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
     component.aiAudioModalOpen = true;
@@ -112,7 +125,24 @@ describe('SpAdminRichTextComponent', () => {
 
     const content = fixture.nativeElement.querySelector('.sp-adm-richtext-content');
     expect(content.querySelector('audio')?.getAttribute('src')).toBe('/api/lesson-media/generated-media/x/1.weba');
+    // Regression: a bare <audio> with no figure wrapper is invisible to LessonBodyParser's
+    // figure-only media detection and gets silently stripped by any AI Fix pass.
+    expect(content.querySelector('figure.lesson-media > audio')).not.toBeNull();
     expect(component.aiAudioModalOpen).toBeFalse();
+  });
+
+  it('onGenerated inserts generated video (wrapped in a lesson-media figure) and closes the AI Video modal', async () => {
+    await setup('<p>Watch:</p>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    component.aiVideoModalOpen = true;
+
+    component.onGenerated({ url: '/api/lesson-media/generated-media/x/1.mp4', mimeType: 'video/mp4' }, 'video');
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.querySelector('.sp-adm-richtext-content');
+    expect(content.querySelector('video')?.getAttribute('src')).toBe('/api/lesson-media/generated-media/x/1.mp4');
+    expect(content.querySelector('figure.lesson-media > video')).not.toBeNull();
+    expect(component.aiVideoModalOpen).toBeFalse();
   });
 
   it('toggling a task list inserts checkbox items', async () => {

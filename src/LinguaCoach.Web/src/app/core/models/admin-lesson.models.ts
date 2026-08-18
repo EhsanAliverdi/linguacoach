@@ -80,6 +80,27 @@ export interface LessonLinkedExerciseDto {
   formSchemaJson: string | null;
 }
 
+/** Phase 3 of video support — the distinct pronunciation sound(s) a Lesson teaches, driving
+ *  "one video per sound" in Phase 4. See docs/architecture/2026-08-17-video-media-support.md. */
+export interface TargetSoundDto {
+  ipa: string;
+  exampleWord: string;
+}
+
+export interface LessonPronunciationVideoDto {
+  id: string;
+  lessonId: string;
+  ipa: string;
+  exampleWord: string;
+  status: 'Pending' | 'Generating' | 'Generated' | 'Failed';
+  videoUrl: string | null;
+  failureReason: string | null;
+  updatedAtUtc: string;
+  /** Only populated by listPronunciationVideosNeedingAttention() (a cross-Lesson list) — null
+   *  from the per-Lesson calls, which already know which Lesson they're for. */
+  lessonTitle: string | null;
+}
+
 export interface LessonAiFixProposal {
   lessonId: string;
   explanation: string;

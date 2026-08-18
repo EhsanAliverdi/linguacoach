@@ -32,6 +32,7 @@ public sealed class AdminLessonController : ControllerBase
     private readonly ILessonAiReviewService _aiReviewService;
     private readonly ILessonAiFixService _aiFixService;
     private readonly ILessonLinkedExercisesQuery _linkedExercisesQuery;
+    private readonly ILessonPronunciationSoundService _pronunciationSoundService;
 
     public AdminLessonController(
         IAdminLessonListQuery listQuery,
@@ -48,7 +49,8 @@ public sealed class AdminLessonController : ControllerBase
         ILessonContentQualityValidator contentQualityValidator,
         ILessonAiReviewService aiReviewService,
         ILessonAiFixService aiFixService,
-        ILessonLinkedExercisesQuery linkedExercisesQuery)
+        ILessonLinkedExercisesQuery linkedExercisesQuery,
+        ILessonPronunciationSoundService pronunciationSoundService)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -65,6 +67,7 @@ public sealed class AdminLessonController : ControllerBase
         _aiReviewService = aiReviewService;
         _aiFixService = aiFixService;
         _linkedExercisesQuery = linkedExercisesQuery;
+        _pronunciationSoundService = pronunciationSoundService;
     }
 
     // GET api/admin/lessons?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -287,6 +290,69 @@ public sealed class AdminLessonController : ControllerBase
     public async Task<IActionResult> LinkedExercises(Guid id, CancellationToken ct)
         => Ok(await _linkedExercisesQuery.HandleAsync(id, ct));
 
+    // POST api/admin/lessons/{id}/pronunciation-sounds/propose
+    // 2026-08-17 — Phase 3 of video support: AI-extracts the distinct sounds this Lesson teaches.
+    // Preview-only — nothing is saved until the admin calls the save endpoint below.
+    [HttpPost("{id:guid}/pronunciation-sounds/propose")]
+    public async Task<IActionResult> ProposeTargetSounds(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var sounds = await _pronunciationSoundService.ProposeTargetSoundsAsync(id, ct);
+            return Ok(sounds.Select(s => new { s.Ipa, s.ExampleWord }));
+        }
+        catch (LessonPronunciationSoundException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // GET api/admin/lessons/{id}/pronunciation-sounds
+    [HttpGet("{id:guid}/pronunciation-sounds")]
+    public async Task<IActionResult> ListTargetSounds(Guid id, CancellationToken ct)
+        => Ok(await _pronunciationSoundService.ListForLessonAsync(id, ct));
+
+    // PUT api/admin/lessons/{id}/pronunciation-sounds  { sounds: [{ipa, exampleWord}, ...] }
+    // 2026-08-17 — persists an admin-reviewed sound list: sets Lesson.TargetSoundsJson and
+    // reconciles the LessonPronunciationVideo work-queue rows Phase 4's batch job drains.
+    [HttpPut("{id:guid}/pronunciation-sounds")]
+    public async Task<IActionResult> SaveTargetSounds(Guid id, [FromBody] SaveTargetSoundsRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var sounds = (body.Sounds ?? []).Select(s => new TargetSoundDto(s.Ipa, s.ExampleWord)).ToList();
+            var result = await _pronunciationSoundService.SaveTargetSoundsAsync(id, sounds, ct);
+            return Ok(result);
+        }
+        catch (LessonPronunciationSoundException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/lessons/pronunciation-sounds/{videoId}/retry
+    // 2026-08-17 — Phase 4: requeues a Failed (or Generated, for a manual re-generate) pronunciation
+    // video row so the batch job picks it up again next tick.
+    [HttpPost("pronunciation-sounds/{videoId:guid}/retry")]
+    public async Task<IActionResult> RetryPronunciationVideo(Guid videoId, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _pronunciationSoundService.RetryAsync(videoId, ct));
+        }
+        catch (LessonPronunciationSoundException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // GET api/admin/lessons/pronunciation-sounds/needing-attention
+    // 2026-08-17 — Phase 4: every Pending/Failed pronunciation video row across all Lessons, backs
+    // the Lesson Audit page's "Pronunciation videos" section.
+    [HttpGet("pronunciation-sounds/needing-attention")]
+    public async Task<IActionResult> PronunciationVideosNeedingAttention(CancellationToken ct)
+        => Ok(await _pronunciationSoundService.ListNeedingAttentionAsync(ct));
+
     // POST api/admin/lessons/{id}/ai-review/fix  { category, severity, summary, detail }
     // 2026-08-10 — proposes a fix for one AI Review finding. Preview-only: never writes to the
     // Lesson. The admin reviews/tweaks the proposal client-side and applies it via the existing
@@ -470,4 +536,6 @@ public sealed class AdminLessonController : ControllerBase
     public sealed record LessonAiFixFindingInput(string Category, string Severity, string Summary, string? Detail);
     public sealed record LessonAiFixAllRequestBody(IReadOnlyList<LessonAiFixFindingInput> Findings);
     public sealed record LessonFullFixConfirmRequestBody(Guid DraftLessonId);
+    public sealed record TargetSoundInput(string Ipa, string ExampleWord);
+    public sealed record SaveTargetSoundsRequestBody(IReadOnlyList<TargetSoundInput>? Sounds);
 }

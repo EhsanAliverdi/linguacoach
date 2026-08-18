@@ -1136,6 +1136,9 @@ public sealed class AdminHandler :
         if (categoryKey.StartsWith("image.", StringComparison.OrdinalIgnoreCase))
             return await TestImageCategoryAsync(categoryKey, ct);
 
+        if (categoryKey.StartsWith("video.", StringComparison.OrdinalIgnoreCase))
+            return await TestVideoCategoryAsync(categoryKey, ct);
+
         return await TestLlmCategoryAsync(categoryKey, resolved.ProviderName, resolved.ModelName, resolved.VoiceName, ct);
     }
 
@@ -1232,6 +1235,37 @@ public sealed class AdminHandler :
         var result = await service.GenerateImageAsync(
             "A SpeakPath AI configuration test image.",
             new ImageGenerationOptions(selection.ModelName, selection.ApiKeyOverride, selection.EndpointOverride),
+            ct);
+
+        return new CategoryTestResult(
+            categoryKey,
+            selection.ProviderName,
+            selection.ModelName,
+            null,
+            result.Success,
+            (int)Math.Clamp((DateTime.UtcNow - started).TotalMilliseconds, 0, int.MaxValue),
+            result.FailureReason);
+    }
+
+    /// <summary>Unlike <see cref="TestImageCategoryAsync"/> (a single cheap synchronous call),
+    /// this is a real, paid Veo generation — Veo has no lightweight "ping" endpoint, so a
+    /// video config test genuinely generates a short clip and can take up to
+    /// <c>GeminiVideoGenerationService.MaxPollDuration</c> (several minutes) to return.</summary>
+    private async Task<CategoryTestResult> TestVideoCategoryAsync(string categoryKey, CancellationToken ct)
+    {
+        var selection = _providerResolver.ResolveVideo(categoryKey, categoryKey);
+        IVideoGenerationService service = selection.ProviderName.ToLowerInvariant() switch
+        {
+            "gemini" => _services.GetRequiredService<LinguaCoach.Infrastructure.Videos.GeminiVideoGenerationService>(),
+            "fake" => _services.GetRequiredService<LinguaCoach.Infrastructure.Videos.FakeVideoGenerationService>(),
+            _ => throw new ArgumentException($"Unsupported video generation provider '{selection.ProviderName}'.")
+        };
+
+        var started = DateTime.UtcNow;
+        var result = await service.GenerateVideoAsync(
+            "Silent instructional video, no audio, no dialogue. A SpeakPath AI configuration test clip: " +
+            "a plain blue circle slowly growing and shrinking on a white background. No text, no people.",
+            new VideoGenerationOptions(selection.ModelName, selection.ApiKeyOverride, selection.EndpointOverride, DurationSeconds: 4),
             ct);
 
         return new CategoryTestResult(

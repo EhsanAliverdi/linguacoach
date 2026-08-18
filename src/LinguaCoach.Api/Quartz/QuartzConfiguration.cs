@@ -109,6 +109,22 @@ public static class QuartzConfiguration
                 .WithIdentity($"{ImportPackageProcessingJob.JobName}-trigger")
                 .WithSimpleSchedule(s => s.WithIntervalInMinutes(2).RepeatForever()));
 
+            // Pronunciation video generation (Phase 4, 2026-08-17) — a small bounded batch per
+            // tick (see PronunciationVideoGenerationJob's own doc comment for why: each Veo call
+            // can itself take several minutes). DisallowConcurrentExecution means a tick that's
+            // still running when the next one fires is simply skipped, not queued — actual
+            // throughput is however long real generations take, not the schedule interval, so a
+            // short interval (below) just means "start the next batch the moment the previous one
+            // finishes" rather than idling. 2026-08-18 — shortened from 5min to 30s once real
+            // generation was confirmed working, to drain the initial full-catalog backlog (~60
+            // sounds) in a practical amount of time instead of hours.
+            var pronunciationVideoKey = new JobKey(PronunciationVideoGenerationJob.JobName);
+            q.AddJob<PronunciationVideoGenerationJob>(opts => opts.WithIdentity(pronunciationVideoKey).StoreDurably());
+            q.AddTrigger(t => t
+                .ForJob(pronunciationVideoKey)
+                .WithIdentity($"{PronunciationVideoGenerationJob.JobName}-trigger")
+                .WithSimpleSchedule(s => s.WithIntervalInSeconds(30).RepeatForever()));
+
             // Generation validation failure retention prune — daily.
             var pruneKey = new JobKey(GenerationValidationFailurePruneJob.JobName);
             q.AddJob<GenerationValidationFailurePruneJob>(opts => opts.WithIdentity(pruneKey).StoreDurably());

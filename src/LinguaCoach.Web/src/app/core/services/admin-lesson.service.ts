@@ -18,6 +18,8 @@ import {
   LessonAiFixProposal,
   LessonFullFixProposal,
   LessonLinkedExerciseDto,
+  TargetSoundDto,
+  LessonPronunciationVideoDto,
 } from '../models/admin-lesson.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
 
@@ -105,6 +107,34 @@ export class AdminLessonService {
    *  from it, shown on the Lesson detail page and folded into the AI Review/PDF export. */
   getLinkedExercises(id: string): Observable<LessonLinkedExerciseDto[]> {
     return this.http.get<LessonLinkedExerciseDto[]>(`${this.base}/${id}/linked-exercises`);
+  }
+
+  /** Phase 3 of video support — AI-extracts the distinct pronunciation sounds this Lesson
+   *  teaches. Preview-only: nothing is saved until saveTargetSounds() is called. */
+  proposeTargetSounds(id: string): Observable<TargetSoundDto[]> {
+    return this.http.post<TargetSoundDto[]>(`${this.base}/${id}/pronunciation-sounds/propose`, {});
+  }
+
+  getTargetSounds(id: string): Observable<LessonPronunciationVideoDto[]> {
+    return this.http.get<LessonPronunciationVideoDto[]>(`${this.base}/${id}/pronunciation-sounds`);
+  }
+
+  /** Persists an admin-reviewed sound list and reconciles the underlying work-queue rows
+   *  Phase 4's batch video generation drains. */
+  saveTargetSounds(id: string, sounds: TargetSoundDto[]): Observable<LessonPronunciationVideoDto[]> {
+    return this.http.put<LessonPronunciationVideoDto[]>(`${this.base}/${id}/pronunciation-sounds`, { sounds });
+  }
+
+  /** Requeues a Failed (or Generated, for a manual re-generate) pronunciation video row so the
+   *  batch job picks it up again next tick. */
+  retryPronunciationVideo(videoId: string): Observable<LessonPronunciationVideoDto> {
+    return this.http.post<LessonPronunciationVideoDto>(`${this.base}/pronunciation-sounds/${videoId}/retry`, {});
+  }
+
+  /** Every Pending/Failed pronunciation video row across all Lessons — backs the Lesson Audit
+   *  page's "Pronunciation videos" section. */
+  listPronunciationVideosNeedingAttention(): Observable<LessonPronunciationVideoDto[]> {
+    return this.http.get<LessonPronunciationVideoDto[]>(`${this.base}/pronunciation-sounds/needing-attention`);
   }
 
   /** Preview-only — proposes a fix for one finding. Apply it (or a tweaked version) via the

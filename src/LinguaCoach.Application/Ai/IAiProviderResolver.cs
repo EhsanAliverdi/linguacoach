@@ -24,6 +24,12 @@ public sealed record AiImageProviderSelection(
     string? ApiKeyOverride = null,
     string? EndpointOverride = null);
 
+public sealed record AiVideoProviderSelection(
+    string ProviderName,
+    string? ModelName,
+    string? ApiKeyOverride = null,
+    string? EndpointOverride = null);
+
 public interface IAiProviderResolver
 {
     /// <summary>Resolves the configured LLM provider for a feature key and category.</summary>
@@ -34,4 +40,9 @@ public interface IAiProviderResolver
 
     /// <summary>Resolves the configured image-generation provider for a feature key and category.</summary>
     AiImageProviderSelection ResolveImage(string featureKey, string categoryKey);
+
+    /// <summary>Resolves the configured video-generation provider for a feature key and category.
+    /// Video generation (Veo) is Google-only today — no OpenAI/Anthropic equivalent exists, so
+    /// unlike <see cref="ResolveImage"/>'s OpenAI-or-Gemini choice, only "gemini" is accepted.</summary>
+    AiVideoProviderSelection ResolveVideo(string featureKey, string categoryKey);
 }

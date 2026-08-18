@@ -38,11 +38,21 @@ public sealed class AiPricingResolver : IAiPricingResolver
             .FirstOrDefaultAsync(ct);
 
         if (dbOverride is not null)
-            return new ResolvedModelPricing(dbOverride.InputPricePer1KTokens, dbOverride.OutputPricePer1KTokens, dbOverride.InputPricePer1KCharacters, dbOverride.PricePerImage);
+        {
+            // No DB column for per-video-second pricing yet — falls through to the config lookup
+            // below even on a DB-override hit, since a hit here means only token/character/image
+            // pricing was ever overridden, never video (see ResolvedModelPricing's own doc comment).
+            var dbOverrideVideoPricing = AiPricingOptions.GetProviderVideoSecondPricing(_configuration, providerName, modelName)
+                                       ?? AiPricingOptions.GetProviderVideoSecondPricing(_configuration, NormalizeProviderForConfig(providerName), modelName);
+            return new ResolvedModelPricing(
+                dbOverride.InputPricePer1KTokens, dbOverride.OutputPricePer1KTokens,
+                dbOverride.InputPricePer1KCharacters, dbOverride.PricePerImage, dbOverrideVideoPricing);
+        }
 
         // 2. Config fallback — try provider name with original casing first, then lower.
-        // Token pricing, character pricing (TTS), and per-image pricing (image generation) are
-        // independent lookups — a model may have any combination configured.
+        // Token pricing, character pricing (TTS), per-image pricing (image generation), and
+        // per-second video pricing are independent lookups — a model may have any combination
+        // configured.
         var pricing = AiPricingOptions.GetProviderPricing(_configuration, providerName, modelName)
                    ?? AiPricingOptions.GetProviderPricing(_configuration, NormalizeProviderForConfig(providerName), modelName);
 
@@ -52,8 +62,11 @@ public sealed class AiPricingResolver : IAiPricingResolver
         var imagePricing = AiPricingOptions.GetProviderImagePricing(_configuration, providerName, modelName)
                          ?? AiPricingOptions.GetProviderImagePricing(_configuration, NormalizeProviderForConfig(providerName), modelName);
 
-        if (pricing is null && characterPricing is null && imagePricing is null) return null;
-        return new ResolvedModelPricing(pricing?.InputPer1KTokens ?? 0m, pricing?.OutputPer1KTokens ?? 0m, characterPricing, imagePricing);
+        var videoPricing = AiPricingOptions.GetProviderVideoSecondPricing(_configuration, providerName, modelName)
+                         ?? AiPricingOptions.GetProviderVideoSecondPricing(_configuration, NormalizeProviderForConfig(providerName), modelName);
+
+        if (pricing is null && characterPricing is null && imagePricing is null && videoPricing is null) return null;
+        return new ResolvedModelPricing(pricing?.InputPer1KTokens ?? 0m, pricing?.OutputPer1KTokens ?? 0m, characterPricing, imagePricing, videoPricing);
     }
 
     /// <summary>Maps lowercase provider name to the config section key casing (e.g. "openai" → "OpenAI").</summary>

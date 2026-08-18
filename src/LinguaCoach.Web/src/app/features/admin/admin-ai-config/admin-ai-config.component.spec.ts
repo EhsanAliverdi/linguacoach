@@ -1,8 +1,14 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AdminAiConfigComponent } from './admin-ai-config.component';
 import { AdminApiService } from '../../../core/services/admin.api.service';
 import { AiConfigCategoryItem, AiModelPricingItem, AiModelPricingOverrideItem, AiProviderCatalogItem } from '../../../core/models/admin.models';
+
+/** No query params by default — matches real routing when the page is opened without `?tab=`. */
+const ACTIVATED_ROUTE_STUB = {
+  snapshot: { queryParamMap: convertToParamMap({}) },
+};
 
 const CAT_LLM: AiConfigCategoryItem = {
   id: 'cat-1',
@@ -20,6 +26,15 @@ const CAT_TTS: AiConfigCategoryItem = {
   providerName: 'openai',
   modelName: 'tts-1',
   voiceName: 'onyx',
+};
+
+const CAT_VIDEO: AiConfigCategoryItem = {
+  id: 'cat-4',
+  categoryKey: 'video.media-generation',
+  displayName: 'Media Generation — Video',
+  providerName: 'gemini',
+  modelName: 'veo-3.1-fast-generate-preview',
+  voiceName: null,
 };
 
 const CAT_UNSET: AiConfigCategoryItem = {
@@ -79,12 +94,15 @@ describe('AdminAiConfigComponent', () => {
   async function setup(
     categories: AiConfigCategoryItem[] = [CAT_LLM, CAT_TTS],
     catalog: AiProviderCatalogItem[] = [PROVIDER],
-    tab?: 'llm' | 'tts' | 'credentials' | 'pricing' | 'rate-limits',
+    tab?: 'llm' | 'tts' | 'image' | 'video' | 'credentials' | 'pricing' | 'rate-limits',
   ) {
     adminApi = makeAdminApi(categories, catalog);
     await TestBed.configureTestingModule({
       imports: [AdminAiConfigComponent],
-      providers: [{ provide: AdminApiService, useValue: adminApi }],
+      providers: [
+        { provide: AdminApiService, useValue: adminApi },
+        { provide: ActivatedRoute, useValue: ACTIVATED_ROUTE_STUB },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAiConfigComponent);
     component = fixture.componentInstance;
@@ -112,7 +130,10 @@ describe('AdminAiConfigComponent', () => {
     // We test the rendered state via the loading signal directly
     TestBed.configureTestingModule({
       imports: [AdminAiConfigComponent],
-      providers: [{ provide: AdminApiService, useValue: adminApi }],
+      providers: [
+        { provide: AdminApiService, useValue: adminApi },
+        { provide: ActivatedRoute, useValue: ACTIVATED_ROUTE_STUB },
+      ],
     });
     fixture = TestBed.createComponent(AdminAiConfigComponent);
     component = fixture.componentInstance;
@@ -124,7 +145,10 @@ describe('AdminAiConfigComponent', () => {
     adminApi.listAiCategories.and.returnValue(throwError(() => ({ error: { error: 'Server down' } })));
     await TestBed.configureTestingModule({
       imports: [AdminAiConfigComponent],
-      providers: [{ provide: AdminApiService, useValue: adminApi }],
+      providers: [
+        { provide: AdminApiService, useValue: adminApi },
+        { provide: ActivatedRoute, useValue: ACTIVATED_ROUTE_STUB },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAiConfigComponent);
     component = fixture.componentInstance;
@@ -293,6 +317,24 @@ describe('AdminAiConfigComponent', () => {
     expect(keys).not.toContain('llm.default');
   });
 
+  it('videoCategories returns only video. prefixed categories', async () => {
+    await setup([CAT_LLM, CAT_VIDEO], [PROVIDER]);
+    const keys = component.videoCategories().map(cs => cs.item.categoryKey);
+    expect(keys).toContain('video.media-generation');
+    expect(keys).not.toContain('llm.default');
+  });
+
+  it('renders Video generation tab content', async () => {
+    await setup([CAT_LLM, CAT_VIDEO], [PROVIDER], 'video');
+    expect(fixture.nativeElement.textContent).toContain('Media Generation — Video');
+  });
+
+  it('configSummary.videoConfigured counts configured video categories', async () => {
+    await setup([CAT_VIDEO], [PROVIDER]);
+    expect(component.configSummary().videoConfigured).toBe(1);
+    expect(component.configSummary().videoTotal).toBe(1);
+  });
+
   // ── Pricing panel ──────────────────────────────────────────────────────────
 
   it('calls listAiPricing on init', async () => {
@@ -333,7 +375,10 @@ describe('AdminAiConfigComponent', () => {
     adminApi = makeAdminApi([CAT_LLM], [PROVIDER], []);
     await TestBed.configureTestingModule({
       imports: [AdminAiConfigComponent],
-      providers: [{ provide: AdminApiService, useValue: adminApi }],
+      providers: [
+        { provide: AdminApiService, useValue: adminApi },
+        { provide: ActivatedRoute, useValue: ACTIVATED_ROUTE_STUB },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAiConfigComponent);
     component = fixture.componentInstance;
@@ -501,7 +546,10 @@ describe('AdminAiConfigComponent', () => {
     adminApi.listAiPricingOverrides.and.returnValue(of([override]));
     await TestBed.configureTestingModule({
       imports: [AdminAiConfigComponent],
-      providers: [{ provide: AdminApiService, useValue: adminApi }],
+      providers: [
+        { provide: AdminApiService, useValue: adminApi },
+        { provide: ActivatedRoute, useValue: ACTIVATED_ROUTE_STUB },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAiConfigComponent);
     component = fixture.componentInstance;

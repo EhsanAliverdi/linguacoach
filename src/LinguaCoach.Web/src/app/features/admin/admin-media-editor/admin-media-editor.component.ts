@@ -278,6 +278,18 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
     return asset.model ? `${asset.provider} · ${asset.model}` : asset.provider;
   }
 
+  fileAcceptFor(asset: GeneratedMediaAssetDto): string {
+    if (asset.mediaType === 'Image') return 'image/*';
+    if (asset.mediaType === 'Video') return 'video/*';
+    return 'audio/*';
+  }
+
+  regeneratePromptLabel(asset: GeneratedMediaAssetDto): string {
+    if (asset.mediaType === 'Image') return 'Image prompt';
+    if (asset.mediaType === 'Video') return 'Video prompt';
+    return 'Audio script';
+  }
+
   // ── Canvas editor (Photopea embed) ──────────────────────────────────────────────────
   openPhotopeaEditor(): void {
     const current = this.asset();

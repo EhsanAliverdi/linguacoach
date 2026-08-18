@@ -5,7 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { AdminGeneratedMediaService } from '../../../core/services/admin-generated-media.service';
-import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal } from '../../../core/models/admin-lesson.models';
+import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal, TargetSoundDto, LessonPronunciationVideoDto } from '../../../core/models/admin-lesson.models';
 import {
   SpAdminAlertComponent,
   SpAdminBadgeComponent,
@@ -98,6 +98,17 @@ export class AdminLessonEditComponent implements OnInit {
   focusTagsDraft = '';
   difficultyBand: number | null = null;
   estimatedMinutes: number | null = null;
+
+  // Phase 3 of video support — draft sound list (edited in place) plus the persisted work-queue
+  // rows once saved (status/video url). Two separate arrays because the draft can be mid-edit
+  // (AI-proposed, hand-tweaked) without yet matching what's actually saved/queued.
+  pronunciationSounds: TargetSoundDto[] = [];
+  pronunciationVideoRows = signal<LessonPronunciationVideoDto[]>([]);
+  pronunciationSoundsLoading = signal(false);
+  pronunciationSoundsProposing = signal(false);
+  pronunciationSoundsSaving = signal(false);
+  pronunciationSoundsError = signal('');
+  pronunciationSoundsSaved = signal(false);
 
   readonly uploadMedia = (file: File): Observable<SpAdminRichTextUploadResult> => this.lessonSvc.uploadMedia(file);
 
@@ -305,8 +316,77 @@ export class AdminLessonEditComponent implements OnInit {
         this.focusTagsDraft = parseJsonArray(item.focusTagsJson).join(', ');
         this.difficultyBand = item.difficultyBand;
         this.estimatedMinutes = item.estimatedMinutes;
+        if (this.skill === 'pronunciation') this.loadPronunciationSounds();
       },
       error: err => { this.loading.set(false); this.error.set(err.error?.error ?? 'Could not load this Lesson for editing.'); },
+    });
+  }
+
+  // ── Phase 3 of video support: pronunciation sound list ──────────────────────────────────
+  loadPronunciationSounds(): void {
+    this.pronunciationSoundsLoading.set(true);
+    this.lessonSvc.getTargetSounds(this.itemId).subscribe({
+      next: rows => {
+        this.pronunciationSoundsLoading.set(false);
+        this.pronunciationVideoRows.set(rows);
+        this.pronunciationSounds = rows.map(r => ({ ipa: r.ipa, exampleWord: r.exampleWord }));
+      },
+      error: () => this.pronunciationSoundsLoading.set(false),
+    });
+  }
+
+  proposePronunciationSounds(): void {
+    this.pronunciationSoundsProposing.set(true);
+    this.pronunciationSoundsError.set('');
+    this.lessonSvc.proposeTargetSounds(this.itemId).subscribe({
+      next: sounds => {
+        this.pronunciationSoundsProposing.set(false);
+        this.pronunciationSounds = sounds;
+      },
+      error: err => {
+        this.pronunciationSoundsProposing.set(false);
+        this.pronunciationSoundsError.set(err.error?.error ?? 'Could not extract sounds.');
+      },
+    });
+  }
+
+  addPronunciationSound(): void {
+    this.pronunciationSounds = [...this.pronunciationSounds, { ipa: '', exampleWord: '' }];
+  }
+
+  removePronunciationSound(index: number): void {
+    this.pronunciationSounds = this.pronunciationSounds.filter((_, i) => i !== index);
+  }
+
+  savePronunciationSounds(): void {
+    this.pronunciationSoundsSaving.set(true);
+    this.pronunciationSoundsError.set('');
+    this.pronunciationSoundsSaved.set(false);
+    const cleaned = this.pronunciationSounds
+      .map(s => ({ ipa: s.ipa.trim(), exampleWord: s.exampleWord.trim() }))
+      .filter(s => s.ipa && s.exampleWord);
+    this.lessonSvc.saveTargetSounds(this.itemId, cleaned).subscribe({
+      next: rows => {
+        this.pronunciationSoundsSaving.set(false);
+        this.pronunciationSoundsSaved.set(true);
+        this.pronunciationVideoRows.set(rows);
+        this.pronunciationSounds = rows.map(r => ({ ipa: r.ipa, exampleWord: r.exampleWord }));
+      },
+      error: err => {
+        this.pronunciationSoundsSaving.set(false);
+        this.pronunciationSoundsError.set(err.error?.error ?? 'Could not save the sound list.');
+      },
+    });
+  }
+
+  pronunciationVideoRowFor(ipa: string): LessonPronunciationVideoDto | null {
+    return this.pronunciationVideoRows().find(r => r.ipa === ipa) ?? null;
+  }
+
+  retryPronunciationVideo(row: LessonPronunciationVideoDto): void {
+    this.lessonSvc.retryPronunciationVideo(row.id).subscribe({
+      next: () => this.loadPronunciationSounds(),
+      error: err => this.pronunciationSoundsError.set(err.error?.error ?? 'Could not retry this video.'),
     });
   }
 

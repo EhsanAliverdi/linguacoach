@@ -628,6 +628,7 @@ public sealed class ExerciseAiFixServiceTests : IDisposable
             new(new AiProviderSelection(provider, provider.ProviderName, "stub-model"), Fallback: null);
         public AiTtsProviderSelection ResolveTts(string featureKey, string categoryKey) => throw new NotSupportedException();
         public AiImageProviderSelection ResolveImage(string featureKey, string categoryKey) => throw new NotSupportedException();
+        public AiVideoProviderSelection ResolveVideo(string featureKey, string categoryKey) => throw new NotSupportedException();
     }
 
     private sealed class StubAiProvider(string responseJson) : IAiProvider

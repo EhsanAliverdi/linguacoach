@@ -216,6 +216,9 @@ public sealed class LessonMediaGapFillServiceTests : IDisposable
 
         public AiImageProviderSelection ResolveImage(string featureKey, string categoryKey) =>
             new("fake", "fake");
+
+        public AiVideoProviderSelection ResolveVideo(string featureKey, string categoryKey) =>
+            new("fake", "fake");
     }
 
     private sealed class StubPricingResolver(ResolvedModelPricing? pricing = null) : IAiPricingResolver

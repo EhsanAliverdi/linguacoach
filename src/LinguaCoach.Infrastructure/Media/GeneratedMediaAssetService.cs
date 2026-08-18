@@ -7,6 +7,7 @@ using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
 using LinguaCoach.Infrastructure.Images;
 using LinguaCoach.Infrastructure.Speaking;
+using LinguaCoach.Infrastructure.Videos;
 using LinguaCoach.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -14,11 +15,13 @@ using Microsoft.Extensions.Logging;
 namespace LinguaCoach.Infrastructure.Media;
 
 /// <summary>
-/// Generates AI image/audio content and persists it as a reusable <see cref="GeneratedMediaAsset"/>
-/// — see the interface doc comment for why this is deliberately feature-agnostic. Reuses the same
-/// building blocks as the rest of the AI pipeline: <see cref="TtsProviderResolver"/> for audio
-/// (identical to <c>ListeningAudioService</c>'s save+usage-log pattern) and the new
-/// <see cref="ImageProviderResolver"/> for images.
+/// Generates AI image/audio/video content and persists it as a reusable
+/// <see cref="GeneratedMediaAsset"/> — see the interface doc comment for why this is deliberately
+/// feature-agnostic. Reuses the same building blocks as the rest of the AI pipeline:
+/// <see cref="TtsProviderResolver"/> for audio (identical to <c>ListeningAudioService</c>'s
+/// save+usage-log pattern), <see cref="ImageProviderResolver"/> for images, and
+/// <see cref="VideoProviderResolver"/> for video (2026-08-17 — see that resolver's doc comment for
+/// why video only ever resolves to Gemini/Veo, never a second real provider).
 /// </summary>
 public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
 {
@@ -28,9 +31,12 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
     private const string ImageFeatureKey = "media.image-generation";
     private const string ImageCategoryKey = "image.media-generation";
     private const string ImageEditFeatureKey = "media.image-editing";
+    private const string VideoFeatureKey = "media.video-generation";
+    private const string VideoCategoryKey = "video.media-generation";
 
     private readonly TtsProviderResolver _ttsResolver;
     private readonly ImageProviderResolver _imageResolver;
+    private readonly VideoProviderResolver _videoResolver;
     private readonly IFileStorageService _storage;
     private readonly LinguaCoachDbContext _db;
     private readonly IAiPricingResolver _pricingResolver;
@@ -39,6 +45,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
     public GeneratedMediaAssetService(
         TtsProviderResolver ttsResolver,
         ImageProviderResolver imageResolver,
+        VideoProviderResolver videoResolver,
         IFileStorageService storage,
         LinguaCoachDbContext db,
         IAiPricingResolver pricingResolver,
@@ -46,6 +53,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
     {
         _ttsResolver = ttsResolver;
         _imageResolver = imageResolver;
+        _videoResolver = videoResolver;
         _storage = storage;
         _db = db;
         _pricingResolver = pricingResolver;
@@ -58,18 +66,20 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         if (string.IsNullOrWhiteSpace(request.SourceText))
             throw new GeneratedMediaGenerationException("Source text is required.");
 
-        if (!Enum.TryParse<GeneratedMediaType>(request.MediaType, ignoreCase: true, out var mediaType)
-            || mediaType == GeneratedMediaType.Video)
+        if (!Enum.TryParse<GeneratedMediaType>(request.MediaType, ignoreCase: true, out var mediaType))
         {
             throw new GeneratedMediaGenerationException(
-                $"Unsupported media type '{request.MediaType}'. Allowed: Image, Audio.");
+                $"Unsupported media type '{request.MediaType}'. Allowed: Image, Audio, Video.");
         }
 
         var ownerId = createdByUserId?.ToString("N") ?? "system";
 
-        GeneratedMediaAsset asset = mediaType == GeneratedMediaType.Audio
-            ? await GenerateAudioAsync(request, ownerId, createdByUserId, ct)
-            : await GenerateImageAsync(request, ownerId, createdByUserId, ct);
+        GeneratedMediaAsset asset = mediaType switch
+        {
+            GeneratedMediaType.Audio => await GenerateAudioAsync(request, ownerId, createdByUserId, ct),
+            GeneratedMediaType.Video => await GenerateVideoAsync(request, ownerId, createdByUserId, ct),
+            _ => await GenerateImageAsync(request, ownerId, createdByUserId, ct),
+        };
 
         _db.GeneratedMediaAssets.Add(asset);
         await _db.SaveChangesAsync(ct);
@@ -109,6 +119,23 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         return new GeneratedMediaAsset(
             GeneratedMediaType.Image, request.SourceText, storageKey, generated.ContentType,
             generated.Provider, generated.Model, voice: null, durationMs: null,
+            ToTagsJson(request.Tags), createdByUserId, content: request.Content);
+    }
+
+    private async Task<GeneratedMediaAsset> GenerateVideoAsync(
+        GenerateMediaRequest request, string ownerId, Guid? createdByUserId, CancellationToken ct)
+    {
+        var generated = await GenerateVideoBytesAsync(request.SourceText, ct);
+        var extension = VideoContentTypeToExtension(generated.ContentType);
+        var storageKey = _storage.GenerateKey(ownerId, StorageCategory, extension);
+        await using (var ms = new MemoryStream(generated.Bytes))
+        {
+            await _storage.SaveAsync(storageKey, ms, generated.ContentType, ct);
+        }
+
+        return new GeneratedMediaAsset(
+            GeneratedMediaType.Video, request.SourceText, storageKey, generated.ContentType,
+            generated.Provider, generated.Model, voice: null, durationMs: generated.ClipDurationMs,
             ToTagsJson(request.Tags), createdByUserId, content: request.Content);
     }
 
@@ -183,6 +210,43 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         return (result.ImageBytes, result.ImageContentType, result.Provider, options.Model);
     }
 
+    /// <summary>Shared by <see cref="GenerateVideoAsync"/> (new asset) and
+    /// <see cref="RegenerateAsync"/> (overwrite an existing asset's file) — the actual provider
+    /// call and cost logging happen exactly once regardless of caller. Blocks for however long
+    /// <see cref="VideoProviderResolver"/>'s resolved service takes internally (Veo: up to several
+    /// minutes) — see <c>GeminiVideoGenerationService</c>'s own doc comment.</summary>
+    private async Task<(byte[] Bytes, string ContentType, string Provider, string? Model, long? ClipDurationMs)>
+        GenerateVideoBytesAsync(string sourceText, CancellationToken ct)
+    {
+        IVideoGenerationService videoService;
+        VideoGenerationOptions options;
+        try
+        {
+            (videoService, options) = _videoResolver.Resolve(VideoFeatureKey, VideoCategoryKey);
+        }
+        catch (AiConfigurationUnavailableException ex)
+        {
+            throw new GeneratedMediaGenerationException(
+                $"Video generation is not configured. Ask an admin to set a provider under AI Config → Media Generation. ({ex.Message})");
+        }
+
+        var started = DateTime.UtcNow;
+        var result = await videoService.GenerateVideoAsync(sourceText, options, ct);
+        var durationMs = (long)(DateTime.UtcNow - started).TotalMilliseconds;
+        var clipSeconds = (int)((result.ClipDurationMs ?? 0) / 1000);
+
+        await LogUsageAsync(VideoFeatureKey, options.Model ?? "unknown", result.Provider, result.Success,
+            result.FailureReason, characterCount: 0, imageCount: 0, durationMs, ct, videoSeconds: clipSeconds);
+
+        if (!result.Success || result.VideoBytes is null || result.VideoBytes.Length == 0)
+        {
+            throw new GeneratedMediaGenerationException(
+                result.FailureReason ?? "Video generation failed for an unknown reason.");
+        }
+
+        return (result.VideoBytes, result.VideoContentType, result.Provider, options.Model, result.ClipDurationMs);
+    }
+
     public async Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default)
     {
         var asset = await _db.GeneratedMediaAssets.FirstOrDefaultAsync(a => a.Id == id, ct);
@@ -249,7 +313,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         var asset = await _db.GeneratedMediaAssets.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (asset is null) return null;
 
-        var expectedPrefix = asset.MediaType == GeneratedMediaType.Audio ? "audio/" : "image/";
+        var expectedPrefix = ExpectedContentTypePrefix(asset.MediaType);
         if (!contentType.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
         {
             throw new GeneratedMediaGenerationException(
@@ -287,6 +351,12 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
             bytes = generated.Bytes;
             contentType = generated.ContentType;
         }
+        else if (asset.MediaType == GeneratedMediaType.Video)
+        {
+            var generated = await GenerateVideoBytesAsync(newSourceText, ct);
+            bytes = generated.Bytes;
+            contentType = generated.ContentType;
+        }
         else
         {
             var generated = await GenerateImageBytesAsync(newSourceText, ct);
@@ -310,7 +380,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         if (asset is null) return null;
 
         var (bytes, contentType) = ParseDataUrl(request.DataUrl);
-        var expectedPrefix = asset.MediaType == GeneratedMediaType.Audio ? "audio/" : "image/";
+        var expectedPrefix = ExpectedContentTypePrefix(asset.MediaType);
         if (!contentType.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
         {
             throw new GeneratedMediaGenerationException(
@@ -435,7 +505,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
 
     private async Task LogUsageAsync(
         string featureKey, string model, string provider, bool wasSuccessful, string? failureReason,
-        int characterCount, int imageCount, long durationMs, CancellationToken ct)
+        int characterCount, int imageCount, long durationMs, CancellationToken ct, int videoSeconds = 0)
     {
         try
         {
@@ -444,21 +514,36 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
                 ? (characterCount / 1000m) * perKChars
                 : imageCount > 0 && pricing?.PerImage is decimal perImage
                     ? imageCount * perImage
-                    : 0m;
+                    : videoSeconds > 0 && pricing?.PerVideoSecond is decimal perSecond
+                        ? videoSeconds * perSecond
+                        : 0m;
 
             _db.AiUsageLogs.Add(new AiUsageLog(
                 studentProfileId: null, featureKey, provider, model,
-                isFallback: false, wasSuccessful, failureReason,
+                isFallback: false, wasSuccessful, TruncateFailureReason(failureReason),
                 inputTokens: 0, outputTokens: 0, costUsd, durationMs, correlationId: null));
 
             await _db.SaveChangesAsync(ct);
         }
         catch (Exception ex)
         {
-            // Usage logging must never block generation from succeeding.
+            // Usage logging must never block generation from succeeding. Detach whatever this
+            // call added so a failed insert here can't poison the DbContext's change tracker and
+            // make an unrelated *later* SaveChangesAsync on the same context re-attempt (and
+            // re-fail on) this same broken entity — see docs/architecture/2026-08-17-video-media-
+            // support.md's "batch job concurrency incident" for the exact crash this caused.
+            foreach (var entry in _db.ChangeTracker.Entries<AiUsageLog>().Where(e => e.State == EntityState.Added).ToList())
+                entry.State = EntityState.Detached;
             _logger.LogWarning(ex, "Failed to write usage log for {FeatureKey}", featureKey);
         }
     }
+
+    /// <summary><c>AiUsageLog.FailureReason</c> is <c>varchar(200)</c> — a detailed provider error
+    /// (e.g. Veo's full safety-filter message) can easily exceed that and would otherwise throw a
+    /// DbUpdateException on save. Truncate here rather than only in the catch above, so the insert
+    /// succeeds on the first attempt instead of relying on failure-recovery.</summary>
+    private static string? TruncateFailureReason(string? reason) =>
+        reason is { Length: > 200 } ? reason[..200] : reason;
 
     /// <summary>Parses a <c>data:&lt;contentType&gt;;base64,&lt;bytes&gt;</c> URL — the shape the
     /// Media Editor's chat panel sends back a previous turn's AI-produced image as, so it can be
@@ -511,5 +596,21 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         "image/jpeg" => ".jpg",
         "image/webp" => ".webp",
         _ => ".png",
+    };
+
+    private static string VideoContentTypeToExtension(string contentType) => contentType switch
+    {
+        "video/webm" => ".webm",
+        _ => ".mp4",
+    };
+
+    /// <summary>The expected content-type prefix for a file replacing/regenerating a given media
+    /// type's asset — used by <see cref="ReplaceFileAsync"/>/<see cref="RegenerateConfirmAsync"/>
+    /// so e.g. an image can't accidentally overwrite a video asset's storage slot.</summary>
+    private static string ExpectedContentTypePrefix(GeneratedMediaType mediaType) => mediaType switch
+    {
+        GeneratedMediaType.Audio => "audio/",
+        GeneratedMediaType.Video => "video/",
+        _ => "image/",
     };
 }

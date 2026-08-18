@@ -27,6 +27,7 @@ import {
   LessonFullFixProposal,
   LessonContentQualityIssuesResult,
   LessonContentQualityIssue,
+  LessonPronunciationVideoDto,
 } from '../../../core/models/admin-lesson.models';
 import { SpLessonStudentPreviewComponent } from '../admin-lesson-detail/lesson-student-preview/sp-lesson-student-preview.component';
 
@@ -103,6 +104,37 @@ export class AdminLessonAuditComponent implements OnInit {
     this.loadAiReviewIssues();
     this.loadRepairIssues();
     this.loadContentQualityIssues();
+    this.loadPronunciationVideos();
+  }
+
+  // ── Pronunciation videos (Phase 4 of video support, 2026-08-17) — every Pending/Failed
+  // LessonPronunciationVideo row across all Lessons. Pending rows drain automatically via the
+  // background PronunciationVideoGenerationJob (every 5 min) — this section is mainly for
+  // visibility into stuck/failed generations and a one-click retry, not a bulk-fix action like the
+  // other three sections above. ──────────────────────────────────────────────────────────────
+  loadingPronunciationVideos = signal(false);
+  pronunciationVideos = signal<LessonPronunciationVideoDto[]>([]);
+  pronunciationVideoColumns: SpAdminTableColumn[] = [
+    { key: 'lessonTitle', label: 'Lesson', titleColumn: true },
+    { key: 'ipa', label: 'Sound' },
+    { key: 'exampleWord', label: 'Example word' },
+    { key: 'status', label: 'Status' },
+    { key: 'actions', label: 'Actions', width: '100px', align: 'right' },
+  ];
+
+  loadPronunciationVideos(): void {
+    this.loadingPronunciationVideos.set(true);
+    this.lessonSvc.listPronunciationVideosNeedingAttention().subscribe({
+      next: rows => { this.pronunciationVideos.set(rows); this.loadingPronunciationVideos.set(false); },
+      error: () => { this.pronunciationVideos.set([]); this.loadingPronunciationVideos.set(false); },
+    });
+  }
+
+  retryPronunciationVideo(row: LessonPronunciationVideoDto): void {
+    this.lessonSvc.retryPronunciationVideo(row.id).subscribe({
+      next: () => this.loadPronunciationVideos(),
+      error: () => this.loadPronunciationVideos(),
+    });
   }
 
   back(): void {

@@ -34,14 +34,13 @@ import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.componen
   template: `
     <sp-admin-modal
       [open]="open"
-      [title]="mediaType === 'Image' ? 'Generate image with AI' : 'Generate audio with AI'"
+      [title]="modalTitle"
       subtitle="Preview before deciding whether to attach it."
       variant="form"
       (closed)="onClose()"
     >
       <div class="sp-admin-form-stack">
-        <sp-admin-form-field label="Prompt" [required]="true"
-          [hint]="mediaType === 'Image' ? 'Describe the image to generate.' : 'The exact text to read aloud.'">
+        <sp-admin-form-field label="Prompt" [required]="true" [hint]="promptHint">
           <sp-admin-textarea [(ngModel)]="sourceText" [rows]="4" [disabled]="generating" />
         </sp-admin-form-field>
 
@@ -49,6 +48,12 @@ import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.componen
           <sp-admin-form-field label="Voice" hint="Leave blank to use the configured default voice.">
             <sp-admin-input [(ngModel)]="voice" [disabled]="generating" />
           </sp-admin-form-field>
+        }
+
+        @if (mediaType === 'Video') {
+          <sp-admin-alert variant="info">
+            Video generation can take several minutes (30s-6min) — the page will wait for it.
+          </sp-admin-alert>
         }
 
         <sp-admin-form-field label="Tags" hint="Comma-separated — helps find this again later.">
@@ -59,12 +64,14 @@ import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.componen
 
         @if (!result) {
           <sp-admin-button variant="primary" [disabled]="generating || !sourceText.trim()" (clicked)="generate()">
-            {{ generating ? 'Generating…' : 'Generate' }}
+            {{ generating ? (mediaType === 'Video' ? 'Generating… (this can take a few minutes)' : 'Generating…') : 'Generate' }}
           </sp-admin-button>
         } @else {
           <div class="sp-admin-form-stack">
             @if (mediaType === 'Image') {
               <img [src]="result.url" alt="Generated preview" style="max-width:100%;border-radius:12px;display:block" />
+            } @else if (mediaType === 'Video') {
+              <video [src]="result.url" controls style="max-width:100%;border-radius:12px;display:block"></video>
             } @else {
               <audio [src]="result.url" controls style="width:100%"></audio>
             }
@@ -98,6 +105,18 @@ export class SpAdminGenerateMediaModalComponent {
   result: GeneratedMediaAssetDto | null = null;
 
   constructor(private mediaSvc: AdminGeneratedMediaService) {}
+
+  get modalTitle(): string {
+    if (this.mediaType === 'Image') return 'Generate image with AI';
+    if (this.mediaType === 'Video') return 'Generate video with AI';
+    return 'Generate audio with AI';
+  }
+
+  get promptHint(): string {
+    if (this.mediaType === 'Image') return 'Describe the image to generate.';
+    if (this.mediaType === 'Video') return 'Describe the short clip to generate (a few seconds).';
+    return 'The exact text to read aloud.';
+  }
 
   private parseTags(): string[] {
     return this.tagsDraft.split(',').map(t => t.trim()).filter(t => t.length > 0);

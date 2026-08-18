@@ -5,8 +5,8 @@
 
 <sp-admin-page-body>
 
-  @if (aiReviewLessons().length === 0 && repairItems().length === 0 && (contentQualityIssues()?.totalCount ?? 0) === 0) {
-    <sp-admin-alert variant="success">No issues found across AI Review, missing fields, or content-quality checks.</sp-admin-alert>
+  @if (aiReviewLessons().length === 0 && repairItems().length === 0 && (contentQualityIssues()?.totalCount ?? 0) === 0 && pronunciationVideos().length === 0) {
+    <sp-admin-alert variant="success">No issues found across AI Review, missing fields, content-quality checks, or pronunciation videos.</sp-admin-alert>
   }
 
   <!-- ══ AI Review findings ═══════════════════════════════════════════════════════════════════ -->
@@ -292,6 +292,50 @@
             @case ('code') { <sp-admin-badge tone="neutral" appearance="soft">{{ $any(row).code }}</sp-admin-badge> }
             @case ('actions') {
               <sp-admin-button size="sm" variant="neutral" appearance="outline" (clicked)="openLesson($any(row).lessonId)">View Lesson →</sp-admin-button>
+            }
+            @default { {{ $any(row)[col.key] }} }
+          }
+        </ng-template>
+      </sp-admin-table>
+    }
+  </sp-admin-card>
+
+  <!-- ══ Pronunciation videos ════════════════════════════════════════════════════════════════ -->
+  <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+    <sp-admin-section-header
+      slot="header" title="Pronunciation videos"
+      description="Every sound-teaching video that's queued (Pending) or failed to generate. Pending rows drain automatically in the background every few minutes — this is for visibility and retrying a failed one, not a bulk action."
+      [count]="pronunciationVideos().length" countLabel="video(s) needing attention" countTone="warning">
+      <sp-admin-button slot="actions" variant="neutral" appearance="outline" size="sm" [disabled]="loadingPronunciationVideos()" (clicked)="loadPronunciationVideos()">
+        {{ loadingPronunciationVideos() ? 'Refreshing…' : 'Refresh' }}
+      </sp-admin-button>
+    </sp-admin-section-header>
+
+    @if (pronunciationVideos().length === 0) {
+      <div style="padding: 16px 18px;">
+        <sp-admin-alert variant="success">No pronunciation videos are pending or failed.</sp-admin-alert>
+      </div>
+    } @else {
+      <sp-admin-table
+        [flush]="true" variant="data" density="comfortable" minWidth="600px"
+        [columns]="pronunciationVideoColumns" [rows]="pronunciationVideos()"
+        emptyMessage="No pronunciation videos need attention."
+      >
+        <ng-template #cell let-row let-col="col">
+          @switch (col.key) {
+            @case ('lessonTitle') {
+              <a href="javascript:void(0)" (click)="openLesson($any(row).lessonId)">{{ $any(row).lessonTitle }}</a>
+            }
+            @case ('status') {
+              <sp-admin-badge [tone]="$any(row).status === 'Failed' ? 'danger' : 'neutral'">{{ $any(row).status }}</sp-admin-badge>
+              @if ($any(row).failureReason) {
+                <span class="sp-admin-hint" style="display:block; margin-top:2px;" [title]="$any(row).failureReason">{{ $any(row).failureReason }}</span>
+              }
+            }
+            @case ('actions') {
+              @if ($any(row).status === 'Failed') {
+                <sp-admin-button size="sm" variant="neutral" appearance="outline" (clicked)="retryPronunciationVideo($any(row))">Retry</sp-admin-button>
+              }
             }
             @default { {{ $any(row)[col.key] }} }
           }

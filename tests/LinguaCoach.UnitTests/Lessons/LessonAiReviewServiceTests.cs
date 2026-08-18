@@ -180,6 +180,29 @@ public sealed class LessonAiReviewServiceTests : IDisposable
         capturingProvider.LastPrompt.Should().Contain("Saying 'a water' instead of 'some water'.");
     }
 
+    [Fact]
+    public async Task ReviewAsync_describes_an_embedded_video_by_its_caption_without_crashing()
+    {
+        // 2026-08-17 — regression: before LessonBodyParser recognized a "video" figure kind, a
+        // <video> block matched neither the audio nor img branch and was silently invisible to
+        // the reviewer (parsed as nothing) — the review still "succeeded" but had zero awareness
+        // the video existed at all. Now it's described by its caption, same as audio's transcript.
+        var lesson = new Lesson(
+            "Pronouncing /dʒ/",
+            "<p>Watch the video below.</p><figure class=\"lesson-media\"><video controls src=\"/api/lesson-media/generated-media/x/1.mp4\"></video><figcaption>A mouth clearly pronouncing /dʒ/, as in 'job'.</figcaption></figure>",
+            LessonSourceMode.Manual);
+        _db.Lessons.Add(lesson);
+        await _db.SaveChangesAsync();
+
+        var capturingProvider = new StubAiProvider("""{ "verdict": "Pass", "findings": [] }""");
+        var sut = CreateSut(capturingProvider);
+
+        await sut.ReviewAsync(lesson.Id);
+
+        capturingProvider.LastPrompt.Should().Contain("[Video caption: A mouth clearly pronouncing /dʒ/, as in 'job'.]");
+        capturingProvider.LastPrompt.Should().NotContain("<video");
+    }
+
     private sealed class StubContextBuilder : IAiContextBuilder
     {
         public Task<AiRequest> BuildAsync(string promptKey, IReadOnlyDictionary<string, string> variables, CancellationToken ct = default)
@@ -200,6 +223,9 @@ public sealed class LessonAiReviewServiceTests : IDisposable
             throw new NotSupportedException();
 
         public AiImageProviderSelection ResolveImage(string featureKey, string categoryKey) =>
+            throw new NotSupportedException();
+
+        public AiVideoProviderSelection ResolveVideo(string featureKey, string categoryKey) =>
             throw new NotSupportedException();
     }
 

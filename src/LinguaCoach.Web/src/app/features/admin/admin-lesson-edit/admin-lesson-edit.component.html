@@ -130,6 +130,59 @@
       </div>
     </sp-admin-card>
 
+    @if (skill === 'pronunciation') {
+    <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+      <sp-admin-section-header slot="header" title="Pronunciation sounds"
+        description="The distinct sounds this Lesson teaches — drives one teaching video per sound. Extract with AI, then review/correct before saving; nothing is queued for video generation until you save.">
+        <div slot="actions">
+          <sp-admin-button variant="secondary" appearance="outline" size="sm" [disabled]="pronunciationSoundsProposing()" (clicked)="proposePronunciationSounds()">
+            {{ pronunciationSoundsProposing() ? 'Extracting…' : '✨ Extract with AI' }}
+          </sp-admin-button>
+          <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="addPronunciationSound()">+ Add sound</sp-admin-button>
+        </div>
+      </sp-admin-section-header>
+      <div style="padding: 20px;" class="sp-admin-form-stack">
+        @if (pronunciationSoundsLoading()) { <p class="sp-admin-hint">Loading…</p> }
+        @if (pronunciationSoundsError()) { <sp-admin-alert variant="error">{{ pronunciationSoundsError() }}</sp-admin-alert> }
+        @if (pronunciationSoundsSaved()) { <sp-admin-alert variant="success">Saved.</sp-admin-alert> }
+
+        @for (sound of pronunciationSounds; track $index; let i = $index) {
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <div style="width:120px;">
+              <sp-admin-input placeholder="/dʒ/" [ngModel]="sound.ipa" (ngModelChange)="sound.ipa = $event" />
+            </div>
+            <div style="flex:1; min-width:160px;">
+              <sp-admin-input placeholder="example word (e.g. job)" [ngModel]="sound.exampleWord" (ngModelChange)="sound.exampleWord = $event" />
+            </div>
+            @if (pronunciationVideoRowFor(sound.ipa); as row) {
+              <sp-admin-badge [tone]="row.status === 'Generated' ? 'success' : row.status === 'Failed' ? 'danger' : 'neutral'">{{ row.status }}</sp-admin-badge>
+              @if (row.status === 'Failed') {
+                <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="retryPronunciationVideo(row)">Retry</sp-admin-button>
+              }
+            }
+            <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="removePronunciationSound(i)">Remove</sp-admin-button>
+            @if (pronunciationVideoRowFor(sound.ipa); as row) {
+              @if (row.status === 'Generated' && row.videoUrl) {
+                <video [src]="row.videoUrl" controls style="width:100%; max-width:320px; border-radius:8px;"></video>
+              }
+              @if (row.status === 'Failed' && row.failureReason) {
+                <p class="sp-admin-hint" style="width:100%; margin:0; color:var(--sp-admin-danger,#B3261E);">{{ row.failureReason }}</p>
+              }
+            }
+          </div>
+        } @empty {
+          <p class="sp-admin-hint">No sounds identified yet — click "Extract with AI" or add one manually.</p>
+        }
+
+        <div>
+          <sp-admin-button variant="primary" appearance="solid" size="sm" [disabled]="pronunciationSoundsSaving()" (clicked)="savePronunciationSounds()">
+            {{ pronunciationSoundsSaving() ? 'Saving…' : 'Save sounds' }}
+          </sp-admin-button>
+        </div>
+      </div>
+    </sp-admin-card>
+    }
+
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Usage notes" />
       <div style="padding: 20px;">

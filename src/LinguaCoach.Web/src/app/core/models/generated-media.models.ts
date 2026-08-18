@@ -2,7 +2,7 @@
 // and decides whether to attach it anywhere. Not scoped to Lessons; see
 // LinguaCoach.Application/Media/GeneratedMediaContracts.cs for the backend contract this mirrors.
 
-export type GeneratedMediaType = 'Image' | 'Audio';
+export type GeneratedMediaType = 'Image' | 'Audio' | 'Video';
 
 export interface GenerateMediaRequestBody {
   mediaType: GeneratedMediaType;
