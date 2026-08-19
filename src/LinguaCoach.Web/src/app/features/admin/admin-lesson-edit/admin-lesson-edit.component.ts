@@ -24,6 +24,7 @@ import {
   SpAdminRichTextUploadResult,
   SpAdminSectionHeaderComponent,
 } from '../../../design-system/admin';
+import { SpAdminTextareaComponent } from '../../../design-system/admin/components/textarea/sp-admin-textarea.component';
 import { SpLessonStudentPreviewComponent } from '../admin-lesson-detail/lesson-student-preview/sp-lesson-student-preview.component';
 import { AdminMediaEditorComponent } from '../admin-media-editor/admin-media-editor.component';
 
@@ -74,6 +75,7 @@ function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewF
     SpAdminPageHeaderComponent,
     SpAdminRichTextComponent,
     SpAdminSectionHeaderComponent,
+    SpAdminTextareaComponent,
     SpLessonStudentPreviewComponent,
     AdminMediaEditorComponent,
   ],
@@ -152,17 +154,76 @@ export class AdminLessonEditComponent implements OnInit {
   editingImageAssetId = signal<string | null>(null);
   imageEditorLoadError = signal('');
 
+  // ── Backward compatibility (2026-08-19) — an image/audio/video embedded before manual uploads
+  // started auto-registering into the Media Library (see AdminLessonController.UploadMedia's
+  // 2026-08-19 doc comment) has no GeneratedMediaAsset row, so onEditImage's getByUrl() 404s. That
+  // used to be a dead end ("This image was not generated through the Media Library, so it has no
+  // editor entry."); now it opens this small prompt (same description/tags/content fields as the
+  // rich-text editor's own "Insert media" prompt) and registers the *existing* file — no
+  // re-upload, same storage key/URL, so the Lesson body itself never changes — then opens the
+  // media editor exactly as if it had resolved on the first try.
+  registerExistingOpen = signal(false);
+  registerExistingSrc = signal<string | null>(null);
+  registerExistingSourceText = '';
+  registerExistingTags = '';
+  registerExistingContent = '';
+  registeringExisting = signal(false);
+  registerExistingError = signal('');
+
   onEditImage(src: string): void {
     this.imageEditorLoadError.set('');
     this.mediaSvc.getByUrl(src).subscribe({
       next: asset => this.editingImageAssetId.set(asset.id),
-      error: err => this.imageEditorLoadError.set(
-        err?.status === 404
-          ? 'This image was not generated through the Media Library, so it has no editor entry.'
-          : (err?.error?.error ?? 'Failed to open the image editor.')),
+      error: err => {
+        if (err?.status === 404) {
+          this.openRegisterExisting(src);
+        } else {
+          this.imageEditorLoadError.set(err?.error?.error ?? 'Failed to open the image editor.');
+        }
+      },
     });
   }
   closeImageEditor(): void { this.editingImageAssetId.set(null); }
+
+  openRegisterExisting(src: string): void {
+    this.registerExistingSrc.set(src);
+    this.registerExistingSourceText = '';
+    this.registerExistingTags = '';
+    this.registerExistingContent = '';
+    this.registerExistingError.set('');
+    this.registerExistingOpen.set(true);
+  }
+
+  cancelRegisterExisting(): void {
+    this.registerExistingOpen.set(false);
+    this.registerExistingSrc.set(null);
+  }
+
+  submitRegisterExisting(): void {
+    const src = this.registerExistingSrc();
+    const sourceText = this.registerExistingSourceText.trim();
+    if (!src || !sourceText) return;
+
+    const tags = this.registerExistingTags.split(',').map(t => t.trim()).filter(t => t.length > 0);
+    this.registeringExisting.set(true);
+    this.registerExistingError.set('');
+    this.mediaSvc.registerExisting(src, {
+      sourceText,
+      tags: tags.length > 0 ? tags : undefined,
+      content: this.registerExistingContent.trim() || undefined,
+    }).subscribe({
+      next: asset => {
+        this.registeringExisting.set(false);
+        this.registerExistingOpen.set(false);
+        this.registerExistingSrc.set(null);
+        this.editingImageAssetId.set(asset.id);
+      },
+      error: err => {
+        this.registeringExisting.set(false);
+        this.registerExistingError.set(err?.error?.error ?? 'Failed to register this image.');
+      },
+    });
+  }
 
   // ── AI Review + Fix with AI (2026-08-11) — same feature as the Lesson detail page, added here
   // so an admin can audit and apply fixes without leaving the edit form. One behavioral

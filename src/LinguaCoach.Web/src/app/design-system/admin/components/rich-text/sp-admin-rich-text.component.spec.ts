@@ -154,6 +154,55 @@ describe('SpAdminRichTextComponent', () => {
     expect(component.aiVideoModalOpen).toBeFalse();
   });
 
+  it('resizing an embedded video persists its width into the saved HTML', async () => {
+    // Regression: VideoEmbed previously had no `width` attribute at all — resizing was
+    // impossible, and even a hand-authored width style had nowhere to round-trip to.
+    await setup('<p>Watch:</p>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    component.onGenerated({ url: '/api/lesson-media/generated-media/x/1.mp4', mimeType: 'video/mp4' }, 'video');
+    fixture.detectChanges();
+
+    // Simulate the drag-handle's pointerup commit (rich-text-media-nodes.ts VideoEmbed NodeView)
+    // by writing the width attribute directly via the same ProseMirror transaction shape.
+    const editor = (component as any).editor;
+    let videoPos = -1;
+    editor.state.doc.descendants((node: any, pos: number) => {
+      if (node.type.name === 'videoEmbed') videoPos = pos;
+    });
+    expect(videoPos).toBeGreaterThan(-1);
+    editor.view.dispatch(
+      editor.view.state.tr.setNodeMarkup(videoPos, undefined, { src: '/api/lesson-media/generated-media/x/1.mp4', width: '480px' }),
+    );
+
+    expect(editor.getHTML()).toContain('width: 480px');
+  });
+
+  it('center-aligning a selected video writes its align attribute (not text-align)', async () => {
+    // Regression: setTextAlign()/isAlignActive() only ever checked the image-only `selectedImage`
+    // field, so the align toolbar buttons silently no-op'd whenever a video (not an image) was
+    // the current NodeSelection.
+    await setup('<p>Watch:</p>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    component.onGenerated({ url: '/api/lesson-media/generated-media/x/1.mp4', mimeType: 'video/mp4' }, 'video');
+    fixture.detectChanges();
+
+    const editor = (component as any).editor;
+    let videoPos = -1;
+    editor.state.doc.descendants((node: any, pos: number) => {
+      if (node.type.name === 'videoEmbed') videoPos = pos;
+    });
+    expect(videoPos).toBeGreaterThan(-1);
+    editor.commands.setNodeSelection(videoPos);
+    fixture.detectChanges();
+
+    component.setTextAlign('center');
+    fixture.detectChanges();
+
+    expect(component.isAlignActive('center')).toBeTrue();
+    expect(editor.getHTML()).toContain('margin-left: auto');
+    expect(editor.getHTML()).toContain('margin-right: auto');
+  });
+
   it('toggling a task list inserts checkbox items', async () => {
     await setup('<p>Todo:</p>');
     const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;

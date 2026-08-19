@@ -70,6 +70,7 @@ public sealed class LessonAiFixServiceTests : IDisposable
         public Task<GeneratedMediaAssetDto?> RegenerateConfirmAsync(Guid id, RegenerateConfirmRequest request, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ImageEditChatResultDto> EditChatAsync(Guid id, ImageEditChatRequest request, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto> RegisterExistingByUrlAsync(string url, string sourceText, IReadOnlyList<string>? tags, string? content, Guid? createdByUserId, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
     private static readonly LessonAiReviewFinding SampleFinding = new(

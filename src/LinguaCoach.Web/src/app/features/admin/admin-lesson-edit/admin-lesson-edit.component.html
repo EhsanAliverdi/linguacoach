@@ -217,6 +217,32 @@
   }
 </sp-admin-modal>
 
+<!-- ── Backward compatibility: register a pre-Media-Library image/audio/video embed on the spot,
+     instead of "Edit image" being a dead end for anything uploaded before 2026-08-19. Same fields
+     as the rich-text editor's own "Insert media" prompt — see onEditImage()'s doc comment. ──────── -->
+<sp-admin-modal [open]="registerExistingOpen()" title="Register this file in the Media Library"
+                 subtitle="This file predates the Media Library — describe it once to make it editable." variant="form"
+                 (closed)="cancelRegisterExisting()">
+  @if (registerExistingError()) { <sp-admin-alert variant="error">{{ registerExistingError() }}</sp-admin-alert> }
+  <div class="sp-admin-form-stack">
+    <sp-admin-form-field label="Description / prompt" [required]="true" hint="Describe what this file shows/says.">
+      <sp-admin-textarea [(ngModel)]="registerExistingSourceText" [rows]="3" />
+    </sp-admin-form-field>
+    <sp-admin-form-field label="Content / transcript" hint="What the file actually says or depicts, if different from the description above. Optional.">
+      <sp-admin-textarea [(ngModel)]="registerExistingContent" [rows]="2" />
+    </sp-admin-form-field>
+    <sp-admin-form-field label="Tags" hint="Comma-separated — helps find this again later.">
+      <sp-admin-input [(ngModel)]="registerExistingTags" />
+    </sp-admin-form-field>
+  </div>
+  <div slot="footer">
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="cancelRegisterExisting()">Cancel</sp-admin-button>
+    <sp-admin-button variant="primary" [disabled]="!registerExistingSourceText.trim() || registeringExisting()" (clicked)="submitRegisterExisting()">
+      {{ registeringExisting() ? 'Registering…' : 'Register and open editor' }}
+    </sp-admin-button>
+  </div>
+</sp-admin-modal>
+
 <!-- ── AI Review results — content/media/structure/style/pedagogy audit, same feature as the
      Lesson detail page. "Apply this fix" writes into this form's own fields instead of saving
      directly — review/tweak in the form, then Save when ready, like any other edit. ──────────── -->

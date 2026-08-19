@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
 import { AdminLessonEditComponent } from './admin-lesson-edit.component';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { LessonDto, LessonMediaUploadResult, UpdateLessonRequestBody, LessonAiReviewResult, LessonAiFixProposal } from '../../../core/models/admin-lesson.models';
+import { environment } from '../../../../environments/environment';
 
 const LESSON: LessonDto = {
   id: 'lesson-1', title: 'Present Perfect', body: '<p>Used for past actions.</p>',
@@ -183,5 +184,75 @@ describe('AdminLessonEditComponent', () => {
     expect(component.examples).toEqual(['<p>New example.</p>']);
     expect(component.fixApplied()).toBeTrue();
     expect(lessonSvc.update).not.toHaveBeenCalled();
+  });
+
+  // ── Backward compatibility (2026-08-19): "Edit image" on an embed that predates Media Library
+  // auto-registration used to be a dead end ("This image was not generated through the Media
+  // Library, so it has no editor entry."). It now offers to register the existing file on the
+  // spot instead. AdminGeneratedMediaService isn't mocked here (only AdminLessonService is), so
+  // these go through the real HttpClient + HttpTestingController like an integration test of the
+  // component's own wiring.
+  describe('onEditImage backward compatibility', () => {
+    let httpMock: HttpTestingController;
+    const src = '/api/lesson-media/lesson-media/legacy/old.png';
+
+    beforeEach(async () => {
+      await setup();
+      httpMock = TestBed.inject(HttpTestingController);
+    });
+
+    afterEach(() => httpMock.verify());
+
+    it('opens the register-existing prompt when the embed has no Media Library entry (404)', () => {
+      component.onEditImage(src);
+      httpMock.expectOne(r => r.url === `${environment.apiUrl}/admin/generated-media/by-url`)
+        .flush({ error: 'Not found' }, { status: 404, statusText: 'Not Found' });
+
+      expect(component.registerExistingOpen()).toBeTrue();
+      expect(component.registerExistingSrc()).toBe(src);
+      expect(component.imageEditorLoadError()).toBe('');
+    });
+
+    it('shows the plain error for a non-404 failure instead of the register prompt', () => {
+      component.onEditImage(src);
+      httpMock.expectOne(r => r.url === `${environment.apiUrl}/admin/generated-media/by-url`)
+        .flush({ error: 'Server exploded.' }, { status: 500, statusText: 'Server Error' });
+
+      expect(component.registerExistingOpen()).toBeFalse();
+      expect(component.imageEditorLoadError()).toBe('Server exploded.');
+    });
+
+    it('submitRegisterExisting registers the file and opens the media editor with the returned asset', () => {
+      component.openRegisterExisting(src);
+      component.registerExistingSourceText = 'A legacy diagram.';
+      component.registerExistingTags = 'legacy, diagram';
+
+      component.submitRegisterExisting();
+
+      const req = httpMock.expectOne(`${environment.apiUrl}/admin/generated-media/register-existing`);
+      expect(req.request.body).toEqual({ url: src, sourceText: 'A legacy diagram.', tags: ['legacy', 'diagram'], content: undefined });
+      req.flush({
+        id: 'asset-1', mediaType: 'Image', sourceText: 'A legacy diagram.', tags: ['legacy', 'diagram'],
+        url: src, contentType: 'image/png', provider: 'Manual Upload', model: null, voice: null,
+        durationMs: null, status: 'Attached', createdAt: '2026-08-19T00:00:00Z', content: null, manuallyReviewed: false,
+      });
+
+      expect(component.registerExistingOpen()).toBeFalse();
+      expect(component.editingImageAssetId()).toBe('asset-1');
+    });
+
+    it('submitRegisterExisting surfaces a backend error without closing the prompt', () => {
+      component.openRegisterExisting(src);
+      component.registerExistingSourceText = 'A legacy diagram.';
+
+      component.submitRegisterExisting();
+
+      httpMock.expectOne(`${environment.apiUrl}/admin/generated-media/register-existing`)
+        .flush({ error: 'This file no longer exists in storage.' }, { status: 400, statusText: 'Bad Request' });
+
+      expect(component.registerExistingOpen()).toBeTrue();
+      expect(component.registerExistingError()).toBe('This file no longer exists in storage.');
+      expect(component.editingImageAssetId()).toBeNull();
+    });
   });
 });

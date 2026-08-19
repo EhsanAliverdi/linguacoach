@@ -394,10 +394,41 @@ export const VideoEmbed = Node.create({
   name: 'videoEmbed',
   group: 'block',
   atom: true,
-  draggable: true,
+  // NodeView below drives its own drag-to-resize handle; a draggable root element would let the
+  // browser's native drag-and-drop steal the same initial mousedown/pointerdown instead (see
+  // AtomImage's identical comment above for the same class of bug on images).
+  draggable: false,
 
   addAttributes() {
-    return { src: { default: null } };
+    return {
+      src: { default: null },
+      // Round-trips as an inline `style="width:…"` on the <video> itself, same convention as
+      // AtomImage's `width` attribute — so a resized video keeps its size wherever the saved HTML
+      // renders (Lesson body, student preview, exported PDF), not just live in this editor.
+      width: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.style.width || null,
+        renderHTML: (attributes: Record<string, unknown>) =>
+          attributes['width'] ? { style: `width: ${attributes['width']}` } : {},
+      },
+      // Same `align` convention as AtomImage.align above (mergeAttributes concatenates this
+      // style fragment with `width`'s own, `; `-joined, since both are attribute-level `style`
+      // outputs) — a block-level video with `margin:auto` since `text-align` (the CSS property
+      // TipTap's stock TextAlign extension would otherwise write) does nothing on a <video>.
+      align: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          if (element.style.marginLeft === 'auto' && element.style.marginRight === 'auto') return 'center';
+          if (element.style.marginLeft === 'auto') return 'right';
+          return null;
+        },
+        renderHTML: (attributes: Record<string, unknown>) => {
+          if (attributes['align'] === 'center') return { style: 'display: block; margin-left: auto; margin-right: auto;' };
+          if (attributes['align'] === 'right') return { style: 'display: block; margin-left: auto; margin-right: 0;' };
+          return {};
+        },
+      },
+    };
   },
 
   parseHTML() {
@@ -417,6 +448,84 @@ export const VideoEmbed = Node.create({
         options =>
         ({ commands }) =>
           commands.insertContent({ type: this.name, attrs: options }),
+    };
+  },
+
+  // Live-editing-only resize handle, mirroring AtomImage's NodeView above (see its doc comment —
+  // save/export goes through renderHTML instead, unaffected by anything built here). The wrapper
+  // is a <figure class="lesson-media"> (not a plain <div>) so the live-editing DOM keeps the same
+  // shape renderHTML exports — LessonBodyParser's figure-only media detection, and the regression
+  // test guarding it, both key off `figure.lesson-media > video`.
+  addNodeView() {
+    return ({ node, editor, getPos }: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const wrapper = document.createElement('figure');
+      wrapper.className = 'lesson-media sp-rt-video-node';
+      // Mirrors AtomImage's applyBox above — same reasoning: the wrapper carries box size/
+      // alignment live, while the exported HTML sizes/aligns the bare <video> tag itself instead
+      // (no wrapper there), via the `width`/`align` attributes' own renderHTML.
+      const applyBox = (attrs: Record<string, unknown>) => {
+        wrapper.style.width = (attrs['width'] as string) || (attrs['align'] ? 'fit-content' : '');
+        if (attrs['align'] === 'center') { wrapper.style.display = 'block'; wrapper.style.marginLeft = 'auto'; wrapper.style.marginRight = 'auto'; }
+        else if (attrs['align'] === 'right') { wrapper.style.display = 'block'; wrapper.style.marginLeft = 'auto'; wrapper.style.marginRight = '0'; }
+        else { wrapper.style.display = ''; wrapper.style.marginLeft = ''; wrapper.style.marginRight = ''; }
+      };
+      applyBox(node.attrs);
+
+      const video = document.createElement('video');
+      video.src = node.attrs['src'];
+      video.controls = true;
+      wrapper.appendChild(video);
+
+      const handle = document.createElement('span');
+      handle.className = 'sp-rt-img-handle';
+      handle.contentEditable = 'false';
+      wrapper.appendChild(handle);
+
+      let resizing = false;
+      let startX = 0;
+      let startWidth = 0;
+
+      const onPointerMove = (e: PointerEvent) => {
+        if (!resizing) return;
+        const newWidth = Math.max(80, Math.round(startWidth + (e.clientX - startX)));
+        wrapper.style.width = `${newWidth}px`;
+      };
+      const onPointerUp = () => {
+        if (!resizing) return;
+        resizing = false;
+        document.removeEventListener('pointermove', onPointerMove);
+        document.removeEventListener('pointerup', onPointerUp);
+        const pos = typeof getPos === 'function' ? getPos() : null;
+        if (pos == null) return;
+        editor.view.dispatch(
+          editor.view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, width: wrapper.style.width }),
+        );
+      };
+      handle.addEventListener('pointerdown', (e: PointerEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        resizing = true;
+        startX = e.clientX;
+        startWidth = wrapper.getBoundingClientRect().width;
+        document.addEventListener('pointermove', onPointerMove);
+        document.addEventListener('pointerup', onPointerUp);
+      });
+
+      return {
+        dom: wrapper,
+        selectNode: () => wrapper.classList.add('sp-rt-video-node--selected'),
+        deselectNode: () => wrapper.classList.remove('sp-rt-video-node--selected'),
+        update: (updatedNode: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+          if (updatedNode.type.name !== 'videoEmbed') return false;
+          video.src = updatedNode.attrs['src'];
+          applyBox(updatedNode.attrs);
+          return true;
+        },
+        destroy: () => {
+          document.removeEventListener('pointermove', onPointerMove);
+          document.removeEventListener('pointerup', onPointerUp);
+        },
+      };
     };
   },
 });

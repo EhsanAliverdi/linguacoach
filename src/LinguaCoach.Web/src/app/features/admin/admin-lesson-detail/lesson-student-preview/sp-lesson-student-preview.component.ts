@@ -65,7 +65,7 @@ function parseJsonStringArray(json: string | null | undefined): string[] {
       <h2 style="font-size:18px;font-weight:800;color:var(--sp-ink);letter-spacing:-.01em;margin:0">{{ lesson.title }}</h2>
 
       <div class="sp-card" style="padding:18px">
-        <div style="font-size:14.5px;color:var(--sp-text);line-height:1.65" [innerHTML]="bodyHtml"></div>
+        <div class="sp-lsp-html" style="font-size:14.5px;color:var(--sp-text);line-height:1.65" [innerHTML]="bodyHtml"></div>
       </div>
 
       @if (exampleHtmls.length > 0) {
@@ -73,7 +73,7 @@ function parseJsonStringArray(json: string | null | undefined): string[] {
           <p style="font-size:12px;font-weight:700;color:var(--sp-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Examples</p>
           @for (example of exampleHtmls; track $index) {
             <div class="sp-card" style="padding:14px;border-left:3px solid var(--sp-listening,#0369a1)">
-              <div style="font-size:14px;color:var(--sp-ink)" [innerHTML]="example"></div>
+              <div class="sp-lsp-html" style="font-size:14px;color:var(--sp-ink)" [innerHTML]="example"></div>
             </div>
           }
         </div>
@@ -82,7 +82,7 @@ function parseJsonStringArray(json: string | null | undefined): string[] {
       @if (usageNotesHtml) {
         <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 16px;background:var(--sp-canvas2);border-radius:12px">
           <svg style="flex-shrink:0;margin-top:2px" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
-          <div style="font-size:13px;color:var(--sp-text);line-height:1.6"><strong>Usage:</strong> <span [innerHTML]="usageNotesHtml"></span></div>
+          <div style="font-size:13px;color:var(--sp-text);line-height:1.6"><strong>Usage:</strong> <span class="sp-lsp-html" [innerHTML]="usageNotesHtml"></span></div>
         </div>
       }
 
@@ -91,7 +91,7 @@ function parseJsonStringArray(json: string | null | undefined): string[] {
           <strong>Watch out for:</strong>
           <ul style="margin:6px 0 0;padding-left:18px">
             @for (mistake of commonMistakeHtmls; track $index) {
-              <li [innerHTML]="mistake"></li>
+              <li class="sp-lsp-html" [innerHTML]="mistake"></li>
             }
           </ul>
         </div>
@@ -102,7 +102,7 @@ function parseJsonStringArray(json: string | null | undefined): string[] {
           <p style="font-size:12px;font-weight:700;color:var(--sp-muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 6px">Remember</p>
           <ul style="margin:0;padding-left:18px;font-size:14px;color:var(--sp-ink)">
             @for (point of rememberHtmls; track $index) {
-              <li [innerHTML]="point"></li>
+              <li class="sp-lsp-html" [innerHTML]="point"></li>
             }
           </ul>
         </div>
@@ -111,6 +111,21 @@ function parseJsonStringArray(json: string | null | undefined): string[] {
       <button type="button" class="sp-button-primary" style="width:100%" disabled>Start practice</button>
     </div>
   `,
+  styles: [`
+    /* Tailwind v4 preflight zeroes out list markers and heading sizes globally; the rich-text
+       editor's own content pane restores these (sp-admin-rich-text.component.ts) but this
+       [innerHTML] preview is a separate DOM subtree that never picked up that fix, so authored
+       headings/lists rendered here looked like plain unstyled paragraphs.
+       .sp-lsp-html marks every element bound via [innerHTML] above — an Angular property binding
+       leaves no matching DOM attribute, so an [innerHTML] CSS selector would never match. */
+    :host ::ng-deep .sp-lsp-html ul { list-style: disc; padding-left: 20px; margin: 0 0 8px; }
+    :host ::ng-deep .sp-lsp-html ol { list-style: decimal; padding-left: 20px; margin: 0 0 8px; }
+    :host ::ng-deep .sp-lsp-html li, :host ::ng-deep li.sp-lsp-html { display: list-item; }
+    :host ::ng-deep .sp-lsp-html h1 { font-size: 1.5em; font-weight: 700; margin: 12px 0 8px; }
+    :host ::ng-deep .sp-lsp-html h2 { font-size: 1.25em; font-weight: 700; margin: 10px 0 6px; }
+    :host ::ng-deep .sp-lsp-html h3 { font-size: 1.1em; font-weight: 600; margin: 8px 0 6px; }
+    :host ::ng-deep .sp-lsp-html img, :host ::ng-deep .sp-lsp-html video { max-width: 100%; border-radius: 6px; }
+  `],
 })
 export class SpLessonStudentPreviewComponent {
   private _lesson!: LessonDto;

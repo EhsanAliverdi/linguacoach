@@ -124,7 +124,10 @@ public sealed class LessonMediaService : ILessonMediaService
         _ => ".bin",
     };
 
-    private static string ExtensionToMimeType(string extension) => extension.ToLowerInvariant() switch
+    // internal (not private): also called by GeneratedMediaAssetService.RegisterExistingByUrlAsync
+    // to derive a pre-2026-08-19 Lesson embed's content type from its storage key's extension,
+    // without needing to read the file itself just to learn its MIME type.
+    internal static string ExtensionToMimeType(string extension) => extension.ToLowerInvariant() switch
     {
         ".png" => "image/png",
         ".jpg" or ".jpeg" => "image/jpeg",

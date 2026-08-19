@@ -4,7 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   GenerateMediaRequestBody, GeneratedMediaAssetDto, ImageEditChatRequestBody, ImageEditChatResultDto,
-  MediaUsageDto, RegenerateConfirmRequestBody, RegeneratePreviewResultDto, UpdateMediaAssetRequestBody,
+  MediaUsageDto, RegenerateConfirmRequestBody, RegeneratePreviewResultDto, SpAdminRichTextMediaMeta,
+  UpdateMediaAssetRequestBody,
 } from '../models/generated-media.models';
 
 @Injectable({ providedIn: 'root' })
@@ -72,5 +73,15 @@ export class AdminGeneratedMediaService {
    *  admin accepts a result via replaceFile(). */
   editChat(id: string, body: ImageEditChatRequestBody): Observable<ImageEditChatResultDto> {
     return this.http.post<ImageEditChatResultDto>(`${this.base}/${id}/edit-chat`, body);
+  }
+
+  /** Backfills a Media Library entry for a Lesson-embedded image/audio/video whose src predates
+   *  2026-08-19 auto-registration — used when getByUrl() 404s ("This image was not generated
+   *  through the Media Library"). Idempotent: registering the same url twice returns the same
+   *  asset rather than creating a duplicate. */
+  registerExisting(url: string, meta: SpAdminRichTextMediaMeta): Observable<GeneratedMediaAssetDto> {
+    return this.http.post<GeneratedMediaAssetDto>(`${this.base}/register-existing`, {
+      url, sourceText: meta.sourceText, tags: meta.tags, content: meta.content,
+    });
   }
 }

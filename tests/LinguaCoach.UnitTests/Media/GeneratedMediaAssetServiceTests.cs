@@ -37,4 +37,22 @@ public sealed class GeneratedMediaAssetServiceTests
 
         await act.Should().ThrowAsync<GeneratedMediaGenerationException>();
     }
+
+    // RegisterExistingByUrlAsync — backfills a Media Library entry for a pre-2026-08-19 Lesson
+    // embed. Only the empty-sourceText guard fires before any DB/storage dependency is touched,
+    // same "pass null! when the guard fires first" reasoning as the GenerateAsync tests above; the
+    // storage-exists / idempotent-reuse / content-type-from-extension paths need a real DbContext
+    // and IFileStorageService, covered by AdminGeneratedMediaEndpointTests (integration).
+
+    [Fact]
+    public async Task RegisterExistingByUrlAsync_rejects_empty_source_text()
+    {
+        var sut = CreateSut();
+
+        var act = () => sut.RegisterExistingByUrlAsync(
+            "/api/lesson-media/generated-media/system/abc.png", "   ", tags: null, content: null,
+            createdByUserId: null);
+
+        await act.Should().ThrowAsync<GeneratedMediaGenerationException>();
+    }
 }

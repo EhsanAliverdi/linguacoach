@@ -80,6 +80,25 @@ public sealed class AdminGeneratedMediaController : ControllerBase
         return result is null ? NotFound() : Ok(result);
     }
 
+    // POST api/admin/generated-media/register-existing
+    // Backfills a Media Library entry for a Lesson-embedded image/audio/video that predates
+    // 2026-08-19 auto-registration — see IGeneratedMediaAssetService.RegisterExistingByUrlAsync.
+    // Called from the Lesson editor's "Edit image" flow when GetByUrl (above) 404s.
+    [HttpPost("register-existing")]
+    public async Task<IActionResult> RegisterExisting([FromBody] RegisterExistingRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _mediaService.RegisterExistingByUrlAsync(
+                body.Url, body.SourceText, body.Tags, body.Content, GetCurrentUserId(), ct);
+            return Ok(result);
+        }
+        catch (GeneratedMediaGenerationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     // PUT api/admin/generated-media/{id}
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateMetadata(Guid id, [FromBody] UpdateMediaAssetRequestBody body, CancellationToken ct)
@@ -196,6 +215,9 @@ public sealed class AdminGeneratedMediaController : ControllerBase
 
     public sealed record UpdateMediaAssetRequestBody(
         string SourceText, IReadOnlyList<string>? Tags = null, string? Content = null);
+
+    public sealed record RegisterExistingRequestBody(
+        string Url, string SourceText, IReadOnlyList<string>? Tags = null, string? Content = null);
 
     public sealed record RegeneratePreviewRequestBody(string SourceText);
 

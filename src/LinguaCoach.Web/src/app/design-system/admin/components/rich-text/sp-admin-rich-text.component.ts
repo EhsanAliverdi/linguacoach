@@ -295,7 +295,14 @@ export type { SpAdminRichTextMediaMeta };
     .sp-adm-richtext-content ::ng-deep .ProseMirror { outline: none; min-height: inherit; }
     .sp-adm-richtext-content ::ng-deep p { margin: 0 0 8px; }
     .sp-adm-richtext-content ::ng-deep p:last-child { margin-bottom: 0; }
-    .sp-adm-richtext-content ::ng-deep ul, .sp-adm-richtext-content ::ng-deep ol { margin: 0 0 8px; padding-left: 20px; }
+    /* Tailwind v4 preflight resets every ul/ol to list-style: none globally — restore real
+       bullets/numbers for authored + pasted lists here (an ordered list pasted from Word/Google
+       Docs otherwise renders with no visible "1. 2. 3." at all, and the toolbar's own List/
+       Numbered List buttons look "broken" the same way). */
+    .sp-adm-richtext-content ::ng-deep ul { margin: 0 0 8px; padding-left: 20px; list-style: disc; }
+    .sp-adm-richtext-content ::ng-deep ol { margin: 0 0 8px; padding-left: 20px; list-style: decimal; }
+    .sp-adm-richtext-content ::ng-deep ul ul { list-style: circle; }
+    .sp-adm-richtext-content ::ng-deep li { display: list-item; }
     .sp-adm-richtext-content ::ng-deep img { max-width: 100%; border-radius: 6px; margin: 6px 0; }
     .sp-adm-richtext-content ::ng-deep audio, .sp-adm-richtext-content ::ng-deep video { max-width: 100%; margin: 6px 0; }
     .sp-adm-richtext-content ::ng-deep a { color: var(--sp-admin-primary, #5B4BE8); }
@@ -332,6 +339,15 @@ export type { SpAdminRichTextMediaMeta };
     .sp-adm-richtext-content ::ng-deep .sp-rt-img-handle { position: absolute; right: -5px; bottom: -5px; width: 12px; height: 12px; border-radius: 3px; background: var(--sp-admin-primary, #5B4BE8); border: 2px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); cursor: nwse-resize; display: none; }
     .sp-adm-richtext-content ::ng-deep .sp-rt-img-node:hover .sp-rt-img-handle,
     .sp-adm-richtext-content ::ng-deep .sp-rt-img-node--selected .sp-rt-img-handle { display: block; }
+
+    /* Live editing view of an inserted video — rendered by VideoEmbed's NodeView
+       (rich-text-media-nodes.ts); reuses .sp-rt-img-handle's styling for the resize corner.
+       Saved HTML goes through the schema's renderHTML instead (plain <figure><video>). */
+    .sp-adm-richtext-content ::ng-deep .sp-rt-video-node { position: relative; display: inline-block; max-width: 100%; vertical-align: top; margin: 6px 0; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-video-node video { display: block; width: 100%; max-width: 100%; border-radius: 6px; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-video-node--selected video { outline: 2px solid var(--sp-admin-primary, #5B4BE8); outline-offset: 2px; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-video-node:hover .sp-rt-img-handle,
+    .sp-adm-richtext-content ::ng-deep .sp-rt-video-node--selected .sp-rt-img-handle { display: block; }
 
     /* Task list checkboxes (@tiptap/extension-task-list + -task-item). */
     .sp-adm-richtext-content ::ng-deep ul[data-type="taskList"] { list-style: none; padding-left: 4px; margin: 0 0 8px; }
@@ -522,13 +538,27 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
   redo(): void { this.editor?.chain().focus().redo().run(); }
 
   insertTable(): void { this.editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); }
-  // Image-aware: TipTap's stock TextAlign extension only writes `text-align` onto its configured
-  // node types (paragraph/heading), which is meaningless CSS on an <img> — so when an image is
-  // the current selection, this writes the image's own `align` attribute instead (see AtomImage
-  // in rich-text-media-nodes.ts for why that needs a completely different CSS approach).
+
+  /** Image/video-aware: TipTap's stock TextAlign extension only writes `text-align` onto its
+   *  configured node types (paragraph/heading), which is meaningless CSS on an `<img>`/`<video>`
+   *  — so when either is the current selection, this writes that node's own `align` attribute
+   *  instead (see AtomImage/VideoEmbed in rich-text-media-nodes.ts for why that needs a
+   *  completely different CSS approach). Computed from live selection rather than the cached
+   *  `selectedImage` field — that field only ever tracked images (it also backs the alt/width/
+   *  caption edit bar, which video has no equivalent of), so align previously silently no-op'd
+   *  whenever a video was selected instead of an image. */
+  private selectedMediaAlignNode(): { type: 'image' | 'videoEmbed'; align: 'left' | 'center' | 'right' } | null {
+    const selection = this.editor?.state.selection;
+    if (!this.editor || !(selection instanceof NodeSelection)) return null;
+    const type = selection.node.type.name;
+    if (type !== 'image' && type !== 'videoEmbed') return null;
+    return { type, align: (selection.node.attrs['align'] as 'left' | 'center' | 'right' | null) ?? 'left' };
+  }
+
   setTextAlign(align: 'left' | 'center' | 'right'): void {
-    if (this.selectedImage) {
-      this.editor?.chain().focus().updateAttributes('image', { align: align === 'left' ? null : align }).run();
+    const media = this.selectedMediaAlignNode();
+    if (media) {
+      this.editor?.chain().focus().updateAttributes(media.type, { align: align === 'left' ? null : align }).run();
       this.syncSelectedImage();
       return;
     }
@@ -536,7 +566,8 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
   }
 
   isAlignActive(align: 'left' | 'center' | 'right'): boolean {
-    if (this.selectedImage) return this.selectedImage.align === align;
+    const media = this.selectedMediaAlignNode();
+    if (media) return media.align === align;
     return this.isActive({ textAlign: align });
   }
   setColor(color: string): void { this.editor?.chain().focus().setColor(color).run(); }

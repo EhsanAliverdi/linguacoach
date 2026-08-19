@@ -211,6 +211,11 @@ public sealed class LessonMediaGapFillServiceTests : IDisposable
         public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(
             RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) =>
             throw new NotSupportedException("Not used by LessonMediaGapFillService.");
+
+        public Task<GeneratedMediaAssetDto> RegisterExistingByUrlAsync(
+            string url, string sourceText, IReadOnlyList<string>? tags, string? content,
+            Guid? createdByUserId, CancellationToken ct = default) =>
+            throw new NotSupportedException("Not used by LessonMediaGapFillService.");
     }
 
     private sealed class StubProviderResolver : IAiProviderResolver

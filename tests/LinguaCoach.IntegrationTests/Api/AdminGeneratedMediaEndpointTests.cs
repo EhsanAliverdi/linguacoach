@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using LinguaCoach.Application.Storage;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LinguaCoach.IntegrationTests.Api;
 
@@ -355,6 +358,91 @@ public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTes
         missingContent.Add(missingFileContent, "file", "replacement.png");
         var missingResp = await client.PostAsync($"/api/admin/generated-media/{Guid.NewGuid()}/replace-file", missingContent);
         Assert.Equal(HttpStatusCode.NotFound, missingResp.StatusCode);
+    }
+
+    // register-existing — backfills a Media Library entry for a Lesson embed that predates
+    // 2026-08-19 auto-registration (see IGeneratedMediaAssetService.RegisterExistingByUrlAsync's
+    // doc comment). Simulates a "pre-existing, unregistered" file by writing straight to
+    // IFileStorageService — bypassing UploadMedia entirely, since that endpoint auto-registers now
+    // and so can no longer produce the unregistered state this backfill path exists for.
+
+    private async Task<string> SeedUnregisteredLessonMediaAsync(string storageKey, string contentType)
+    {
+        var storage = _factory.Services.GetRequiredService<IFileStorageService>();
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes("fake file bytes"));
+        await storage.SaveAsync(storageKey, stream, contentType);
+        return $"/api/lesson-media/{storageKey}";
+    }
+
+    [Fact]
+    public async Task RegisterExisting_registers_a_pre_existing_unregistered_lesson_image()
+    {
+        var client = await AdminClientAsync();
+        var url = await SeedUnregisteredLessonMediaAsync($"lesson-media/legacy/{Guid.NewGuid():N}.png", "image/png");
+
+        // "Edit image" on this src 404s until it's registered.
+        var beforeResp = await client.GetAsync($"/api/admin/generated-media/by-url?url={Uri.EscapeDataString(url)}");
+        Assert.Equal(HttpStatusCode.NotFound, beforeResp.StatusCode);
+
+        var registerResp = await client.PostAsJsonAsync("/api/admin/generated-media/register-existing", new
+        {
+            url,
+            sourceText = "A legacy diagram, uploaded before Media Library auto-registration.",
+            tags = new[] { "legacy" },
+        });
+
+        Assert.Equal(HttpStatusCode.OK, registerResp.StatusCode);
+        var registered = await registerResp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Image", registered.GetProperty("mediaType").GetString());
+        Assert.Equal(url, registered.GetProperty("url").GetString());
+        Assert.Equal("Attached", registered.GetProperty("status").GetString());
+
+        // Now resolvable — the Lesson editor's "Edit image" button would open the media editor.
+        var afterResp = await client.GetAsync($"/api/admin/generated-media/by-url?url={Uri.EscapeDataString(url)}");
+        Assert.Equal(HttpStatusCode.OK, afterResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegisterExisting_is_idempotent_and_returns_the_same_asset_on_a_second_call()
+    {
+        var client = await AdminClientAsync();
+        var url = await SeedUnregisteredLessonMediaAsync($"lesson-media/legacy/{Guid.NewGuid():N}.png", "image/png");
+
+        var firstResp = await client.PostAsJsonAsync("/api/admin/generated-media/register-existing",
+            new { url, sourceText = "First registration attempt." });
+        var second = await client.PostAsJsonAsync("/api/admin/generated-media/register-existing",
+            new { url, sourceText = "A different description — should be ignored." });
+
+        var first = await firstResp.Content.ReadFromJsonAsync<JsonElement>();
+        var secondBody = await second.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(first.GetProperty("id").GetString(), secondBody.GetProperty("id").GetString());
+        Assert.Equal("First registration attempt.", secondBody.GetProperty("sourceText").GetString());
+    }
+
+    [Fact]
+    public async Task RegisterExisting_returns_400_for_a_url_with_no_file_in_storage()
+    {
+        var client = await AdminClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/admin/generated-media/register-existing", new
+        {
+            url = "/api/lesson-media/lesson-media/legacy/does-not-exist.png",
+            sourceText = "This file was never actually saved.",
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegisterExisting_rejects_an_empty_source_text()
+    {
+        var client = await AdminClientAsync();
+        var url = await SeedUnregisteredLessonMediaAsync($"lesson-media/legacy/{Guid.NewGuid():N}.png", "image/png");
+
+        var response = await client.PostAsJsonAsync("/api/admin/generated-media/register-existing",
+            new { url, sourceText = "   " });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

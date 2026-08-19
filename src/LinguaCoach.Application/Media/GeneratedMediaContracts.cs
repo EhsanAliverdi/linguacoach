@@ -104,6 +104,22 @@ public interface IGeneratedMediaAssetService
     /// no separate "preview, not yet attached" state for it to sit in.</summary>
     Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(
         RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default);
+
+    /// <summary>Backfills a Media Library entry for a Lesson-embedded image/audio/video whose
+    /// src predates 2026-08-19 (when uploads first started auto-registering via
+    /// <see cref="RegisterUploadedAssetAsync"/>) — the file already exists in storage and is
+    /// already embedded in a Lesson body, it just has no <c>GeneratedMediaAsset</c> row, so
+    /// <see cref="GetByUrlAsync"/> 404s and the Lesson editor's "Edit image" button is a dead
+    /// end. Resolves the storage key and content type from <paramref name="url"/> itself (unlike
+    /// <see cref="RegisterUploadedAssetAsync"/>, whose caller just saved fresh bytes and already
+    /// knows both) and verifies the file is still actually present in storage. Idempotent: if the
+    /// URL already resolves to an asset, returns that asset unchanged instead of creating a
+    /// duplicate. Throws <see cref="GeneratedMediaGenerationException"/> if
+    /// <paramref name="sourceText"/> is blank, if the URL isn't a lesson-media URL, or if the
+    /// file no longer exists in storage.</summary>
+    Task<GeneratedMediaAssetDto> RegisterExistingByUrlAsync(
+        string url, string sourceText, IReadOnlyList<string>? tags, string? content,
+        Guid? createdByUserId, CancellationToken ct = default);
 }
 
 /// <summary>One prior turn of an image-edit chat, as the client displays it. The image itself is

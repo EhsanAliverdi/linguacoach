@@ -6,6 +6,7 @@ using LinguaCoach.Application.Storage;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
 using LinguaCoach.Infrastructure.Images;
+using LinguaCoach.Infrastructure.Lessons;
 using LinguaCoach.Infrastructure.Speaking;
 using LinguaCoach.Infrastructure.Videos;
 using LinguaCoach.Persistence;
@@ -507,22 +508,63 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
 
     private const string LessonMediaUrlPrefix = "/api/lesson-media/";
 
-    public async Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default)
+    // Strips a leading origin (e.g. "http://localhost:8080/api/lesson-media/…") down to the path,
+    // then the "/api/lesson-media/" prefix, leaving the bare storage key ToDto built the URL from
+    // — the only thing worth matching on, since it's the one stable identity across
+    // replace/regenerate. Shared by GetByUrlAsync and RegisterExistingByUrlAsync below.
+    private static string? TryExtractStorageKey(string url)
     {
         if (string.IsNullOrWhiteSpace(url)) return null;
-
-        // Strip a leading origin (e.g. "http://localhost:8080/api/lesson-media/…") down to the
-        // path, then the "/api/lesson-media/" prefix, leaving the bare storage key ToDto built the
-        // URL from — the only thing worth matching on, since it's the one stable identity across
-        // replace/regenerate.
         var path = Uri.TryCreate(url, UriKind.Absolute, out var absolute) ? absolute.AbsolutePath : url;
         var index = path.IndexOf(LessonMediaUrlPrefix, StringComparison.Ordinal);
-        if (index < 0) return null;
-        var storageKey = path[(index + LessonMediaUrlPrefix.Length)..];
+        return index < 0 ? null : path[(index + LessonMediaUrlPrefix.Length)..];
+    }
+
+    public async Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default)
+    {
+        var storageKey = TryExtractStorageKey(url);
+        if (storageKey is null) return null;
 
         var asset = await _db.GeneratedMediaAssets.AsNoTracking()
             .FirstOrDefaultAsync(a => a.StorageKey == storageKey, ct);
         return asset is null ? null : ToDto(asset);
+    }
+
+    // 2026-08-19 — backfill path for the "This image was not generated through the Media Library"
+    // dead end: a Lesson image/audio/video embedded before manual uploads started auto-registering
+    // (see UploadMedia's 2026-08-19 doc comment in AdminLessonController) has real bytes in storage
+    // and a real src in the Lesson body, just no GeneratedMediaAsset row. Unlike
+    // RegisterUploadedAssetAsync (caller has just saved fresh bytes and knows the content type),
+    // this resolves the storage key and content type from the URL itself and verifies the file is
+    // still actually there — the file predates this feature, so nothing guarantees it wasn't since
+    // deleted out from under the Lesson.
+    public async Task<GeneratedMediaAssetDto> RegisterExistingByUrlAsync(
+        string url, string sourceText, IReadOnlyList<string>? tags, string? content,
+        Guid? createdByUserId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(sourceText))
+            throw new GeneratedMediaGenerationException("A description or prompt is required.");
+
+        // Idempotent: two admins (or two tabs) racing to register the same embed should end up
+        // pointing at one asset, not a duplicate Media Library row every time someone clicks the
+        // "Edit" button on an unregistered embed.
+        var existing = await GetByUrlAsync(url, ct);
+        if (existing is not null) return existing;
+
+        var storageKey = TryExtractStorageKey(url)
+            ?? throw new GeneratedMediaGenerationException("Not a lesson media URL.");
+
+        if (!await _storage.ExistsAsync(storageKey, ct))
+            throw new GeneratedMediaGenerationException("This file no longer exists in storage.");
+
+        var contentType = LessonMediaService.ExtensionToMimeType(Path.GetExtension(storageKey));
+        var mediaType = contentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ? "Audio"
+            : contentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ? "Video"
+            : "Image";
+
+        return await RegisterUploadedAssetAsync(
+            new RegisterUploadedAssetRequest(mediaType, sourceText, storageKey, contentType, tags, content),
+            createdByUserId, ct);
     }
 
     public async Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(

@@ -220,6 +220,11 @@ public sealed class LessonPronunciationVideoGenerationServiceTests : IDisposable
 
         public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) =>
             throw new NotSupportedException();
+
+        public Task<GeneratedMediaAssetDto> RegisterExistingByUrlAsync(
+            string url, string sourceText, IReadOnlyList<string>? tags, string? content,
+            Guid? createdByUserId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 
     private sealed class StubContextBuilder : IAiContextBuilder
