@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -153,6 +153,14 @@ export class AdminLessonEditComponent implements OnInit {
   // <img> picks up the new bytes with no change to this Lesson's body at all.
   editingImageAssetId = signal<string | null>(null);
   imageEditorLoadError = signal('');
+  // The image src being edited — replace/regenerate keep the same URL by design (see
+  // AdminMediaEditorComponent.applyAsset's own comment), so on close we tell the Body
+  // editor to bust its *live* DOM `<img src>` for that node (not the saved doc attrs — the
+  // node stays pointed at the canonical URL either way). Without this the embedded image
+  // kept showing the pre-edit bytes until a full page reload, since the URL string itself
+  // never changed for the browser's HTTP cache to notice.
+  private editingImageSrc: string | null = null;
+  @ViewChild('bodyEditor') private bodyEditor?: SpAdminRichTextComponent;
 
   // ── Backward compatibility (2026-08-19) — an image/audio/video embedded before manual uploads
   // started auto-registering into the Media Library (see AdminLessonController.UploadMedia's
@@ -172,6 +180,7 @@ export class AdminLessonEditComponent implements OnInit {
 
   onEditImage(src: string): void {
     this.imageEditorLoadError.set('');
+    this.editingImageSrc = src;
     this.mediaSvc.getByUrl(src).subscribe({
       next: asset => this.editingImageAssetId.set(asset.id),
       error: err => {
@@ -183,7 +192,13 @@ export class AdminLessonEditComponent implements OnInit {
       },
     });
   }
-  closeImageEditor(): void { this.editingImageAssetId.set(null); }
+  closeImageEditor(): void {
+    this.editingImageAssetId.set(null);
+    // Refresh unconditionally, even if the admin made no changes — cheap (just a live <img
+    // src> reassignment) and simpler than tracking whether a replace/regenerate actually ran.
+    if (this.editingImageSrc) this.bodyEditor?.refreshImage(this.editingImageSrc);
+    this.editingImageSrc = null;
+  }
 
   openRegisterExisting(src: string): void {
     this.registerExistingSrc.set(src);
@@ -450,6 +465,36 @@ export class AdminLessonEditComponent implements OnInit {
     this.lessonSvc.retryPronunciationVideo(row.id).subscribe({
       next: () => this.loadPronunciationSounds(),
       error: err => this.pronunciationSoundsError.set(err.error?.error ?? 'Could not retry this video.'),
+    });
+  }
+
+  /** Clears this line's attached video (deleting the underlying Media Library asset/file) and
+   *  resets it to Pending — the sound itself stays in the list, unlike removePronunciationSound()
+   *  which only ever actually deletes a row still Pending server-side (see SaveTargetSoundsAsync's
+   *  doc comment): a Generated/Failed row's video previously had no way to be removed at all. */
+  deletePronunciationVideo(row: LessonPronunciationVideoDto): void {
+    this.pronunciationSoundsError.set('');
+    this.lessonSvc.deletePronunciationVideo(row.id).subscribe({
+      next: () => this.loadPronunciationSounds(),
+      error: err => this.pronunciationSoundsError.set(err.error?.error ?? 'Could not delete this video.'),
+    });
+  }
+
+  /** Manually attaches (or replaces) this line's video, bypassing AI generation entirely — works
+   *  on any saved row regardless of status: a freshly-added-and-saved sound (still Pending, no
+   *  video yet) can get one this way without waiting for the batch job, same as swapping out an
+   *  already-Generated one. (A sound not yet saved has no row/id to upload against at all — the
+   *  template only renders this control once pronunciationVideoRowFor(sound.ipa) resolves.) */
+  uploadPronunciationVideo(row: LessonPronunciationVideoDto, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) return;
+
+    this.pronunciationSoundsError.set('');
+    this.lessonSvc.uploadPronunciationVideo(row.id, file).subscribe({
+      next: () => this.loadPronunciationSounds(),
+      error: err => this.pronunciationSoundsError.set(err.error?.error ?? 'Could not upload this video.'),
     });
   }
 

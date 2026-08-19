@@ -1,6 +1,7 @@
 using FluentAssertions;
 using LinguaCoach.Application.Ai;
 using LinguaCoach.Application.Lessons;
+using LinguaCoach.Application.Media;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
 using LinguaCoach.Infrastructure.Ai;
@@ -34,10 +35,13 @@ public sealed class LessonPronunciationSoundServiceTests : IDisposable
         _db.Dispose();
     }
 
-    private LessonPronunciationSoundService CreateSut(IAiProvider provider) =>
+    private LessonPronunciationSoundService CreateSut(
+        IAiProvider provider, IGeneratedMediaAssetService? mediaAssetService = null, ILessonMediaService? lessonMediaService = null) =>
         new(_db,
             new StubContextBuilder(),
             new AiExecutionService(_db, new StubResolver(provider), quota: null!, NullLogger<AiExecutionService>.Instance),
+            mediaAssetService ?? new FakeGeneratedMediaAssetService(_db),
+            lessonMediaService ?? new FakeLessonMediaService(),
             NullLogger<LessonPronunciationSoundService>.Instance);
 
     private Lesson SeedLesson(string title = "Pronouncing /dʒ/ and /tʃ/", string body = "<p>Two sounds: job and chair.</p>") =>
@@ -211,6 +215,126 @@ public sealed class LessonPronunciationSoundServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteVideoAsync_clears_the_link_resets_to_pending_and_deletes_the_asset()
+    {
+        var lesson = SeedLesson();
+        var asset = new GeneratedMediaAsset(
+            GeneratedMediaType.Video, "A mouth pronouncing /dʒ/.", "x/dj.mp4", "video/mp4", "fake", "fake", null, 8000);
+        _db.GeneratedMediaAssets.Add(asset);
+        var row = new LessonPronunciationVideo(lesson.Id, "/dʒ/", "job");
+        row.MarkGenerated(asset.Id);
+        _db.LessonPronunciationVideos.Add(row);
+        await _db.SaveChangesAsync();
+        var mediaAssetService = new FakeGeneratedMediaAssetService(_db);
+        var sut = CreateSut(new StubAiProvider("""{ "sounds": [] }"""), mediaAssetService);
+
+        var result = await sut.DeleteVideoAsync(row.Id);
+
+        result.Status.Should().Be("Pending");
+        result.VideoUrl.Should().BeNull();
+        result.GeneratedMediaAssetId.Should().BeNull();
+        mediaAssetService.DeletedIds.Should().ContainSingle().Which.Should().Be(asset.Id);
+
+        // The sound itself survives (not deleted) — only its video is cleared.
+        var reloaded = await _db.LessonPronunciationVideos.AsNoTracking().FirstAsync(v => v.Id == row.Id);
+        reloaded.Ipa.Should().Be("/dʒ/");
+    }
+
+    [Fact]
+    public async Task DeleteVideoAsync_on_a_row_with_no_video_yet_just_resets_it_and_calls_nothing()
+    {
+        var lesson = SeedLesson();
+        var row = new LessonPronunciationVideo(lesson.Id, "/dʒ/", "job");
+        _db.LessonPronunciationVideos.Add(row);
+        await _db.SaveChangesAsync();
+        var mediaAssetService = new FakeGeneratedMediaAssetService(_db);
+        var sut = CreateSut(new StubAiProvider("""{ "sounds": [] }"""), mediaAssetService);
+
+        var result = await sut.DeleteVideoAsync(row.Id);
+
+        result.Status.Should().Be("Pending");
+        mediaAssetService.DeletedIds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteVideoAsync_throws_for_an_unknown_row()
+    {
+        var sut = CreateSut(new StubAiProvider("""{ "sounds": [] }"""));
+
+        var act = () => sut.DeleteVideoAsync(Guid.NewGuid());
+
+        await act.Should().ThrowAsync<LessonPronunciationSoundException>();
+    }
+
+    // UploadVideoAsync — the admin's manual "attach a video without waiting for AI generation"
+    // action, usable on any row status (including a freshly-Saved, still-Pending one with no
+    // video at all — the 2026-08-19 "+ Add sound has no way to attach a video" report).
+
+    [Fact]
+    public async Task UploadVideoAsync_on_a_pending_row_with_no_video_yet_registers_a_new_asset_and_marks_generated()
+    {
+        var lesson = SeedLesson();
+        var row = new LessonPronunciationVideo(lesson.Id, "/dʒ/", "job");
+        _db.LessonPronunciationVideos.Add(row);
+        await _db.SaveChangesAsync();
+        var sut = CreateSut(new StubAiProvider("""{ "sounds": [] }"""));
+
+        var result = await sut.UploadVideoAsync(row.Id, new MemoryStream([1, 2, 3]), "video/mp4");
+
+        result.Status.Should().Be("Generated");
+        result.VideoUrl.Should().NotBeNullOrEmpty();
+        result.GeneratedMediaAssetId.Should().NotBeNull();
+        (await _db.GeneratedMediaAssets.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task UploadVideoAsync_on_an_already_generated_row_replaces_the_existing_asset_in_place()
+    {
+        var lesson = SeedLesson();
+        var asset = new GeneratedMediaAsset(
+            GeneratedMediaType.Video, "A mouth pronouncing /dʒ/.", "x/dj.mp4", "video/mp4", "fake", "fake", null, 8000);
+        _db.GeneratedMediaAssets.Add(asset);
+        var row = new LessonPronunciationVideo(lesson.Id, "/dʒ/", "job");
+        row.MarkGenerated(asset.Id);
+        _db.LessonPronunciationVideos.Add(row);
+        await _db.SaveChangesAsync();
+        var sut = CreateSut(new StubAiProvider("""{ "sounds": [] }"""));
+
+        var result = await sut.UploadVideoAsync(row.Id, new MemoryStream([4, 5, 6]), "video/mp4");
+
+        result.Status.Should().Be("Generated");
+        result.GeneratedMediaAssetId.Should().Be(asset.Id);
+        // Same storage key as before — no new asset row created, the original one is reused.
+        (await _db.GeneratedMediaAssets.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task UploadVideoAsync_on_a_failed_row_clears_the_failure_and_marks_generated()
+    {
+        var lesson = SeedLesson();
+        var row = new LessonPronunciationVideo(lesson.Id, "/dʒ/", "job");
+        row.MarkFailed("Veo timed out.");
+        _db.LessonPronunciationVideos.Add(row);
+        await _db.SaveChangesAsync();
+        var sut = CreateSut(new StubAiProvider("""{ "sounds": [] }"""));
+
+        var result = await sut.UploadVideoAsync(row.Id, new MemoryStream([1]), "video/mp4");
+
+        result.Status.Should().Be("Generated");
+        result.FailureReason.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UploadVideoAsync_throws_for_an_unknown_row()
+    {
+        var sut = CreateSut(new StubAiProvider("""{ "sounds": [] }"""));
+
+        var act = () => sut.UploadVideoAsync(Guid.NewGuid(), new MemoryStream([1]), "video/mp4");
+
+        await act.Should().ThrowAsync<LessonPronunciationSoundException>();
+    }
+
+    [Fact]
     public async Task ListNeedingAttentionAsync_returns_pending_and_failed_rows_with_lesson_titles_but_not_generated_ones()
     {
         var lessonA = SeedLesson(title: "Sounds A");
@@ -262,5 +386,76 @@ public sealed class LessonPronunciationSoundServiceTests : IDisposable
             LastPrompt = request.RenderedPrompt;
             return Task.FromResult(new AiResponse(responseJson, 10, 10, 0m, "stub-model", ProviderName));
         }
+    }
+
+    /// <summary>DeleteAsync/RegisterUploadedAssetAsync/ReplaceFileAsync are exercised by
+    /// LessonPronunciationSoundService's DeleteVideoAsync/UploadVideoAsync — real enough to
+    /// persist/read actual GeneratedMediaAsset rows in the shared test DbContext, since
+    /// UploadVideoAsync re-queries that context directly for the storage key afterward. Every
+    /// other member throws if a future test accidentally reaches it.</summary>
+    private sealed class FakeGeneratedMediaAssetService(LinguaCoachDbContext db) : IGeneratedMediaAssetService
+    {
+        public List<Guid> DeletedIds { get; } = [];
+
+        public Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
+        {
+            DeletedIds.Add(id);
+            return Task.FromResult(true);
+        }
+
+        public async Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(
+            RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default)
+        {
+            var mediaType = Enum.Parse<GeneratedMediaType>(request.MediaType, ignoreCase: true);
+            var asset = new GeneratedMediaAsset(
+                mediaType, request.SourceText, request.StorageKey, request.ContentType,
+                "Manual Upload", model: null, voice: null, durationMs: null);
+            asset.MarkAttached();
+            db.GeneratedMediaAssets.Add(asset);
+            await db.SaveChangesAsync(ct);
+            return new GeneratedMediaAssetDto(
+                asset.Id, request.MediaType, request.SourceText, request.Tags ?? [],
+                $"/api/lesson-media/{request.StorageKey}", request.ContentType, "Manual Upload", null, null, null,
+                "Attached", DateTime.UtcNow);
+        }
+
+        public async Task<GeneratedMediaAssetDto?> ReplaceFileAsync(Guid id, Stream fileStream, string contentType, CancellationToken ct = default)
+        {
+            var asset = await db.GeneratedMediaAssets.FirstOrDefaultAsync(a => a.Id == id, ct);
+            return asset is null ? null : new GeneratedMediaAssetDto(
+                asset.Id, asset.MediaType.ToString(), asset.SourceText, [], $"/api/lesson-media/{asset.StorageKey}",
+                asset.ContentType, asset.Provider, asset.Model, asset.Voice, asset.DurationMs, asset.Status.ToString(), asset.CreatedAt);
+        }
+
+        public Task<GeneratedMediaAssetDto> GenerateAsync(GenerateMediaRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(string? mediaType = null, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> UpdateMetadataAsync(Guid id, UpdateMediaAssetRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<MediaUsageDto>> GetUsagesAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<RegeneratePreviewResultDto?> RegeneratePreviewAsync(Guid id, string newSourceText, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto?> RegenerateConfirmAsync(Guid id, RegenerateConfirmRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<ImageEditChatResultDto> EditChatAsync(Guid id, ImageEditChatRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<GeneratedMediaAssetDto> RegisterExistingByUrlAsync(string url, string sourceText, IReadOnlyList<string>? tags, string? content, Guid? createdByUserId, CancellationToken ct = default) => throw new NotSupportedException();
+    }
+
+    /// <summary>Only UploadAsync is exercised by LessonPronunciationSoundService.UploadVideoAsync
+    /// — every other member throws if a future test accidentally reaches it.</summary>
+    private sealed class FakeLessonMediaService : ILessonMediaService
+    {
+        private int _counter;
+
+        public Task<LessonMediaUploadResult> UploadAsync(Stream content, string mimeType, Guid? uploadedByUserId, CancellationToken ct = default)
+        {
+            var key = $"lesson-media/fake/{++_counter}.mp4";
+            return Task.FromResult(new LessonMediaUploadResult(key, $"/api/lesson-media/{key}", mimeType));
+        }
+
+        public bool IsAllowedMimeType(string mimeType) => throw new NotSupportedException();
+        public long GetMaxBytes(string mimeType) => throw new NotSupportedException();
+        public Task<string?> ResolveUrlAsync(string storageKey, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<LessonMediaStreamResult?> GetStreamAsync(string storageKey, CancellationToken ct = default) => throw new NotSupportedException();
     }
 }

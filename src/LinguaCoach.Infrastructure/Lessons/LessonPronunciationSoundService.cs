@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LinguaCoach.Application.Ai;
 using LinguaCoach.Application.Lessons;
+using LinguaCoach.Application.Media;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
 using LinguaCoach.Infrastructure.Ai;
@@ -26,17 +27,23 @@ public sealed class LessonPronunciationSoundService : ILessonPronunciationSoundS
     private readonly LinguaCoachDbContext _db;
     private readonly IAiContextBuilder _contextBuilder;
     private readonly AiExecutionService _aiExecution;
+    private readonly IGeneratedMediaAssetService _generatedMediaAssetService;
+    private readonly ILessonMediaService _lessonMediaService;
     private readonly ILogger<LessonPronunciationSoundService> _logger;
 
     public LessonPronunciationSoundService(
         LinguaCoachDbContext db,
         IAiContextBuilder contextBuilder,
         AiExecutionService aiExecution,
+        IGeneratedMediaAssetService generatedMediaAssetService,
+        ILessonMediaService lessonMediaService,
         ILogger<LessonPronunciationSoundService> logger)
     {
         _db = db;
         _contextBuilder = contextBuilder;
         _aiExecution = aiExecution;
+        _generatedMediaAssetService = generatedMediaAssetService;
+        _lessonMediaService = lessonMediaService;
         _logger = logger;
     }
 
@@ -148,6 +155,71 @@ public sealed class LessonPronunciationSoundService : ILessonPronunciationSoundS
         return ToDto(row, new Dictionary<Guid, string>());
     }
 
+    public async Task<LessonPronunciationVideoDto> DeleteVideoAsync(Guid videoId, CancellationToken ct = default)
+    {
+        var row = await _db.LessonPronunciationVideos.FirstOrDefaultAsync(v => v.Id == videoId, ct)
+            ?? throw new LessonPronunciationSoundException("This pronunciation video no longer exists.");
+
+        var oldAssetId = row.GeneratedMediaAssetId;
+        row.ClearVideo();
+        await _db.SaveChangesAsync(ct);
+
+        // Best-effort — the row's own state (Pending, no linked asset) is already correct and
+        // saved above regardless of whether the orphaned asset row/file cleans up. DeleteAsync
+        // returning false (asset already gone) is not an error here.
+        if (oldAssetId.HasValue)
+        {
+            try
+            {
+                await _generatedMediaAssetService.DeleteAsync(oldAssetId.Value, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "Failed to delete orphaned GeneratedMediaAsset {AssetId} after clearing pronunciation video {VideoId} — row itself was cleared successfully.",
+                    oldAssetId.Value, videoId);
+            }
+        }
+
+        return ToDto(row, new Dictionary<Guid, string>());
+    }
+
+    public async Task<LessonPronunciationVideoDto> UploadVideoAsync(
+        Guid videoId, Stream fileStream, string contentType, CancellationToken ct = default)
+    {
+        var row = await _db.LessonPronunciationVideos.FirstOrDefaultAsync(v => v.Id == videoId, ct)
+            ?? throw new LessonPronunciationSoundException("This pronunciation video no longer exists.");
+
+        if (row.GeneratedMediaAssetId.HasValue)
+        {
+            // Already has a video — swap the file in place, same storage key/URL either way.
+            _ = await _generatedMediaAssetService.ReplaceFileAsync(row.GeneratedMediaAssetId.Value, fileStream, contentType, ct)
+                ?? throw new LessonPronunciationSoundException("The existing video asset no longer exists — refresh and try again.");
+            if (row.Status != PronunciationVideoStatus.Generated) row.MarkGenerated(row.GeneratedMediaAssetId.Value);
+        }
+        else
+        {
+            // First video for this row — no AI generation involved, so no batch job to wait on.
+            var uploadResult = await _lessonMediaService.UploadAsync(fileStream, contentType, uploadedByUserId: null, ct);
+            var asset = await _generatedMediaAssetService.RegisterUploadedAssetAsync(
+                new RegisterUploadedAssetRequest(
+                    "Video", $"Pronunciation teaching video for {row.Ipa} (\"{row.ExampleWord}\").", uploadResult.StorageKey, contentType),
+                createdByUserId: null, ct);
+            row.MarkGenerated(asset.Id);
+        }
+
+        await _db.SaveChangesAsync(ct);
+
+        // Re-resolve the storage key fresh from the DB (ToDto needs the key, not the DTO's own
+        // "/api/lesson-media/{key}" URL) rather than threading either branch's result through the
+        // asset-map indirection ListForLessonAsync uses for a whole page's worth of rows at once.
+        var assetKey = await _db.GeneratedMediaAssets.AsNoTracking()
+            .Where(a => a.Id == row.GeneratedMediaAssetId!.Value)
+            .Select(a => a.StorageKey)
+            .FirstAsync(ct);
+        return ToDto(row, new Dictionary<Guid, string> { [row.GeneratedMediaAssetId!.Value] = assetKey });
+    }
+
     public async Task<IReadOnlyList<LessonPronunciationVideoDto>> ListNeedingAttentionAsync(CancellationToken ct = default)
     {
         var rows = await _db.LessonPronunciationVideos
@@ -171,7 +243,7 @@ public sealed class LessonPronunciationSoundService : ILessonPronunciationSoundS
         new(row.Id, row.LessonId, row.Ipa, row.ExampleWord, row.Status.ToString(),
             row.GeneratedMediaAssetId.HasValue && assetStorageKeysById.TryGetValue(row.GeneratedMediaAssetId.Value, out var key)
                 ? $"/api/lesson-media/{key}" : null,
-            row.FailureReason, row.UpdatedAtUtc, lessonTitle);
+            row.FailureReason, row.UpdatedAtUtc, lessonTitle, row.GeneratedMediaAssetId);
 
     private static IReadOnlyList<TargetSoundDto> ParseResponse(string rawResponse)
     {

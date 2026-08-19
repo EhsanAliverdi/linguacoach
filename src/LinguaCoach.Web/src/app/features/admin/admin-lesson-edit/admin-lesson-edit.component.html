@@ -65,7 +65,7 @@
         </sp-admin-form-field>
         <sp-admin-form-field label="Body" [required]="true" hint="Use the Image button in the toolbar to add photos, diagrams, or a cover image inline. Hover an inserted image and click ✏️ to open the full image editor.">
           @if (imageEditorLoadError()) { <sp-admin-alert variant="error">{{ imageEditorLoadError() }}</sp-admin-alert> }
-          <sp-admin-rich-text [(ngModel)]="body" [uploadMedia]="uploadMedia" (editImage)="onEditImage($event)" />
+          <sp-admin-rich-text #bodyEditor [(ngModel)]="body" [uploadMedia]="uploadMedia" (editImage)="onEditImage($event)" />
         </sp-admin-form-field>
       </div>
     </sp-admin-card>
@@ -159,6 +159,18 @@
               @if (row.status === 'Failed') {
                 <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="retryPronunciationVideo(row)">Retry</sp-admin-button>
               }
+              <!-- Works regardless of status — attaches a video without waiting for AI generation,
+                   or swaps out an already-Generated one. See uploadPronunciationVideo()'s doc comment. -->
+              <label class="sp-admin-rt-btn" style="display:inline-flex; align-items:center; border:1px solid var(--sp-admin-border,#ECE9F5); border-radius:6px; padding:5px 10px; font-size:12.5px; cursor:pointer;">
+                {{ row.generatedMediaAssetId ? 'Replace video' : 'Upload video' }}
+                <input type="file" accept="video/mp4,video/webm" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);"
+                       (change)="uploadPronunciationVideo(row, $event)" />
+              </label>
+              @if (row.generatedMediaAssetId) {
+                <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="deletePronunciationVideo(row)">Delete video</sp-admin-button>
+              }
+            } @else {
+              <span class="sp-admin-hint">Save sounds to attach a video.</span>
             }
             <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="removePronunciationSound(i)">Remove</sp-admin-button>
             @if (pronunciationVideoRowFor(sound.ipa); as row) {

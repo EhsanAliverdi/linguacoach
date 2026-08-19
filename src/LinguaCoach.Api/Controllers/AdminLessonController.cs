@@ -407,6 +407,53 @@ public sealed class AdminLessonController : ControllerBase
         }
     }
 
+    // POST api/admin/lessons/pronunciation-sounds/{videoId}/video  (multipart/form-data, field "file")
+    // 2026-08-19 — manual video upload/replace for a pronunciation sound line: bypasses AI
+    // generation entirely and works on any row regardless of status (Pending/Failed included, not
+    // just Generated) — the admin's own recording/clip stands in for (or replaces) Phase 4's
+    // batch-generated one.
+    [HttpPost("pronunciation-sounds/{videoId:guid}/video")]
+    [RequestSizeLimit(150 * 1024 * 1024)] // matches LessonMediaService's video ceiling
+    public async Task<IActionResult> UploadPronunciationVideo(Guid videoId, IFormFile file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { error = "A video file is required." });
+
+        var contentType = file.ContentType?.Split(';')[0].Trim() ?? string.Empty;
+        if (!string.Equals(contentType, "video/mp4", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(contentType, "video/webm", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "Only MP4 or WebM video files are supported." });
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            return Ok(await _pronunciationSoundService.UploadVideoAsync(videoId, stream, contentType, ct));
+        }
+        catch (LessonPronunciationSoundException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // DELETE api/admin/lessons/pronunciation-sounds/{videoId}/video
+    // 2026-08-19 — explicit "Delete video" action: clears this row's attached video (and deletes
+    // the underlying Media Library asset/file) but keeps the sound itself, resetting to Pending so
+    // the batch job generates a fresh one. Distinct from PUT .../pronunciation-sounds dropping a
+    // sound from the list entirely, which — by design — never touches a row once its video has
+    // started generating; this is the admin override for that case.
+    [HttpDelete("pronunciation-sounds/{videoId:guid}/video")]
+    public async Task<IActionResult> DeletePronunciationVideo(Guid videoId, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _pronunciationSoundService.DeleteVideoAsync(videoId, ct));
+        }
+        catch (LessonPronunciationSoundException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     // GET api/admin/lessons/pronunciation-sounds/needing-attention
     // 2026-08-17 — Phase 4: every Pending/Failed pronunciation video row across all Lessons, backs
     // the Lesson Audit page's "Pronunciation videos" section.

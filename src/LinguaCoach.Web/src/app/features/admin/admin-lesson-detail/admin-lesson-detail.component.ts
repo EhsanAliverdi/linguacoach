@@ -7,7 +7,7 @@ import { AdminLessonService } from '../../../core/services/admin-lesson.service'
 import { LessonPdfExportService } from '../../../core/services/lesson-pdf-export.service';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import { AdminService } from '../../../core/services/admin.service';
-import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal, LessonLinkedExerciseDto } from '../../../core/models/admin-lesson.models';
+import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal, LessonLinkedExerciseDto, LessonPronunciationVideoDto } from '../../../core/models/admin-lesson.models';
 import { ExerciseTypeDefinition } from '../../../core/models/admin.models';
 import { DiagnosticIssue } from '../../../core/models/admin-repair.models';
 import { SpLessonStudentPreviewComponent } from './lesson-student-preview/sp-lesson-student-preview.component';
@@ -325,7 +325,12 @@ export class AdminLessonDetailComponent implements OnInit {
     this.loading.set(true);
     this.error.set('');
     this.lessonSvc.get(this.itemId).subscribe({
-      next: item => { this.item.set(item); this.loading.set(false); this.rejectReasonDraft = ''; },
+      next: item => {
+        this.item.set(item);
+        this.loading.set(false);
+        this.rejectReasonDraft = '';
+        if (item.skill === 'pronunciation') this.loadPronunciationSounds();
+      },
       error: err => { this.loading.set(false); this.error.set(err.error?.error ?? 'Could not load this Lesson.'); },
     });
     this.lessonSvc.diagnose(this.itemId).subscribe({
@@ -335,6 +340,21 @@ export class AdminLessonDetailComponent implements OnInit {
     this.lessonSvc.getLinkedExercises(this.itemId).subscribe({
       next: exercises => this.linkedExercises.set(exercises),
       error: () => this.linkedExercises.set([]),
+    });
+  }
+
+  // ── Pronunciation sounds/videos — read-only display (2026-08-19: this whole section was
+  // previously edit-page-only, so a pronunciation Lesson's sound list/videos were invisible here
+  // entirely). Editing (extract/add/remove/replace/delete video) stays on the Edit page via
+  // "Edit sounds/videos" — this page mirrors the rest of its own read-then-Edit-button pattern. */
+  pronunciationVideoRows = signal<LessonPronunciationVideoDto[]>([]);
+  pronunciationSoundsLoading = signal(false);
+
+  loadPronunciationSounds(): void {
+    this.pronunciationSoundsLoading.set(true);
+    this.lessonSvc.getTargetSounds(this.itemId).subscribe({
+      next: rows => { this.pronunciationVideoRows.set(rows); this.pronunciationSoundsLoading.set(false); },
+      error: () => this.pronunciationSoundsLoading.set(false),
     });
   }
 

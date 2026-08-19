@@ -132,7 +132,7 @@
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Body" />
       <div style="padding: 20px;">
-        <div [innerHTML]="bodyHtml()"></div>
+        <div class="sp-rich-html" [innerHTML]="bodyHtml()"></div>
       </div>
     </sp-admin-card>
 
@@ -140,8 +140,8 @@
       <sp-admin-section-header slot="header" title="Examples" [count]="examplesFor(d).length" />
       <div style="padding: 20px;">
         @if (examplesFor(d).length > 0) {
-          <ul>
-            @for (e of exampleHtmls(); track $index) { <li [innerHTML]="e"></li> }
+          <ul style="margin:0; padding-left:18px;">
+            @for (e of exampleHtmls(); track $index) { <li class="sp-rich-html" [innerHTML]="e"></li> }
           </ul>
         } @else {
           <p class="sp-admin-hint">No examples.</p>
@@ -153,8 +153,8 @@
       <sp-admin-section-header slot="header" title="Common mistakes" [count]="commonMistakesFor(d).length" />
       <div style="padding: 20px;">
         @if (commonMistakesFor(d).length > 0) {
-          <ul>
-            @for (m of commonMistakeHtmls(); track $index) { <li [innerHTML]="m"></li> }
+          <ul style="margin:0; padding-left:18px;">
+            @for (m of commonMistakeHtmls(); track $index) { <li class="sp-rich-html" [innerHTML]="m"></li> }
           </ul>
         } @else {
           <p class="sp-admin-hint">No common mistakes.</p>
@@ -166,8 +166,8 @@
       <sp-admin-section-header slot="header" title="Remember" [count]="rememberFor(d).length" />
       <div style="padding: 20px;">
         @if (rememberFor(d).length > 0) {
-          <ul>
-            @for (r of rememberHtmls(); track $index) { <li [innerHTML]="r"></li> }
+          <ul style="margin:0; padding-left:18px;">
+            @for (r of rememberHtmls(); track $index) { <li class="sp-rich-html" [innerHTML]="r"></li> }
           </ul>
         } @else {
           <p class="sp-admin-hint">No recap points.</p>
@@ -175,11 +175,45 @@
       </div>
     </sp-admin-card>
 
+    @if (d.skill === 'pronunciation') {
+      <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+        <sp-admin-section-header slot="header" title="Pronunciation sounds"
+          description="The distinct sounds this Lesson teaches, and each sound's teaching video.">
+          <div slot="actions">
+            <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="goToEdit()">Edit sounds/videos</sp-admin-button>
+          </div>
+        </sp-admin-section-header>
+        <div style="padding: 20px;" class="sp-admin-form-stack">
+          @if (pronunciationSoundsLoading()) { <p class="sp-admin-hint">Loading…</p> }
+          @for (row of pronunciationVideoRows(); track row.id) {
+            <div style="display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; padding:10px 0; border-bottom:1px solid var(--sp-admin-border,#ECE9F5);">
+              <div style="min-width:160px;">
+                <strong>{{ row.ipa }}</strong>
+                <span class="sp-admin-hint"> — {{ row.exampleWord }}</span>
+                <div><sp-admin-badge [tone]="row.status === 'Generated' ? 'success' : row.status === 'Failed' ? 'danger' : 'neutral'">{{ row.status }}</sp-admin-badge></div>
+              </div>
+              @if (row.status === 'Generated' && row.videoUrl) {
+                <video [src]="row.videoUrl" controls style="width:100%; max-width:320px; border-radius:8px;"></video>
+              } @else if (row.status === 'Failed' && row.failureReason) {
+                <p class="sp-admin-hint" style="margin:0; color:var(--sp-admin-danger,#B3261E);">{{ row.failureReason }}</p>
+              } @else {
+                <p class="sp-admin-hint" style="margin:0;">No video yet.</p>
+              }
+            </div>
+          } @empty {
+            @if (!pronunciationSoundsLoading()) {
+              <p class="sp-admin-hint">No sounds identified yet — use Edit to extract or add one.</p>
+            }
+          }
+        </div>
+      </sp-admin-card>
+    }
+
     @if (d.usageNotes) {
       <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
         <sp-admin-section-header slot="header" title="Usage notes" />
         <div style="padding: 20px;">
-          <div [innerHTML]="usageNotesHtml()"></div>
+          <div class="sp-rich-html" [innerHTML]="usageNotesHtml()"></div>
         </div>
       </sp-admin-card>
     }

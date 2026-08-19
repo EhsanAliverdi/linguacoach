@@ -102,6 +102,10 @@ export interface LessonPronunciationVideoDto {
   /** Only populated by listPronunciationVideosNeedingAttention() (a cross-Lesson list) — null
    *  from the per-Lesson calls, which already know which Lesson they're for. */
   lessonTitle: string | null;
+  /** Null unless status is 'Generated'. The Media Library asset id backing videoUrl — lets the
+   *  admin UI reuse AdminGeneratedMediaService.replaceFile() directly to swap in a manually-
+   *  uploaded video for this line. */
+  generatedMediaAssetId: string | null;
 }
 
 export interface LessonAiFixProposal {

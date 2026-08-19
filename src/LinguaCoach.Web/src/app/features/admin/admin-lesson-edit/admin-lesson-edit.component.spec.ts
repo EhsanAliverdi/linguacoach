@@ -2,10 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AdminLessonEditComponent } from './admin-lesson-edit.component';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
-import { LessonDto, LessonMediaUploadResult, UpdateLessonRequestBody, LessonAiReviewResult, LessonAiFixProposal } from '../../../core/models/admin-lesson.models';
+import { LessonDto, LessonMediaUploadResult, UpdateLessonRequestBody, LessonAiReviewResult, LessonAiFixProposal, LessonPronunciationVideoDto } from '../../../core/models/admin-lesson.models';
 import { environment } from '../../../../environments/environment';
 
 const LESSON: LessonDto = {
@@ -20,6 +20,14 @@ const LESSON: LessonDto = {
   isArchived: false,
   aiReviewVerdict: null, aiReviewFindingsJson: null, aiReviewedAtUtc: null, aiReviewProvider: null, aiReviewModel: null, skillGraphNodeId: null,
   manuallyReviewed: false,
+};
+
+const PRONUNCIATION_LESSON: LessonDto = { ...LESSON, skill: 'pronunciation' };
+
+const PENDING_VIDEO_ROW: LessonPronunciationVideoDto = {
+  id: 'video-1', lessonId: 'lesson-1', ipa: '/dʒ/', exampleWord: 'job', status: 'Pending',
+  videoUrl: null, failureReason: null, updatedAtUtc: '2026-08-19T00:00:00Z', lessonTitle: null,
+  generatedMediaAssetId: null,
 };
 
 function makeLessonService(overrides: Partial<Record<string, unknown>> = {}) {
@@ -38,6 +46,10 @@ function makeLessonService(overrides: Partial<Record<string, unknown>> = {}) {
       body: '<p>Corrected body.</p>', examples: ['<p>New example.</p>'], commonMistakes: [], remember: [], usageNotes: null,
       provider: 'gemini', model: 'gemini-2.5-flash',
     })),
+    getTargetSounds: jasmine.createSpy('getTargetSounds').and.returnValue(of<LessonPronunciationVideoDto[]>([])),
+    uploadPronunciationVideo: jasmine.createSpy('uploadPronunciationVideo').and.returnValue(
+      of({ ...PENDING_VIDEO_ROW, status: 'Generated', generatedMediaAssetId: 'asset-1', videoUrl: '/api/lesson-media/x.mp4' })),
+    deletePronunciationVideo: jasmine.createSpy('deletePronunciationVideo').and.returnValue(of(PENDING_VIDEO_ROW)),
     ...overrides,
   };
 }
@@ -253,6 +265,93 @@ describe('AdminLessonEditComponent', () => {
       expect(component.registerExistingOpen()).toBeTrue();
       expect(component.registerExistingError()).toBe('This file no longer exists in storage.');
       expect(component.editingImageAssetId()).toBeNull();
+    });
+  });
+
+  // ── Pronunciation sound video actions (2026-08-19): a freshly-added-and-saved sound had no way
+  // to attach a video except waiting for AI generation, and an already-Generated line had no way
+  // to replace or delete its video at all. ─────────────────────────────────────────────────────
+  describe('pronunciation sound video actions', () => {
+    async function setupPronunciation(rows: LessonPronunciationVideoDto[]) {
+      await setup({
+        get: jasmine.createSpy('get').and.returnValue(of(PRONUNCIATION_LESSON)),
+        getTargetSounds: jasmine.createSpy('getTargetSounds').and.returnValue(of(rows)),
+      });
+    }
+
+    it('loads the pronunciation sound/video rows for a pronunciation Lesson on init', async () => {
+      await setupPronunciation([PENDING_VIDEO_ROW]);
+
+      expect(lessonSvc.getTargetSounds).toHaveBeenCalledWith('lesson-1');
+      expect(component.pronunciationVideoRows()).toEqual([PENDING_VIDEO_ROW]);
+      expect(component.pronunciationSounds).toEqual([{ ipa: '/dʒ/', exampleWord: 'job' }]);
+    });
+
+    it('uploadPronunciationVideo uploads the selected file and reloads the row list', async () => {
+      await setupPronunciation([PENDING_VIDEO_ROW]);
+      const file = new File(['x'], 'clip.mp4', { type: 'video/mp4' });
+      const input = document.createElement('input');
+      input.type = 'file';
+      Object.defineProperty(input, 'files', { value: [file] });
+
+      component.uploadPronunciationVideo(PENDING_VIDEO_ROW, { target: input } as unknown as Event);
+
+      expect(lessonSvc.uploadPronunciationVideo).toHaveBeenCalledWith('video-1', file);
+      expect(lessonSvc.getTargetSounds).toHaveBeenCalledTimes(2); // once on init, once after upload
+    });
+
+    it('uploadPronunciationVideo does nothing when no file was selected', async () => {
+      await setupPronunciation([PENDING_VIDEO_ROW]);
+      const input = document.createElement('input');
+      input.type = 'file';
+
+      component.uploadPronunciationVideo(PENDING_VIDEO_ROW, { target: input } as unknown as Event);
+
+      expect(lessonSvc.uploadPronunciationVideo).not.toHaveBeenCalled();
+    });
+
+    it('uploadPronunciationVideo surfaces a backend error', async () => {
+      await setup({
+        get: jasmine.createSpy('get').and.returnValue(of(PRONUNCIATION_LESSON)),
+        getTargetSounds: jasmine.createSpy('getTargetSounds').and.returnValue(of([PENDING_VIDEO_ROW])),
+        uploadPronunciationVideo: jasmine.createSpy('uploadPronunciationVideo').and.returnValue(
+          throwError(() => ({ error: { error: 'Only MP4 or WebM video files are supported.' } }))),
+      });
+      const file = new File(['x'], 'clip.mov', { type: 'video/quicktime' });
+      const input = document.createElement('input');
+      Object.defineProperty(input, 'files', { value: [file] });
+
+      component.uploadPronunciationVideo(PENDING_VIDEO_ROW, { target: input } as unknown as Event);
+
+      expect(component.pronunciationSoundsError()).toBe('Only MP4 or WebM video files are supported.');
+    });
+
+    it('deletePronunciationVideo clears this line video and reloads the row list', async () => {
+      const generatedRow: LessonPronunciationVideoDto = {
+        ...PENDING_VIDEO_ROW, status: 'Generated', generatedMediaAssetId: 'asset-1', videoUrl: '/api/lesson-media/x.mp4',
+      };
+      await setupPronunciation([generatedRow]);
+
+      component.deletePronunciationVideo(generatedRow);
+
+      expect(lessonSvc.deletePronunciationVideo).toHaveBeenCalledWith('video-1');
+      expect(lessonSvc.getTargetSounds).toHaveBeenCalledTimes(2);
+    });
+
+    it('deletePronunciationVideo surfaces a backend error', async () => {
+      const generatedRow: LessonPronunciationVideoDto = {
+        ...PENDING_VIDEO_ROW, status: 'Generated', generatedMediaAssetId: 'asset-1', videoUrl: '/api/lesson-media/x.mp4',
+      };
+      await setup({
+        get: jasmine.createSpy('get').and.returnValue(of(PRONUNCIATION_LESSON)),
+        getTargetSounds: jasmine.createSpy('getTargetSounds').and.returnValue(of([generatedRow])),
+        deletePronunciationVideo: jasmine.createSpy('deletePronunciationVideo').and.returnValue(
+          throwError(() => ({ error: { error: 'This pronunciation video no longer exists.' } }))),
+      });
+
+      component.deletePronunciationVideo(generatedRow);
+
+      expect(component.pronunciationSoundsError()).toBe('This pronunciation video no longer exists.');
     });
   });
 });

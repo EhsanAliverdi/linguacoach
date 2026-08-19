@@ -77,4 +77,19 @@ public sealed class LessonPronunciationVideo : BaseEntity
         FailureReason = null;
         UpdatedAtUtc = DateTime.UtcNow;
     }
+
+    /// <summary>Admin's explicit "Delete video" action — distinct from <see cref="Requeue"/>,
+    /// which keeps this row's <see cref="GeneratedMediaAssetId"/> link intact (so a stale video
+    /// keeps showing until a retry succeeds). This clears the link outright and resets to Pending,
+    /// so the batch job generates a brand new video next tick and nothing stale is shown in the
+    /// meantime. The caller is responsible for deleting the now-unlinked
+    /// <c>GeneratedMediaAsset</c> itself (this entity has no reference to
+    /// <c>IGeneratedMediaAssetService</c>).</summary>
+    public void ClearVideo()
+    {
+        Status = PronunciationVideoStatus.Pending;
+        GeneratedMediaAssetId = null;
+        FailureReason = null;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
 }

@@ -143,6 +143,21 @@ export class AdminLessonService {
     return this.http.get<LessonPronunciationVideoDto[]>(`${this.base}/pronunciation-sounds/needing-attention`);
   }
 
+  /** Clears this row's attached video (and deletes the underlying Media Library asset/file),
+   *  resetting it to Pending so the batch job generates a fresh one — the sound itself (ipa/
+   *  exampleWord) is not removed. */
+  deletePronunciationVideo(videoId: string): Observable<LessonPronunciationVideoDto> {
+    return this.http.delete<LessonPronunciationVideoDto>(`${this.base}/pronunciation-sounds/${videoId}/video`);
+  }
+
+  /** Manually uploads (or replaces) this row's video, bypassing AI generation entirely — works
+   *  on any row regardless of status (Pending/Failed included, not just Generated). */
+  uploadPronunciationVideo(videoId: string, file: File): Observable<LessonPronunciationVideoDto> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<LessonPronunciationVideoDto>(`${this.base}/pronunciation-sounds/${videoId}/video`, form);
+  }
+
   /** Preview-only — proposes a fix for one finding. Apply it (or a tweaked version) via the
    *  existing update() method below, exactly like any other manual edit. */
   proposeAiFix(id: string, finding: LessonAiReviewFinding): Observable<LessonAiFixProposal> {

@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { Editor } from '@tiptap/core';
+import { Editor, Extension } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import { Table } from '@tiptap/extension-table';
@@ -46,6 +46,35 @@ export interface SpAdminRichTextUploadResult {
 }
 
 export type { SpAdminRichTextMediaMeta };
+
+/** Tab/Shift-Tab are unbound outside a list or table — ProseMirror's own keymaps only claim Tab
+ *  inside `listItem`/`taskItem` (sink/lift, via @tiptap/extension-list) and don't touch tables at
+ *  all, so pressing Tab anywhere else falls through to the browser's default focus-navigation and
+ *  jumps out of the editor entirely (reported as "the editor doesn't have tab"). Explicit,
+ *  state-checked handling here rather than relying on keymap fall-through order: table cell ↔
+ *  cell, list item indent/outdent (already the default elsewhere, restated here so this extension
+ *  is a complete, self-contained Tab story), and — the common case, plain paragraph text — insert
+ *  a visible indent instead of doing nothing. Real "\t" is CSS-collapsed under the editor's
+ *  `white-space: normal` content, so non-breaking spaces are used instead. */
+const TabHandling = Extension.create({
+  name: 'tabHandling',
+  addKeyboardShortcuts() {
+    return {
+      Tab: () => {
+        if (this.editor.isActive('table')) return this.editor.commands.goToNextCell();
+        if (this.editor.isActive('listItem')) return this.editor.commands.sinkListItem('listItem');
+        if (this.editor.isActive('taskItem')) return this.editor.commands.sinkListItem('taskItem');
+        return this.editor.commands.insertContent('    ');
+      },
+      'Shift-Tab': () => {
+        if (this.editor.isActive('table')) return this.editor.commands.goToPreviousCell();
+        if (this.editor.isActive('listItem')) return this.editor.commands.liftListItem('listItem');
+        if (this.editor.isActive('taskItem')) return this.editor.commands.liftListItem('taskItem');
+        return false;
+      },
+    };
+  },
+});
 
 /**
  * TipTap-backed rich text editor with inline image/audio/video embeds, replacing the plain
@@ -453,6 +482,7 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
         Typography,
         Focus.configure({ className: 'sp-rt-focused', mode: 'shallowest' }),
         Collapsible, CollapsibleSummary, CollapsibleContent,
+        TabHandling,
         SlashCommand(buildSlashMenuItems(!!this.uploadMedia), () => { this.mediaChooserOpen = true; }),
         ...(this.uploadMedia ? [FileHandler.configure({
           allowedMimeTypes: [
@@ -714,5 +744,28 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
     this.editor.chain().focus().setImage({ src: asset.url }).run();
     this.mediaSvc.markAttached(asset.id).subscribe({ error: () => {} });
     this.libraryPickerOpen = false;
+  }
+
+  /** Called by a host (admin-lesson-edit's onEditImage/closeImageEditor) after the full media
+   *  editor closes — replace/regenerate there deliberately keep the same URL (so the Lesson body
+   *  itself never has to change), which means the browser's own HTTP cache has no signal the
+   *  underlying bytes changed. Walks the doc for every image node with this `src` and re-points
+   *  its *live* `<img>` element at a cache-busted URL — the node's own `src` attr (what
+   *  `getHTML()`/save actually persists) is left untouched, so this is purely a "make the admin
+   *  see the new bytes without a full page reload" fix, not a document edit. */
+  refreshImage(src: string): void {
+    const editor = this.editor;
+    if (!editor) return;
+    const bust = Date.now();
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'image' && node.attrs['src'] === src) {
+        const dom = editor.view.nodeDOM(pos);
+        const img = dom instanceof HTMLImageElement ? dom : (dom as HTMLElement | null)?.querySelector?.('img');
+        if (img instanceof HTMLImageElement) {
+          img.src = `${src}${src.includes('?') ? '&' : '?'}v=${bust}`;
+        }
+      }
+      return true;
+    });
   }
 }

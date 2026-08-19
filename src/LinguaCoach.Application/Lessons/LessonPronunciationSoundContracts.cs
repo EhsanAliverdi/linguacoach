@@ -38,6 +38,24 @@ public interface ILessonPronunciationSoundService
     /// <see cref="LessonPronunciationSoundException"/> if the row doesn't exist.</summary>
     Task<LessonPronunciationVideoDto> RetryAsync(Guid videoId, CancellationToken ct = default);
 
+    /// <summary>Admin's explicit "Delete video" action — clears this row's attached video (if
+    /// any) and deletes the underlying <c>GeneratedMediaAsset</c>/storage file, resetting the row
+    /// to Pending so the batch job generates a fresh one next tick. Distinct from removing the
+    /// sound entirely via <see cref="SaveTargetSoundsAsync"/> (which the sound's ipa/exampleWord
+    /// row survives here). Throws <see cref="LessonPronunciationSoundException"/> if the row
+    /// doesn't exist.</summary>
+    Task<LessonPronunciationVideoDto> DeleteVideoAsync(Guid videoId, CancellationToken ct = default);
+
+    /// <summary>Manually uploads (or replaces) this row's video, bypassing AI generation
+    /// entirely — the admin's "Upload video" action, usable on any row regardless of its current
+    /// <see cref="LessonPronunciationVideoDto.Status"/> (Pending/Failed included, not just
+    /// Generated). If the row already has a <see cref="LessonPronunciationVideoDto.GeneratedMediaAssetId"/>,
+    /// replaces that asset's file in place (same storage key/URL); otherwise registers the upload
+    /// as a new asset and marks the row Generated. Throws
+    /// <see cref="LessonPronunciationSoundException"/> if the row doesn't exist.</summary>
+    Task<LessonPronunciationVideoDto> UploadVideoAsync(
+        Guid videoId, Stream fileStream, string contentType, CancellationToken ct = default);
+
     /// <summary>Lists every Lesson with at least one Failed (or, if requested, still-Pending)
     /// pronunciation video row — backs the Lesson Audit page's "Pronunciation videos" section.</summary>
     Task<IReadOnlyList<LessonPronunciationVideoDto>> ListNeedingAttentionAsync(CancellationToken ct = default);
@@ -59,6 +77,12 @@ public sealed record LessonPronunciationVideoDto(
     /// caller already knows which Lesson) — populated only by
     /// <see cref="ILessonPronunciationSoundService.ListNeedingAttentionAsync"/>, which spans
     /// Lessons and needs it for display.</summary>
-    string? LessonTitle = null);
+    string? LessonTitle = null,
+    /// <summary>Null unless <see cref="Status"/> is "Generated". The Media Library asset id
+    /// backing <see cref="VideoUrl"/> — lets the admin UI reuse
+    /// <c>IGeneratedMediaAssetService.ReplaceFileAsync</c> directly to swap in a manually-uploaded
+    /// video for this line, the same "Edit"/"replace" affordance every other embedded media
+    /// already has.</summary>
+    Guid? GeneratedMediaAssetId = null);
 
 public sealed class LessonPronunciationSoundException(string message) : Exception(message);
