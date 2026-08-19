@@ -13,6 +13,7 @@ const LESSON: LessonDto = {
   reviewNotes: null, createdAt: '2026-07-01T00:00:00Z', updatedAtUtc: '2026-07-01T00:00:00Z', links: [],
   isArchived: false,
   aiReviewVerdict: null, aiReviewFindingsJson: null, aiReviewedAtUtc: null, aiReviewProvider: null, aiReviewModel: null, skillGraphNodeId: null,
+  manuallyReviewed: false,
 };
 
 describe('SpLessonStudentPreviewComponent', () => {

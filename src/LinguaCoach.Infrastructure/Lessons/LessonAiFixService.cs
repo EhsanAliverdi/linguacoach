@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using LinguaCoach.Application.Ai;
 using LinguaCoach.Application.Lessons;
 using LinguaCoach.Application.Media;
+using LinguaCoach.Application.Storage;
 using LinguaCoach.Domain.Entities;
 using LinguaCoach.Domain.Enums;
 using LinguaCoach.Infrastructure.Ai;
@@ -45,6 +46,7 @@ public sealed class LessonAiFixService : ILessonAiFixService
     private readonly AiExecutionService _aiExecution;
     private readonly IGeneratedMediaAssetService _mediaService;
     private readonly ILessonAiReviewService _aiReviewService;
+    private readonly IFileStorageService _storage;
     private readonly ILogger<LessonAiFixService> _logger;
 
     public LessonAiFixService(
@@ -53,6 +55,7 @@ public sealed class LessonAiFixService : ILessonAiFixService
         AiExecutionService aiExecution,
         IGeneratedMediaAssetService mediaService,
         ILessonAiReviewService aiReviewService,
+        IFileStorageService storage,
         ILogger<LessonAiFixService> logger)
     {
         _db = db;
@@ -60,6 +63,7 @@ public sealed class LessonAiFixService : ILessonAiFixService
         _aiExecution = aiExecution;
         _mediaService = mediaService;
         _aiReviewService = aiReviewService;
+        _storage = storage;
         _logger = logger;
     }
 
@@ -163,9 +167,27 @@ public sealed class LessonAiFixService : ILessonAiFixService
                 ? (lesson.Title, lesson.Body, lesson.ExamplesJson, lesson.CommonMistakesJson, lesson.RememberJson, lesson.UsageNotes)
                 : (draft.Title, draft.Body, draft.ExamplesJson, draft.CommonMistakesJson, draft.RememberJson, draft.UsageNotes);
 
-            generated = await GenerateFixedContentAsync(
-                lessonId, baseline.Item1, baseline.Item2, baseline.Item3, baseline.Item4, baseline.Item5, baseline.Item6,
-                lesson.CefrLevel, lesson.Skill, lesson.Subskill, pendingFindings, ct);
+            try
+            {
+                generated = await GenerateFixedContentAsync(
+                    lessonId, baseline.Item1, baseline.Item2, baseline.Item3, baseline.Item4, baseline.Item5, baseline.Item6,
+                    lesson.CefrLevel, lesson.Skill, lesson.Subskill, pendingFindings, ct);
+            }
+            catch (LessonAiFixException) when (attempt < MaxFixAllAttempts)
+            {
+                // 2026-08-17 — a transient failure this attempt (e.g. the TTS/image provider
+                // returning a 500) shouldn't abort the whole Fix All when a retry is still budgeted
+                // — same rationale as ExerciseAiFixService's identical guard. Re-run the exact same
+                // pendingFindings again rather than losing the attempt.
+                continue;
+            }
+            catch (LessonAiFixException) when (draft is not null)
+            {
+                // Retry budget exhausted but an earlier attempt already produced a usable, persisted
+                // draft — surface it with whatever its own self-verification still found, rather
+                // than discarding real progress over the final attempt's failure.
+                break;
+            }
 
             if (generated.SkippedVideoFinding is not null)
                 skippedVideoFindings.Add(generated.SkippedVideoFinding);
@@ -209,7 +231,7 @@ public sealed class LessonAiFixService : ILessonAiFixService
             // don't trust the model's own "explanation" text, re-run the real AI Review against
             // what was actually persisted. A skipped-video finding is excluded from "blocking" —
             // it can never be resolved by this feature, so it must never drive a retry.
-            var review = await TryReviewDraftAsync(draft.Id, ct);
+            var review = await TryReviewDraftAsync(draft.Id, lessonId, ct);
             if (review is null)
             {
                 verified = false;
@@ -312,12 +334,17 @@ public sealed class LessonAiFixService : ILessonAiFixService
     /// only trustworthy check for whether a "Fix All" pass actually resolved everything, since the
     /// model's own "explanation" text is not verified against what it actually returned. Returns
     /// null (verification skipped, not failed) if the review call itself fails — never blocks the
-    /// fix over that.</summary>
-    private async Task<LessonAiReviewResult?> TryReviewDraftAsync(Guid draftId, CancellationToken ct)
+    /// fix over that.
+    /// <paramref name="originalLessonId"/> is passed through as the review's
+    /// <c>exercisesLessonId</c> — the draft's own id has no Exercise pointing to it yet (that only
+    /// happens in <see cref="ConfirmFullFixAsync"/>), so without this every already-exercised
+    /// Lesson would get a false "no Exercises linked" finding on every Fix All, forever blocking
+    /// <c>AllIssuesResolved</c> for a problem that doesn't actually exist.</summary>
+    private async Task<LessonAiReviewResult?> TryReviewDraftAsync(Guid draftId, Guid originalLessonId, CancellationToken ct)
     {
         try
         {
-            return await _aiReviewService.ReviewAsync(draftId, ct);
+            return await _aiReviewService.ReviewAsync(draftId, originalLessonId, ct);
         }
         catch (Exception ex)
         {
@@ -348,13 +375,23 @@ public sealed class LessonAiFixService : ILessonAiFixService
         string? cefrLevel, string? skill, string? subskill,
         IReadOnlyList<LessonAiReviewFinding> findings, CancellationToken ct)
     {
-        var (proseHtml, _) = SplitBodyForFix(currentBody);
+        var (proseHtml, mediaSuffix) = SplitBodyForFix(currentBody);
         var exercises = (await _db.Exercises
             .Where(e => e.LessonId == lessonId && !e.IsArchived)
             .Select(e => new { e.Title, e.ActivityType, e.Description })
             .ToListAsync(ct));
         var findingsText = string.Join("\n\n", findings.Select((f, i) =>
             $"{i + 1}. [{f.Category}/{f.Severity}] {f.Summary}" + (f.Detail is not null ? $"\n   {f.Detail}" : "")));
+
+        // Load the actual embedded image's bytes (not just a "there's an image" text hint) so the
+        // model can genuinely reconcile the fixed word list/examples against what the image really
+        // shows — mirrors LessonAiReviewService's own vision setup. Without this, a Content/Media
+        // finding about a text-vs-image mismatch can never actually be resolved by this call: the
+        // model would just be guessing at what the image contains, producing another mismatch on
+        // the next self-verification pass and permanently blocking AllIssuesResolved.
+        var mediaBlocks = await LessonBodyParser.ParseBodyAsync(mediaSuffix, ct);
+        var images = await AiImageExtractionHelper.LoadImageAttachmentsFromLessonMediaAsync(
+            _storage, LessonBodyParser.ImageSrcs(mediaBlocks), _logger, ct);
 
         var variables = new Dictionary<string, string>
         {
@@ -367,9 +404,12 @@ public sealed class LessonAiFixService : ILessonAiFixService
             ["commonMistakes"] = JoinOrNone(ParseJsonArray(currentCommonMistakesJson)),
             ["remember"] = JoinOrNone(ParseJsonArray(currentRememberJson)),
             ["usageNotes"] = currentUsageNotes ?? "(none)",
-            ["images"] = currentBody.Contains("<img", StringComparison.Ordinal)
-                ? "This Lesson already has an embedded image."
-                : "No image embedded in this Lesson yet.",
+            ["images"] = images.Count > 0
+                ? "This Lesson already has an embedded image, attached below — inspect it for real; " +
+                  "the fixed word list/examples/captions must match exactly what it actually shows."
+                : currentBody.Contains("<img", StringComparison.Ordinal)
+                    ? "This Lesson already has an embedded image (could not be read for inspection)."
+                    : "No image embedded in this Lesson yet.",
             ["exercises"] = exercises.Count > 0
                 ? string.Join("\n", exercises.Select(e => $"- [{e.ActivityType}] {e.Title}: {e.Description ?? "(no description)"}"))
                 : "(no Exercises linked to this Lesson yet)",
@@ -386,13 +426,19 @@ public sealed class LessonAiFixService : ILessonAiFixService
         {
             throw new LessonAiFixException($"Lesson AI Fix All is not available right now: {ex.Message}");
         }
+        request = request with { ImageAttachments = images.Count > 0 ? images : null };
 
         var executed = await ExecuteWithRetryAsync(
             FeatureKeyAll, request, correlationId, r => TryParseFullFixOutput(r, out _) is not null, ct);
         var parsed = TryParseFullFixOutput(executed.ResponseJson, out var parseError)
             ?? throw new LessonAiFixException($"The AI fix response could not be parsed: {parseError}");
 
-        var fixedBody = LessonHtmlSanitizer.Sanitize(parsed.Body);
+        // Splice the original media block back on by default — the AI only ever sees/edits the
+        // prose (SplitBodyForFix above), so unless a needsAudio/needsImage regeneration replaces
+        // it below, the existing media must survive unchanged. Mirrors ProposeFixAsync's identical
+        // "sanitizedBody + mediaSuffix" shape; without this, any Lesson with embedded audio/image
+        // silently lost its media block on every "Fix All" that didn't also regenerate media.
+        var fixedBody = LessonHtmlSanitizer.Sanitize(parsed.Body) + mediaSuffix;
         var mediaRegenerated = false;
         LessonAiReviewFinding? skippedVideoFinding = null;
 

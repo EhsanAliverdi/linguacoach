@@ -52,7 +52,8 @@ public sealed record LessonDto(
     DateTimeOffset? AiReviewedAtUtc = null,
     string? AiReviewProvider = null,
     string? AiReviewModel = null,
-    Guid? SkillGraphNodeId = null
+    Guid? SkillGraphNodeId = null,
+    bool ManuallyReviewed = false
 );
 
 public sealed record ListLessonsQuery(
@@ -67,7 +68,8 @@ public sealed record ListLessonsQuery(
     int? DifficultyBand = null,
     string? Search = null,
     string? ResourceType = null,
-    Guid? ResourceId = null
+    Guid? ResourceId = null,
+    bool? ManuallyReviewed = null
 );
 
 public sealed record LessonListResult(IReadOnlyList<LessonDto> Items, int TotalCount);
@@ -168,6 +170,13 @@ public sealed record RejectLessonCommand(Guid Id, string Reason, Guid? ReviewedB
 public interface IAdminRejectLessonHandler
 {
     Task<LessonDto> HandleAsync(RejectLessonCommand command, CancellationToken ct = default);
+}
+
+public sealed record SetLessonManuallyReviewedCommand(Guid Id, bool Value);
+
+public interface IAdminSetLessonManuallyReviewedHandler
+{
+    Task<LessonDto> HandleAsync(SetLessonManuallyReviewedCommand command, CancellationToken ct = default);
 }
 
 // ── Phase K6 — admin archive/unarchive (soft-delete), mirroring ResourceBankItem's

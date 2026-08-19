@@ -245,11 +245,21 @@ export const AudioEmbed = Node.create({
   },
 
   parseHTML() {
+    // Matches a bare <audio src> too (content saved before this figure-wrapping fix) — the tag
+    // selector matches anywhere in the parsed subtree, not just the root, so an already-wrapped
+    // <figure><audio/></figure> parses back in exactly the same either way.
     return [{ tag: 'audio[src]' }];
   },
 
+  // 2026-08-17 — wrapped in the same <figure class="lesson-media"> every server-generated audio
+  // embed already uses (LessonAiFixService, seed pipeline, gap-fill). Without this, an admin
+  // inserting audio here (as opposed to server-side generation) produced a bare <audio> tag
+  // LessonBodyParser's figure-only media detection couldn't see — invisible to AI Review, and
+  // silently stripped by any Fix-All pass, since SplitBodyForFix's prose/media split also only
+  // recognizes a leading <figure> or gap-fill marker comment.
   renderHTML({ HTMLAttributes }) {
-    return ['audio', mergeAttributes(HTMLAttributes, { controls: 'controls' })];
+    const audio = ['audio', mergeAttributes(HTMLAttributes, { controls: 'controls' })];
+    return ['figure', { class: 'lesson-media' }, audio] as any; // eslint-disable-line @typescript-eslint/no-explicit-any
   },
 
   addCommands() {
@@ -391,11 +401,14 @@ export const VideoEmbed = Node.create({
   },
 
   parseHTML() {
+    // See AudioEmbed's identical parseHTML comment — matches a bare <video src> too.
     return [{ tag: 'video[src]' }];
   },
 
+  // See AudioEmbed's identical renderHTML comment — same figure-wrapping fix, same reason.
   renderHTML({ HTMLAttributes }) {
-    return ['video', mergeAttributes(HTMLAttributes, { controls: 'controls' })];
+    const video = ['video', mergeAttributes(HTMLAttributes, { controls: 'controls' })];
+    return ['figure', { class: 'lesson-media' }, video] as any; // eslint-disable-line @typescript-eslint/no-explicit-any
   },
 
   addCommands() {

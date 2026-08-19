@@ -32,7 +32,7 @@ export class AdminModuleService {
   list(
     page: number, pageSize: number, status?: string, cefrLevel?: string, skill?: string, subskill?: string,
     contextTag?: string, focusTag?: string, difficultyBand?: number, lessonId?: string,
-    exerciseId?: string, search?: string,
+    exerciseId?: string, search?: string, manuallyReviewed?: boolean,
   ): Observable<ModuleListResult> {
     let params = new HttpParams().set('page', page).set('pageSize', pageSize);
     if (status && status !== 'all') params = params.set('status', status);
@@ -45,6 +45,7 @@ export class AdminModuleService {
     if (lessonId) params = params.set('lessonId', lessonId);
     if (exerciseId) params = params.set('exerciseId', exerciseId);
     if (search) params = params.set('search', search);
+    if (manuallyReviewed !== undefined && manuallyReviewed !== null) params = params.set('manuallyReviewed', manuallyReviewed);
     return this.http.get<ModuleListResult>(this.base, { params });
   }
 
@@ -96,6 +97,10 @@ export class AdminModuleService {
 
   reject(id: string, reason: string): Observable<ModuleDto> {
     return this.http.post<ModuleDto>(`${this.base}/${id}/reject`, { reason });
+  }
+
+  setManuallyReviewed(id: string, value: boolean): Observable<ModuleDto> {
+    return this.http.patch<ModuleDto>(`${this.base}/${id}/manually-reviewed`, { value });
   }
 
   archive(ids: string[]): Observable<ModuleArchiveResult> {

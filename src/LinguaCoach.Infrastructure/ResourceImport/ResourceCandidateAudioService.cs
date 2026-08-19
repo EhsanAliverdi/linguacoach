@@ -1,3 +1,4 @@
+using LinguaCoach.Application.Media;
 using LinguaCoach.Application.ResourceImport;
 using LinguaCoach.Application.Storage;
 using LinguaCoach.Domain.Enums;
@@ -35,13 +36,16 @@ public sealed class ResourceCandidateAudioService : IResourceCandidateAudioServi
 
     private readonly LinguaCoachDbContext _db;
     private readonly IFileStorageService _storage;
+    private readonly IGeneratedMediaAssetService _generatedMediaAssetService;
     private readonly ILogger<ResourceCandidateAudioService> _logger;
 
     public ResourceCandidateAudioService(
-        LinguaCoachDbContext db, IFileStorageService storage, ILogger<ResourceCandidateAudioService> logger)
+        LinguaCoachDbContext db, IFileStorageService storage,
+        IGeneratedMediaAssetService generatedMediaAssetService, ILogger<ResourceCandidateAudioService> logger)
     {
         _db = db;
         _storage = storage;
+        _generatedMediaAssetService = generatedMediaAssetService;
         _logger = logger;
     }
 
@@ -73,7 +77,22 @@ public sealed class ResourceCandidateAudioService : IResourceCandidateAudioServi
         await _db.SaveChangesAsync(ct);
 
         _logger.LogInformation("Resource candidate audio stored CandidateId={CandidateId} Key={Key}", candidateId, key);
-        return new ResourceCandidateAudioUploadResult(candidateId, mimeType);
+
+        // Register into the Media Library so this upload is browsable/reviewable the same as
+        // AI-generated media — SourceText defaults to the candidate's own staged transcript
+        // (CanonicalText), since that's already the exact script this audio was recorded/generated
+        // from; no need to ask the admin to retype it. Never blocks the upload itself on failure.
+        try
+        {
+            await _generatedMediaAssetService.RegisterUploadedAssetAsync(
+                new RegisterUploadedAssetRequest("Audio", candidate.CanonicalText, key, mimeType), createdByUserId: null, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to register resource candidate audio as a Media Library asset CandidateId={CandidateId}", candidateId);
+        }
+
+        return new ResourceCandidateAudioUploadResult(candidateId, mimeType, key);
     }
 
     public async Task<ResourceCandidateAudioUrlResult?> GetAudioUrlAsync(Guid candidateId, CancellationToken ct = default)

@@ -20,6 +20,7 @@ public sealed class LinguaCoachDbContext : IdentityDbContext<ApplicationUser, Id
     public DbSet<AiConfigCategory> AiConfigCategories => Set<AiConfigCategory>();
     public DbSet<AiProviderCredential> AiProviderCredentials => Set<AiProviderCredential>();
     public DbSet<GeneratedMediaAsset> GeneratedMediaAssets => Set<GeneratedMediaAsset>();
+    public DbSet<LessonPronunciationVideo> LessonPronunciationVideos => Set<LessonPronunciationVideo>();
     public DbSet<VocabularyEntry> VocabularyEntries => Set<VocabularyEntry>();
     public DbSet<CurriculumWordList> CurriculumWordLists => Set<CurriculumWordList>();
     public DbSet<UserLearningSummary> UserLearningSummaries => Set<UserLearningSummary>();

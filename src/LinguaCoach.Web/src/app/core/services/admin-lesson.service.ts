@@ -18,8 +18,11 @@ import {
   LessonAiFixProposal,
   LessonFullFixProposal,
   LessonLinkedExerciseDto,
+  TargetSoundDto,
+  LessonPronunciationVideoDto,
 } from '../models/admin-lesson.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
+import { SpAdminRichTextMediaMeta } from '../models/generated-media.models';
 
 @Injectable({ providedIn: 'root' })
 export class AdminLessonService {
@@ -30,7 +33,7 @@ export class AdminLessonService {
   list(
     page: number, pageSize: number, status?: string, cefrLevel?: string, skill?: string, subskill?: string,
     contextTag?: string, focusTag?: string, difficultyBand?: number, search?: string,
-    resourceType?: string, resourceId?: string,
+    resourceType?: string, resourceId?: string, manuallyReviewed?: boolean,
   ): Observable<LessonListResult> {
     let params = new HttpParams().set('page', page).set('pageSize', pageSize);
     if (status && status !== 'all') params = params.set('status', status);
@@ -43,6 +46,7 @@ export class AdminLessonService {
     if (search) params = params.set('search', search);
     if (resourceType) params = params.set('resourceType', resourceType);
     if (resourceId) params = params.set('resourceId', resourceId);
+    if (manuallyReviewed !== undefined && manuallyReviewed !== null) params = params.set('manuallyReviewed', manuallyReviewed);
     return this.http.get<LessonListResult>(this.base, { params });
   }
 
@@ -72,6 +76,10 @@ export class AdminLessonService {
 
   reject(id: string, reason: string): Observable<LessonDto> {
     return this.http.post<LessonDto>(`${this.base}/${id}/reject`, { reason });
+  }
+
+  setManuallyReviewed(id: string, value: boolean): Observable<LessonDto> {
+    return this.http.patch<LessonDto>(`${this.base}/${id}/manually-reviewed`, { value });
   }
 
   archive(ids: string[]): Observable<LessonArchiveResult> {
@@ -105,6 +113,34 @@ export class AdminLessonService {
    *  from it, shown on the Lesson detail page and folded into the AI Review/PDF export. */
   getLinkedExercises(id: string): Observable<LessonLinkedExerciseDto[]> {
     return this.http.get<LessonLinkedExerciseDto[]>(`${this.base}/${id}/linked-exercises`);
+  }
+
+  /** Phase 3 of video support — AI-extracts the distinct pronunciation sounds this Lesson
+   *  teaches. Preview-only: nothing is saved until saveTargetSounds() is called. */
+  proposeTargetSounds(id: string): Observable<TargetSoundDto[]> {
+    return this.http.post<TargetSoundDto[]>(`${this.base}/${id}/pronunciation-sounds/propose`, {});
+  }
+
+  getTargetSounds(id: string): Observable<LessonPronunciationVideoDto[]> {
+    return this.http.get<LessonPronunciationVideoDto[]>(`${this.base}/${id}/pronunciation-sounds`);
+  }
+
+  /** Persists an admin-reviewed sound list and reconciles the underlying work-queue rows
+   *  Phase 4's batch video generation drains. */
+  saveTargetSounds(id: string, sounds: TargetSoundDto[]): Observable<LessonPronunciationVideoDto[]> {
+    return this.http.put<LessonPronunciationVideoDto[]>(`${this.base}/${id}/pronunciation-sounds`, { sounds });
+  }
+
+  /** Requeues a Failed (or Generated, for a manual re-generate) pronunciation video row so the
+   *  batch job picks it up again next tick. */
+  retryPronunciationVideo(videoId: string): Observable<LessonPronunciationVideoDto> {
+    return this.http.post<LessonPronunciationVideoDto>(`${this.base}/pronunciation-sounds/${videoId}/retry`, {});
+  }
+
+  /** Every Pending/Failed pronunciation video row across all Lessons — backs the Lesson Audit
+   *  page's "Pronunciation videos" section. */
+  listPronunciationVideosNeedingAttention(): Observable<LessonPronunciationVideoDto[]> {
+    return this.http.get<LessonPronunciationVideoDto[]>(`${this.base}/pronunciation-sounds/needing-attention`);
   }
 
   /** Preview-only — proposes a fix for one finding. Apply it (or a tweaked version) via the
@@ -145,10 +181,15 @@ export class AdminLessonService {
   }
 
   /** Uploads an image/audio/video file for embedding into a Lesson's rich-text fields (Body,
-   *  Usage Notes, Examples, Common Mistakes) or as the cover image. */
-  uploadMedia(file: File): Observable<LessonMediaUploadResult> {
+   *  Usage Notes, Examples, Common Mistakes) or as the cover image. `meta.sourceText` is required
+   *  server-side — it's what registers the upload as a Media Library asset (see
+   *  `RegisterUploadedAssetRequest`), same as an AI generation's prompt. */
+  uploadMedia(file: File, meta: SpAdminRichTextMediaMeta): Observable<LessonMediaUploadResult> {
     const form = new FormData();
     form.append('file', file, file.name);
+    form.append('sourceText', meta.sourceText);
+    if (meta.tags?.length) form.append('tags', meta.tags.join(','));
+    if (meta.content) form.append('content', meta.content);
     return this.http.post<LessonMediaUploadResult>(`${this.base}/media`, form);
   }
 }

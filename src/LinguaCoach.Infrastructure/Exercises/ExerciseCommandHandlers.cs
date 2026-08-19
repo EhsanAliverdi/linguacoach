@@ -191,6 +191,25 @@ public sealed class AdminRejectExerciseHandler : IAdminRejectExerciseHandler
     }
 }
 
+public sealed class AdminSetExerciseManuallyReviewedHandler : IAdminSetExerciseManuallyReviewedHandler
+{
+    private readonly LinguaCoachDbContext _db;
+
+    public AdminSetExerciseManuallyReviewedHandler(LinguaCoachDbContext db) => _db = db;
+
+    public async Task<ExerciseDto> HandleAsync(SetExerciseManuallyReviewedCommand command, CancellationToken ct = default)
+    {
+        var item = await _db.Exercises.FirstOrDefaultAsync(a => a.Id == command.Id, ct)
+            ?? throw new ExerciseValidationException($"Activity '{command.Id}' was not found.");
+
+        item.SetManuallyReviewed(command.Value);
+        await _db.SaveChangesAsync(ct);
+
+        var links = await _db.ExerciseResourceLinks.Where(l => l.ExerciseId == item.Id).ToListAsync(ct);
+        return ExerciseMappers.ToDto(item, links);
+    }
+}
+
 /// <summary>Shared link-creation logic for <see cref="AdminCreateExerciseHandler"/> and
 /// <see cref="ActivityGenerationService"/>. Mirrors <c>LessonLinkBuilder</c>'s shape exactly,
 /// reusing the same <see cref="LessonResourceLookup"/> helper (generic over any published

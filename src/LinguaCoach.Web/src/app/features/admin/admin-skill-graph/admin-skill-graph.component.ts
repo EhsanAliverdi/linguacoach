@@ -300,6 +300,7 @@ export class AdminSkillGraphComponent implements OnInit {
   filterFocusTag = signal('');
   // Skill Graph rebuild Phase 4 (2026-07-27, user follow-up) — "Has children" filter, '' = All.
   filterHasChildren = signal('');
+  filterManuallyReviewed = signal('');
   readonly reviewStatusOptions = [
     { value: 'PendingReview', label: 'Pending review' },
     { value: 'Approved', label: 'Approved' },
@@ -308,6 +309,10 @@ export class AdminSkillGraphComponent implements OnInit {
   readonly hasChildrenOptions = [
     { value: 'true', label: 'Containers only' },
     { value: 'false', label: 'Leaves/standalone only' },
+  ];
+  readonly manuallyReviewedOptions = [
+    { value: 'true', label: 'Reviewed' },
+    { value: 'false', label: 'Not reviewed' },
   ];
 
   // Same shape/convention as the Table view used before Phase 4 — sp-admin-tree-table renders
@@ -319,6 +324,7 @@ export class AdminSkillGraphComponent implements OnInit {
     { key: 'contextTag', label: 'Context tag', options: this.contextTagOptions(), value: this.filterContextTag(), placeholder: 'All' },
     { key: 'focusTag', label: 'Focus tag', options: this.focusTagOptions(), value: this.filterFocusTag(), placeholder: 'All' },
     { key: 'hasChildren', label: 'Has children', options: this.hasChildrenOptions, value: this.filterHasChildren(), placeholder: 'All' },
+    { key: 'manuallyReviewed', label: 'Reviewed', options: this.manuallyReviewedOptions, value: this.filterManuallyReviewed(), placeholder: 'All' },
   ]);
 
   readonly nodesColumns: SpAdminTableColumn[] = [
@@ -330,6 +336,7 @@ export class AdminSkillGraphComponent implements OnInit {
     { key: 'tags', label: 'Tags' },
     { key: 'linkedModuleCount', label: 'Linked Modules' },
     { key: 'reviewStatus', label: 'Status' },
+    { key: 'manuallyReviewed', label: 'Reviewed' },
   ];
 
   selectedIds = signal<Set<string>>(new Set());
@@ -496,6 +503,7 @@ export class AdminSkillGraphComponent implements OnInit {
       contextTag: this.filterContextTag() || undefined,
       focusTag: this.filterFocusTag() || undefined,
       hasChildren: this.filterHasChildren() === '' ? undefined : this.filterHasChildren() === 'true',
+      manuallyReviewed: this.filterManuallyReviewed() === '' ? undefined : this.filterManuallyReviewed() === 'true',
       topLevelOnly: !searching,
       page,
       pageSize: this.ttRows,
@@ -542,6 +550,7 @@ export class AdminSkillGraphComponent implements OnInit {
       reviewStatus: this.filterReviewStatus() || undefined,
       contextTag: this.filterContextTag() || undefined,
       focusTag: this.filterFocusTag() || undefined,
+      manuallyReviewed: this.filterManuallyReviewed() === '' ? undefined : this.filterManuallyReviewed() === 'true',
       parentNodeId: node.data.id,
       pageSize: 200,
     }).subscribe({
@@ -572,6 +581,7 @@ export class AdminSkillGraphComponent implements OnInit {
     else if (event.key === 'contextTag') this.filterContextTag.set(event.value);
     else if (event.key === 'focusTag') this.filterFocusTag.set(event.value);
     else if (event.key === 'hasChildren') this.filterHasChildren.set(event.value);
+    else if (event.key === 'manuallyReviewed') this.filterManuallyReviewed.set(event.value);
     this.onFilterChange();
   }
 

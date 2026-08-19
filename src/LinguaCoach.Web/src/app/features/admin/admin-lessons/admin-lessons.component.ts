@@ -93,6 +93,7 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
     { key: 'sourceMode', label: 'Source' },
     { key: 'reviewStatus', label: 'Status' },
     { key: 'aiReview', label: 'AI Review' },
+    { key: 'manuallyReviewed', label: 'Reviewed' },
     { key: 'createdAt', label: 'Created' },
     { key: 'actions', label: 'Actions', align: 'right' },
   ];
@@ -166,6 +167,7 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
   statusFilter = signal<string>('all');
   cefrLevelFilter = signal<string>('all');
   skillFilter = signal<string>('all');
+  manuallyReviewedFilter = signal<string>('all');
   page = signal(1);
 
   readonly pageSize = PAGE_SIZE;
@@ -175,6 +177,11 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
   readonly statusOptions = [{ value: 'all', label: 'All statuses' }, ...LESSON_REVIEW_STATUSES.map(s => ({ value: s, label: s }))];
   readonly cefrLevelOptions = [{ value: 'all', label: 'All levels' }, ...RESOURCE_BANK_CEFR_LEVELS.map(l => ({ value: l, label: l }))];
   readonly skillOptions = [{ value: 'all', label: 'All skills' }, ...CURRICULUM_SKILLS.map(s => ({ value: s, label: s }))];
+  readonly manuallyReviewedOptions = [
+    { value: 'all', label: 'All' },
+    { value: 'true', label: 'Reviewed' },
+    { value: 'false', label: 'Not reviewed' },
+  ];
 
   // ── Phase K3 — bulk selection + bulk actions (client-side sequential loop over the existing
   // single-item endpoints, continue-on-error per item) ────────────────────────────────────────
@@ -233,8 +240,10 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
         const status = this.statusFilter() === 'all' ? undefined : this.statusFilter();
         const cefrLevel = this.cefrLevelFilter() === 'all' ? undefined : this.cefrLevelFilter();
         const skill = this.skillFilter() === 'all' ? undefined : this.skillFilter();
+        const manuallyReviewed = this.manuallyReviewedFilter() === 'all' ? undefined : this.manuallyReviewedFilter() === 'true';
         return this.lessonSvc
-          .list(this.page(), this.pageSize, status, cefrLevel, skill, undefined, undefined, undefined, undefined, this.searchQuery() || undefined)
+          .list(this.page(), this.pageSize, status, cefrLevel, skill, undefined, undefined, undefined, undefined,
+            this.searchQuery() || undefined, undefined, undefined, manuallyReviewed)
           .pipe(catchError(err => {
             this.loading.set(false);
             this.error.set(err.error?.error ?? 'Could not load Lessons.');
@@ -301,16 +310,24 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
     this.loadAll();
   }
 
+  onManuallyReviewedFilterChange(value: string): void {
+    this.manuallyReviewedFilter.set(value);
+    this.page.set(1);
+    this.loadAll();
+  }
+
   lessonsFilters = computed<SpAdminTableFilter[]>(() => [
     { key: 'status', label: 'Status', options: this.statusOptions, value: this.statusFilter() },
     { key: 'cefrLevel', label: 'Level', options: this.cefrLevelOptions, value: this.cefrLevelFilter() },
     { key: 'skill', label: 'Skill', options: this.skillOptions, value: this.skillFilter() },
+    { key: 'manuallyReviewed', label: 'Reviewed', options: this.manuallyReviewedOptions, value: this.manuallyReviewedFilter() },
   ]);
 
   onLessonsFilterChange(event: { key: string; value: string }): void {
     if (event.key === 'status') this.onStatusFilterChange(event.value);
     else if (event.key === 'cefrLevel') this.onCefrLevelFilterChange(event.value);
     else if (event.key === 'skill') this.onSkillFilterChange(event.value);
+    else if (event.key === 'manuallyReviewed') this.onManuallyReviewedFilterChange(event.value);
   }
 
   onPageChange(page: number): void {

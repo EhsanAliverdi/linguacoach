@@ -1,6 +1,16 @@
 <sp-admin-page-header title="Media Library"
-  subtitle="All AI-generated images and audio — browse, preview, edit, or delete.">
+  subtitle="All AI-generated images, audio, and video — browse, preview, edit, or delete.">
+  <sp-admin-button variant="primary" (clicked)="openGenerateVideo()">🎬 Generate video with AI</sp-admin-button>
 </sp-admin-page-header>
+
+<!-- Standalone generation, not embedding into a Lesson — "Attach" here just marks the asset
+     used (harmless either way); closing (with or without attaching) always refreshes the list
+     below, since the asset is persisted the moment generation succeeds either way. -->
+<sp-admin-generate-media-modal
+  mediaType="Video" [open]="generateVideoOpen()"
+  (closed)="onGenerateVideoClosed()"
+  (attached)="onGenerateVideoClosed()"
+/>
 
 <sp-admin-page-body>
 
@@ -19,6 +29,10 @@
       <div class="sp-admin-num" style="font-size:22px;font-weight:800;">{{ summary().audio }}</div>
     </sp-admin-card>
     <sp-admin-card variant="bordered" padding="sm">
+      <span class="sp-admin-hint">VIDEO</span>
+      <div class="sp-admin-num" style="font-size:22px;font-weight:800;">{{ summary().video }}</div>
+    </sp-admin-card>
+    <sp-admin-card variant="bordered" padding="sm">
       <span class="sp-admin-hint">ATTACHED</span>
       <div class="sp-admin-num" style="font-size:22px;font-weight:800;">{{ summary().attached }}</div>
     </sp-admin-card>
@@ -33,6 +47,7 @@
 
   <div class="sp-admin-filter-row" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
     <sp-admin-segmented-toggle [options]="typeOptions" [value]="typeFilter()" (valueChange)="typeFilter.set($any($event))" ariaLabel="Filter by media type" />
+    <sp-admin-segmented-toggle [options]="reviewedOptions" [value]="reviewedFilter()" (valueChange)="reviewedFilter.set($any($event))" ariaLabel="Filter by manually-reviewed status" />
     <sp-admin-input placeholder="Search prompt or tags…" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" style="max-width:280px;" />
   </div>
 
@@ -46,6 +61,9 @@
         @if (asset.mediaType === 'Image') {
           <img [src]="asset.url" [alt]="asset.sourceText" (click)="openEdit(asset)"
             style="cursor: pointer;" title="Click to open" />
+        } @else if (asset.mediaType === 'Video') {
+          <video [src]="asset.url" controls style="width:100%; display:block; cursor:pointer;"
+            (click)="openEdit(asset)" title="Click to open"></video>
         } @else {
           <div class="sp-adm-media-audio">
             <sp-admin-icon name="headphones" size="lg" tone="primary" />
@@ -55,7 +73,12 @@
       </div>
       <div class="sp-adm-media-body">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-          <sp-admin-badge [tone]="asset.status === 'Attached' ? 'success' : 'neutral'">{{ asset.status }}</sp-admin-badge>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <sp-admin-badge [tone]="asset.status === 'Attached' ? 'success' : 'neutral'">{{ asset.status }}</sp-admin-badge>
+            @if (asset.manuallyReviewed) {
+              <sp-admin-badge tone="success" appearance="soft">✓ Reviewed</sp-admin-badge>
+            }
+          </div>
           <sp-admin-table-actions mode="dropdown" [richActions]="rowActions" (actionSelected)="onRowAction($event, asset)" />
         </div>
         @if (asset.content) {

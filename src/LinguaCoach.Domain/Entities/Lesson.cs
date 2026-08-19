@@ -33,6 +33,17 @@ public sealed class Lesson : BaseEntity
     /// write) deserved the same structured treatment Examples/CommonMistakes already got, rather
     /// than staying free-form prose that only ever lived in Body.</summary>
     public string RememberJson { get; private set; } = "[]";
+
+    /// <summary>2026-08-17 — JSON array of <c>{ ipa, exampleWord }</c> objects: the distinct sounds
+    /// this pronunciation Lesson teaches, e.g. <c>[{"ipa":"/dʒ/","exampleWord":"job"}]</c>. Drives
+    /// "one pronunciation video per sound" (a Lesson covering 3 sounds gets 3
+    /// <see cref="LessonPronunciationVideo"/> rows). Populated by a one-off AI enrichment pass over
+    /// existing pronunciation Lessons, admin-editable afterward — deliberately structured rather
+    /// than parsed from free-text Title/Body each time (those only ever say things like "Sounds
+    /// /dʒ/, /tʃ/, and /ʃ/" — regex-extracting IPA symbols on the fly is fragile and gives an admin
+    /// nothing to review/correct before a video generation actually spends money). Null/empty for
+    /// every non-pronunciation Lesson.</summary>
+    public string? TargetSoundsJson { get; private set; }
     public string? UsageNotes { get; private set; }
 
     public string? CefrLevel { get; private set; }
@@ -65,6 +76,11 @@ public sealed class Lesson : BaseEntity
     /// (LessonResourceLink, ModuleLessonLink, Exercise.LessonId) stay intact — archiving never
     /// breaks an Exercise/Module that already references this Lesson, it only hides the row.</summary>
     public bool IsArchived { get; private set; }
+
+    /// <summary>Admin-facing "manually reviewed" flag — independent of <see cref="ReviewStatus"/>
+    /// (the approve/reject workflow) and <see cref="AiReviewVerdict"/> (the AI Review outcome).
+    /// Defaults false; only an explicit admin action via <see cref="SetManuallyReviewed"/> sets it.</summary>
+    public bool ManuallyReviewed { get; private set; }
 
     /// <summary>2026-08-03 leaf/lesson/module clarification — the <see cref="Entities.SkillGraphNode"/>
     /// leaf this Lesson is the canonical explanation for. Nullable (not a constructor parameter)
@@ -296,6 +312,21 @@ public sealed class Lesson : BaseEntity
         // content itself (Title/Body/etc.), and an AI Review changes none of that.
     }
 
+    /// <summary>Sets the distinct pronunciation sounds this Lesson teaches (see
+    /// <see cref="TargetSoundsJson"/>'s doc comment) — from the one-off AI enrichment pass, or an
+    /// admin's manual correction. Allowed at any <see cref="ReviewStatus"/>, including Approved:
+    /// like <see cref="RecordAiReview"/>/<see cref="AttachGeneratedMedia"/>, this records metadata
+    /// *about* the Lesson (what it's already teaching) rather than changing the taught content
+    /// itself, so it never reopens review. Pass an empty array (not null) to explicitly clear it —
+    /// null is reserved for "never assessed yet".</summary>
+    public void SetTargetSounds(string targetSoundsJson)
+    {
+        if (string.IsNullOrWhiteSpace(targetSoundsJson))
+            throw new ArgumentException("Target sounds JSON is required (pass \"[]\" to clear).", nameof(targetSoundsJson));
+        TargetSoundsJson = targetSoundsJson;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
     public void Archive()
     {
         IsArchived = true;
@@ -305,6 +336,15 @@ public sealed class Lesson : BaseEntity
     public void Unarchive()
     {
         IsArchived = false;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>Sets/clears the admin "manually reviewed" flag. Deliberately not gated on
+    /// <see cref="ReviewStatus"/> — it's independent tracking, not part of the approve/reject
+    /// workflow.</summary>
+    public void SetManuallyReviewed(bool value)
+    {
+        ManuallyReviewed = value;
         UpdatedAtUtc = DateTime.UtcNow;
     }
 

@@ -103,6 +103,13 @@
               </span>
             }
           }
+          @case ('manuallyReviewed') {
+            @if ($any(row).manuallyReviewed) {
+              <sp-admin-badge tone="success" appearance="soft">✓ Reviewed</sp-admin-badge>
+            } @else {
+              <span class="sp-admin-text-muted">—</span>
+            }
+          }
           @case ('actions') {
             <span (click)="$event.stopPropagation()">
               <sp-admin-table-actions [richActions]="rowActions($any(row))" (actionSelected)="onRowAction($event, $any(row))" />

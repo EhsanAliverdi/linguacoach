@@ -78,6 +78,50 @@ public sealed class AiProviderResolverTests
             .WithMessage("*API key is not configured*");
     }
 
+    [Fact]
+    public void ResolveVideo_WhenGeminiConfigured_ReturnsGeminiSelection()
+    {
+        using var setup = BuildResolver();
+        setup.Db.AiConfigCategories.Add(new AiConfigCategory("video.media-generation", "Media Generation — Video", "gemini", "veo-3.1-fast-generate-preview"));
+        var gemini = new AiProviderCredential("gemini");
+        gemini.SetApiKey("gemini-test");
+        setup.Db.AiProviderCredentials.Add(gemini);
+        setup.Db.SaveChanges();
+
+        var selection = setup.Resolver.ResolveVideo("media.video-generation", "video.media-generation");
+
+        selection.ProviderName.Should().Be("gemini");
+        selection.ModelName.Should().Be("veo-3.1-fast-generate-preview");
+        selection.ApiKeyOverride.Should().Be("gemini-test");
+    }
+
+    [Fact]
+    public void ResolveVideo_WhenProviderIsNotGemini_ThrowsUnavailable()
+    {
+        using var setup = BuildResolver();
+        setup.Db.AiConfigCategories.Add(new AiConfigCategory("video.media-generation", "Media Generation — Video", "openai", "some-video-model"));
+        var openAi = new AiProviderCredential("openai");
+        openAi.SetApiKey("sk-test");
+        setup.Db.AiProviderCredentials.Add(openAi);
+        setup.Db.SaveChanges();
+
+        var act = () => setup.Resolver.ResolveVideo("media.video-generation", "video.media-generation");
+
+        act.Should().Throw<AiConfigurationUnavailableException>()
+            .WithMessage("*Allowed: Gemini*");
+    }
+
+    [Fact]
+    public void ResolveVideo_WhenNotConfigured_ThrowsUnavailable()
+    {
+        using var setup = BuildResolver();
+
+        var act = () => setup.Resolver.ResolveVideo("media.video-generation", "video.media-generation");
+
+        act.Should().Throw<AiConfigurationUnavailableException>()
+            .WithMessage("*not configured*");
+    }
+
     private static ResolverSetup BuildResolver()
     {
         var connection = new SqliteConnection("DataSource=:memory:");

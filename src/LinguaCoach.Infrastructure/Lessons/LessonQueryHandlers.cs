@@ -31,6 +31,8 @@ public sealed class AdminLessonListQueryHandler : IAdminLessonListQuery
             filtered = filtered.Where(i => i.Subskill == query.Subskill.Trim());
         if (query.DifficultyBand.HasValue)
             filtered = filtered.Where(i => i.DifficultyBand == query.DifficultyBand.Value);
+        if (query.ManuallyReviewed.HasValue)
+            filtered = filtered.Where(i => i.ManuallyReviewed == query.ManuallyReviewed.Value);
         if (!string.IsNullOrWhiteSpace(query.ContextTag))
         {
             var needle = TagNeedle(query.ContextTag);

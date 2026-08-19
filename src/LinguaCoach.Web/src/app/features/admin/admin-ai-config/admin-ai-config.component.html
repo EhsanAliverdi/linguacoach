@@ -17,6 +17,9 @@
     <sp-admin-kpi-card label="IMAGE CONFIGURED" variant="green" layout="tile" icon="layers">
       {{ configSummary().imageConfigured }}/{{ configSummary().imageTotal }}
     </sp-admin-kpi-card>
+    <sp-admin-kpi-card label="VIDEO CONFIGURED" variant="amber" layout="tile" icon="zap">
+      {{ configSummary().videoConfigured }}/{{ configSummary().videoTotal }}
+    </sp-admin-kpi-card>
     <sp-admin-kpi-card label="PROVIDERS WITH KEY" variant="green" layout="tile" icon="key"
       [value]="configSummary().providersWithKey" />
     <sp-admin-kpi-card label="PRICING MODELS" variant="amber" layout="tile" icon="dollar"
@@ -107,6 +110,32 @@
               { label: 'MODEL', value: cs.item.modelName, mono: true }
             ]" (configure)="openConfigureDrawer(cs)" (test)="testCategory(cs)">
         <sp-admin-icon slot="icon" name="grid" size="md" tone="success" [strokeWidth]="1.75" />
+      </sp-admin-config-category-card>
+      }
+    </div>
+  </div>
+  }
+
+  <!-- ══ VIDEO GENERATION CATEGORIES ════════════════════════════════ -->
+  @if (activeTab() === 'video') {
+  <div class="sp-admin-section-stack">
+    <sp-admin-section-header
+      variant="plain"
+      title="Video generation categories"
+      description="Admin-triggered 'Generate with AI' video content (e.g. in the Lesson editor) and the pronunciation-sound batch pipeline. Gemini (Veo) only — no fallback provider exists. Leave blank to disable video generation (returns an error in the generator). Testing this category runs a real, paid Veo generation and can take several minutes."
+      [count]="configSummary().videoConfigured + '/' + configSummary().videoTotal"
+      countLabel="configured"
+      [countTone]="configSummary().videoConfigured > 0 ? 'success' : 'neutral'" />
+
+    <div class="sp-admin-card-grid-2">
+      @for (cs of videoCategories(); track cs.item.categoryKey) {
+      <sp-admin-config-category-card [name]="cs.item.displayName" [categoryKey]="cs.item.categoryKey"
+        [description]="categoryDesc(cs.item.categoryKey)" [configured]="isConfigured(cs)" notSetLabel="Video generation disabled"
+        iconBg="#FFF3DC" [testBusy]="cs.testBusy" testLabel="Test video" [testResult]="cs.testResult" [testResultTone]="cs.testResultOk === true ? 'success' : cs.testResultOk === false ? 'error' : 'neutral'" [fields]="[
+              { label: 'PROVIDER', value: cs.item.providerName },
+              { label: 'MODEL', value: cs.item.modelName, mono: true }
+            ]" (configure)="openConfigureDrawer(cs)" (test)="testCategory(cs)">
+        <sp-admin-icon slot="icon" name="monitor" size="md" tone="warning" [strokeWidth]="1.75" />
       </sp-admin-config-category-card>
       }
     </div>

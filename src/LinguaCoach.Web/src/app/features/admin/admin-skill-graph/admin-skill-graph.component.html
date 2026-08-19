@@ -269,6 +269,13 @@
               <sp-admin-badge tone="neutral" appearance="outline" size="sm">{{ row.childCount }} leaf{{ row.childCount === 1 ? '' : 'ves' }}</sp-admin-badge>
             }
           }
+          @case ('manuallyReviewed') {
+            @if (row.manuallyReviewed) {
+              <sp-admin-badge tone="success" appearance="soft">✓ Reviewed</sp-admin-badge>
+            } @else {
+              <span class="sp-admin-text-muted">—</span>
+            }
+          }
           @default { {{ row[col.key] }} }
         }
       </ng-template>

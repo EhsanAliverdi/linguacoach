@@ -21,7 +21,11 @@ export class AdminGeneratedMediaService {
     return this.http.post<GeneratedMediaAssetDto>(`${this.base}/${id}/mark-attached`, {});
   }
 
-  list(mediaType?: 'Image' | 'Audio'): Observable<GeneratedMediaAssetDto[]> {
+  setManuallyReviewed(id: string, value: boolean): Observable<GeneratedMediaAssetDto> {
+    return this.http.patch<GeneratedMediaAssetDto>(`${this.base}/${id}/manually-reviewed`, { value });
+  }
+
+  list(mediaType?: 'Image' | 'Audio' | 'Video'): Observable<GeneratedMediaAssetDto[]> {
     const params: Record<string, string> = mediaType ? { mediaType } : {};
     return this.http.get<GeneratedMediaAssetDto[]>(this.base, { params });
   }

@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { of } from 'rxjs';
 import { NodeSelection } from '@tiptap/pm/state';
-import { SpAdminRichTextComponent, SpAdminRichTextUploadResult } from './sp-admin-rich-text.component';
+import { SpAdminRichTextComponent, SpAdminRichTextMediaMeta, SpAdminRichTextUploadResult } from './sp-admin-rich-text.component';
 
 @Component({
   standalone: true,
@@ -14,7 +14,16 @@ import { SpAdminRichTextComponent, SpAdminRichTextUploadResult } from './sp-admi
 class HostComponent {
   value = '';
   compact = false;
-  uploadMedia = (_file: File) => of<SpAdminRichTextUploadResult>({ url: '/api/lesson-media/x.png', mimeType: 'image/png' });
+  uploadMedia = (_file: File, _meta: SpAdminRichTextMediaMeta) =>
+    of<SpAdminRichTextUploadResult>({ url: '/api/lesson-media/x.png', mimeType: 'image/png' });
+}
+
+/** onFileSelected only stages the file and opens the "Insert media" prompt now — the actual
+ *  upload happens once submitMediaMeta() runs with a description filled in, mirroring what an
+ *  admin does in the prompt. */
+function fillAndSubmitMediaMeta(component: SpAdminRichTextComponent): void {
+  component.mediaMetaSourceText = 'A test description.';
+  component.submitMediaMeta();
 }
 
 describe('SpAdminRichTextComponent', () => {
@@ -58,7 +67,7 @@ describe('SpAdminRichTextComponent', () => {
     expect(text).not.toContain('Media');
   });
 
-  it('the Media button opens a chooser with all six insert options', async () => {
+  it('the Media button opens a chooser with all seven insert options', async () => {
     await setup();
     const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
     expect(component.mediaChooserOpen).toBeFalse();
@@ -74,6 +83,7 @@ describe('SpAdminRichTextComponent', () => {
     expect(text).toContain('Upload video');
     expect(text).toContain('Generate image with AI');
     expect(text).toContain('Generate audio with AI');
+    expect(text).toContain('Generate video with AI');
     expect(text).toContain('Browse media library');
   });
 
@@ -86,6 +96,18 @@ describe('SpAdminRichTextComponent', () => {
     component.chooseMedia('ai-image');
 
     expect(component.aiImageModalOpen).toBeTrue();
+    expect(component.mediaChooserOpen).toBeFalse();
+  });
+
+  it('choosing "Generate video with AI" opens the generate-media modal for video and closes the chooser', async () => {
+    await setup();
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    expect(component.aiVideoModalOpen).toBeFalse();
+
+    component.mediaChooserOpen = true;
+    component.chooseMedia('ai-video');
+
+    expect(component.aiVideoModalOpen).toBeTrue();
     expect(component.mediaChooserOpen).toBeFalse();
   });
 
@@ -102,7 +124,7 @@ describe('SpAdminRichTextComponent', () => {
     expect(component.aiImageModalOpen).toBeFalse();
   });
 
-  it('onGenerated inserts generated audio and closes the AI Audio modal', async () => {
+  it('onGenerated inserts generated audio (wrapped in a lesson-media figure) and closes the AI Audio modal', async () => {
     await setup('<p>Listen:</p>');
     const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
     component.aiAudioModalOpen = true;
@@ -112,7 +134,24 @@ describe('SpAdminRichTextComponent', () => {
 
     const content = fixture.nativeElement.querySelector('.sp-adm-richtext-content');
     expect(content.querySelector('audio')?.getAttribute('src')).toBe('/api/lesson-media/generated-media/x/1.weba');
+    // Regression: a bare <audio> with no figure wrapper is invisible to LessonBodyParser's
+    // figure-only media detection and gets silently stripped by any AI Fix pass.
+    expect(content.querySelector('figure.lesson-media > audio')).not.toBeNull();
     expect(component.aiAudioModalOpen).toBeFalse();
+  });
+
+  it('onGenerated inserts generated video (wrapped in a lesson-media figure) and closes the AI Video modal', async () => {
+    await setup('<p>Watch:</p>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    component.aiVideoModalOpen = true;
+
+    component.onGenerated({ url: '/api/lesson-media/generated-media/x/1.mp4', mimeType: 'video/mp4' }, 'video');
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.querySelector('.sp-adm-richtext-content');
+    expect(content.querySelector('video')?.getAttribute('src')).toBe('/api/lesson-media/generated-media/x/1.mp4');
+    expect(content.querySelector('figure.lesson-media > video')).not.toBeNull();
+    expect(component.aiVideoModalOpen).toBeFalse();
   });
 
   it('toggling a task list inserts checkbox items', async () => {
@@ -159,6 +198,8 @@ describe('SpAdminRichTextComponent', () => {
     const inputEl = document.createElement('input');
     Object.defineProperty(inputEl, 'files', { value: [file] });
     component.onFileSelected({ target: inputEl } as unknown as Event, 'image');
+    fillAndSubmitMediaMeta(component);
+    fixture.detectChanges();
 
     const imgEl: HTMLImageElement = fixture.nativeElement.querySelector('.sp-adm-richtext-content img');
     imgEl.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window }));
@@ -191,6 +232,33 @@ describe('SpAdminRichTextComponent', () => {
     expect(() => component.isActive('bold')).not.toThrow();
   });
 
+  it('selecting a file opens the metadata prompt without uploading until a description is submitted', async () => {
+    await setup('<p>Cover:</p>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    const uploadSpy = spyOn(host, 'uploadMedia').and.callThrough();
+    const file = new File(['fake bytes'], 'cover.png', { type: 'image/png' });
+    const inputEl = document.createElement('input');
+    Object.defineProperty(inputEl, 'files', { value: [file] });
+
+    component.onFileSelected({ target: inputEl } as unknown as Event, 'image');
+    fixture.detectChanges();
+
+    expect(component.mediaMetaOpen).toBeTrue();
+    expect(uploadSpy).not.toHaveBeenCalled();
+
+    // Insert stays disabled/no-op with no description — checked via submitMediaMeta itself
+    // no-op'ing rather than the template's [disabled], since that's the actual guard.
+    component.mediaMetaSourceText = '';
+    component.submitMediaMeta();
+    expect(uploadSpy).not.toHaveBeenCalled();
+
+    component.mediaMetaSourceText = 'A red circle on white.';
+    component.submitMediaMeta();
+
+    expect(uploadSpy).toHaveBeenCalledWith(file, { sourceText: 'A red circle on white.', tags: undefined, content: undefined });
+    expect(component.mediaMetaOpen).toBeFalse();
+  });
+
   it('uploading an image inserts it into the editor content', async () => {
     await setup('<p>Cover:</p>');
     const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
@@ -198,6 +266,8 @@ describe('SpAdminRichTextComponent', () => {
     const inputEl = document.createElement('input');
     Object.defineProperty(inputEl, 'files', { value: [file] });
     component.onFileSelected({ target: inputEl } as unknown as Event, 'image');
+    fillAndSubmitMediaMeta(component);
+    fixture.detectChanges();
 
     const content = fixture.nativeElement.querySelector('.sp-adm-richtext-content');
     expect(content.querySelector('img')?.getAttribute('src')).toBe('/api/lesson-media/x.png');
@@ -210,6 +280,8 @@ describe('SpAdminRichTextComponent', () => {
     const inputEl = document.createElement('input');
     Object.defineProperty(inputEl, 'files', { value: [file] });
     component.onFileSelected({ target: inputEl } as unknown as Event, 'image');
+    fillAndSubmitMediaMeta(component);
+    fixture.detectChanges();
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const editor = (component as any).editor;

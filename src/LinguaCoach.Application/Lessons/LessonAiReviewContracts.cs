@@ -13,8 +13,15 @@ public interface ILessonAiReviewService
     /// <summary>Runs a fresh review and persists it as the Lesson's latest
     /// (<see cref="Domain.Entities.Lesson.RecordAiReview"/> — overwrites any previous review).
     /// Throws <see cref="LessonAiReviewException"/> if the Lesson doesn't exist or the underlying
-    /// AI call fails.</summary>
-    Task<LessonAiReviewResult> ReviewAsync(Guid lessonId, CancellationToken ct = default);
+    /// AI call fails.
+    /// <paramref name="exercisesLessonId"/> (2026-08-17): which Lesson's linked Exercises to show
+    /// the reviewer, when it differs from <paramref name="lessonId"/> — needed because
+    /// <c>LessonAiFixService.ProposeFullFixAsync</c>'s self-verification review runs against an
+    /// unconfirmed draft Lesson whose id no Exercise points to yet (repointing only happens on
+    /// confirm); without this, every Lesson that already has Exercises would get a false "no
+    /// Exercises linked" finding on every Fix All. Defaults to <paramref name="lessonId"/> for the
+    /// normal, non-draft review path.</summary>
+    Task<LessonAiReviewResult> ReviewAsync(Guid lessonId, Guid? exercisesLessonId = null, CancellationToken ct = default);
 }
 
 /// <summary>One issue (or a clean "nothing to report" affirmation) the AI reviewer flagged.</summary>

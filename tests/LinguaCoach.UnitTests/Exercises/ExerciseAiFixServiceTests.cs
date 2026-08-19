@@ -69,6 +69,7 @@ public sealed class ExerciseAiFixServiceTests : IDisposable
     {
         public Task<GeneratedMediaAssetDto> GenerateAsync(GenerateMediaRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(string? mediaType = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default) => throw new NotImplementedException();
@@ -79,6 +80,7 @@ public sealed class ExerciseAiFixServiceTests : IDisposable
         public Task<RegeneratePreviewResultDto?> RegeneratePreviewAsync(Guid id, string newSourceText, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> RegenerateConfirmAsync(Guid id, RegenerateConfirmRequest request, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ImageEditChatResultDto> EditChatAsync(Guid id, ImageEditChatRequest request, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
     private static readonly ExerciseAiReviewFinding SampleFinding = new(
@@ -394,6 +396,60 @@ public sealed class ExerciseAiFixServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ProposeFullFixAsync_retries_when_the_first_attempts_schema_and_scoring_disagree_instead_of_aborting()
+    {
+        // Regression test: a schema/scoring mismatch on generation attempt 1 used to bubble
+        // straight out of ProposeFullFixAsync and abort the whole call — even though a retry was
+        // still budgeted. It should instead spend that retry on a corrective pass.
+        var exercise = SeedExercise(SimpleSchema, SimpleScoring);
+        const string mismatchedResponse = """
+            { "explanation": "Fixed the wording.", "title": "Gap Fill", "description": null,
+              "formSchemaJson": "{\"components\":[{\"type\":\"textfield\",\"key\":\"q1\",\"label\":\"New label\"}]}",
+              "scoringRulesJson": "{\"components\":{\"q2\":{\"kind\":\"text_exact\",\"correctAnswer\":\"x\",\"points\":1}}}",
+              "needsAudio": false, "audioScript": null }
+            """;
+        const string consistentResponse = """
+            { "explanation": "Fixed the wording.", "title": "Gap Fill", "description": null,
+              "formSchemaJson": "{\"components\":[{\"type\":\"textfield\",\"key\":\"q1\",\"label\":\"New label\"}]}",
+              "scoringRulesJson": "{\"components\":{\"q1\":{\"kind\":\"text_exact\",\"correctAnswer\":\"x\",\"points\":1}}}",
+              "needsAudio": false, "audioScript": null }
+            """;
+        var provider = new QueuedStubAiProvider(mismatchedResponse, consistentResponse);
+        var review = new FakeAiReviewService { NextVerdict = "Pass", NextFindings = [] };
+        var sut = CreateSut(provider, aiReviewService: review);
+
+        var proposal = await sut.ProposeFullFixAsync(exercise.Id, [SampleFinding]);
+
+        provider.CallCount.Should().Be(2, "the mismatched first attempt must consume a retry, not abort the call");
+        proposal.DraftExercise.FormSchemaJson.Should().Contain("q1");
+        proposal.AllIssuesResolved.Should().BeTrue();
+    }
+
+    private sealed class FakeAiReviewService : IExerciseAiReviewService
+    {
+        public string NextVerdict { get; set; } = "Pass";
+        public IReadOnlyList<ExerciseAiReviewFinding> NextFindings { get; set; } = [];
+
+        public Task<ExerciseAiReviewResult> ReviewAsync(Guid exerciseId, CancellationToken ct = default) =>
+            Task.FromResult(new ExerciseAiReviewResult(exerciseId, NextVerdict, NextFindings, "stub-provider", "stub-model", DateTimeOffset.UtcNow));
+    }
+
+    private sealed class QueuedStubAiProvider(params string[] responses) : IAiProvider
+    {
+        private int _index;
+        public int CallCount { get; private set; }
+        public string ProviderName => "stub-provider";
+
+        public Task<AiResponse> CompleteAsync(AiRequest request, CancellationToken ct = default)
+        {
+            CallCount++;
+            var response = responses[Math.Min(_index, responses.Length - 1)];
+            _index++;
+            return Task.FromResult(new AiResponse(response, 10, 10, 0m, "stub-model", ProviderName));
+        }
+    }
+
+    [Fact]
     public async Task ProposeFixAsync_throws_a_clear_error_for_an_unknown_exercise()
     {
         var sut = CreateSut(new StubAiProvider("""{ "explanation": "x", "title": "x", "requiresManualWork": true }"""));
@@ -548,6 +604,7 @@ public sealed class ExerciseAiFixServiceTests : IDisposable
 
         public Task<GeneratedMediaAssetDto> GenerateAsync(GenerateMediaRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(string? mediaType = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> UpdateMetadataAsync(Guid id, UpdateMediaAssetRequest request, CancellationToken ct = default) => throw new NotImplementedException();
@@ -555,6 +612,7 @@ public sealed class ExerciseAiFixServiceTests : IDisposable
         public Task<IReadOnlyList<MediaUsageDto>> GetUsagesAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> ReplaceFileAsync(Guid id, Stream fileStream, string contentType, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ImageEditChatResultDto> EditChatAsync(Guid id, ImageEditChatRequest request, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
     private static string JsonEscape(string raw) => System.Text.Json.JsonSerializer.Serialize(raw);
@@ -574,6 +632,7 @@ public sealed class ExerciseAiFixServiceTests : IDisposable
             new(new AiProviderSelection(provider, provider.ProviderName, "stub-model"), Fallback: null);
         public AiTtsProviderSelection ResolveTts(string featureKey, string categoryKey) => throw new NotSupportedException();
         public AiImageProviderSelection ResolveImage(string featureKey, string categoryKey) => throw new NotSupportedException();
+        public AiVideoProviderSelection ResolveVideo(string featureKey, string categoryKey) => throw new NotSupportedException();
     }
 
     private sealed class StubAiProvider(string responseJson) : IAiProvider

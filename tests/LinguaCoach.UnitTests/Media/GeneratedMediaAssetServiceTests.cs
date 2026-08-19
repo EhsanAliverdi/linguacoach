@@ -14,7 +14,7 @@ namespace LinguaCoach.UnitTests.Media;
 public sealed class GeneratedMediaAssetServiceTests
 {
     private static GeneratedMediaAssetService CreateSut() =>
-        new(null!, null!, null!, null!, null!, NullLogger<GeneratedMediaAssetService>.Instance);
+        new(null!, null!, null!, null!, null!, null!, NullLogger<GeneratedMediaAssetService>.Instance);
 
     [Fact]
     public async Task GenerateAsync_rejects_empty_source_text()
@@ -23,17 +23,6 @@ public sealed class GeneratedMediaAssetServiceTests
 
         var act = () => sut.GenerateAsync(
             new GenerateMediaRequest("Image", "   "), createdByUserId: null);
-
-        await act.Should().ThrowAsync<GeneratedMediaGenerationException>();
-    }
-
-    [Fact]
-    public async Task GenerateAsync_rejects_video_as_not_yet_supported()
-    {
-        var sut = CreateSut();
-
-        var act = () => sut.GenerateAsync(
-            new GenerateMediaRequest("Video", "A short clip."), createdByUserId: null);
 
         await act.Should().ThrowAsync<GeneratedMediaGenerationException>();
     }

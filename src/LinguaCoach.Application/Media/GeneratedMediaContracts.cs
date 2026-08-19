@@ -18,6 +18,10 @@ public interface IGeneratedMediaAssetService
     /// Idempotent. Returns null if the asset does not exist.</summary>
     Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>Sets/clears the admin "manually reviewed" flag. Returns null if the asset does not
+    /// exist.</summary>
+    Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default);
+
     /// <summary>Lists generated assets, most recent first — backs the Media Library admin page.</summary>
     Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(
         string? mediaType = null, CancellationToken ct = default);
@@ -31,8 +35,9 @@ public interface IGeneratedMediaAssetService
     /// (e.g. <c>/api/lesson-media/generated-media/system/abc123.png</c>) — backs the "Edit" button
     /// on an embedded Lesson image, which only has the rendered src, never the asset's id. Matches
     /// by storage key (the URL's path after <c>/api/lesson-media/</c>), the same identity every
-    /// embed's src is built from. Returns null if the URL doesn't resolve to a known asset (e.g. a
-    /// manually-uploaded image with no <see cref="GeneratedMediaAsset"/> row).</summary>
+    /// embed's src is built from. Returns null if the URL doesn't resolve to a known asset — e.g.
+    /// a Lesson upload from before 2026-08-19 (when <see cref="RegisterUploadedAssetAsync"/> was
+    /// added, every manual upload has had a row here too).</summary>
     Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default);
 
     /// <summary>Updates an asset's prompt/script text and tags. Never touches the generated file
@@ -87,6 +92,18 @@ public interface IGeneratedMediaAssetService
     /// currently configured provider.</summary>
     Task<ImageEditChatResultDto> EditChatAsync(
         Guid id, ImageEditChatRequest request, CancellationToken ct = default);
+
+    /// <summary>Registers a file that was uploaded (not AI-generated) as a browsable Media
+    /// Library asset — the caller has already saved the bytes to storage at
+    /// <see cref="RegisterUploadedAssetRequest.StorageKey"/>; this only creates the DB row so the
+    /// upload shows up in the Media Library like any AI-generated asset, and so
+    /// <see cref="GetByUrlAsync"/> can resolve it later (e.g. the Lesson editor's embedded-image
+    /// "Edit" button, or an AI review/fix pass). The asset is marked attached immediately — unlike
+    /// <see cref="GenerateAsync"/>'s generate-then-maybe-attach flow, an upload is inserted into
+    /// its destination (a Lesson body, a resource candidate) at the moment it's saved, so there's
+    /// no separate "preview, not yet attached" state for it to sit in.</summary>
+    Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(
+        RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default);
 }
 
 /// <summary>One prior turn of an image-edit chat, as the client displays it. The image itself is
@@ -123,6 +140,20 @@ public sealed record UpdateMediaAssetRequest(
     /// authored/verified, never inferred from the generated file itself.</summary>
     string? Content = null);
 
+/// <summary>Describes an already-uploaded file to register as a Media Library asset — see
+/// <see cref="IGeneratedMediaAssetService.RegisterUploadedAssetAsync"/>.</summary>
+public sealed record RegisterUploadedAssetRequest(
+    string MediaType,
+    /// <summary>Required. For audio, the prompt/script the uploaded clip was generated or
+    /// recorded from (its transcript, if nothing more specific is known); for image/video, a
+    /// description of what it depicts. Same field AI generation calls <c>SourceText</c> — kept
+    /// unified so every asset, uploaded or generated, is findable/reviewable the same way.</summary>
+    string SourceText,
+    string StorageKey,
+    string ContentType,
+    IReadOnlyList<string>? Tags = null,
+    string? Content = null);
+
 public sealed record GenerateMediaRequest(
     string MediaType,
     string SourceText,
@@ -144,7 +175,8 @@ public sealed record GeneratedMediaAssetDto(
     long? DurationMs,
     string Status,
     DateTime CreatedAt,
-    string? Content = null);
+    string? Content = null,
+    bool ManuallyReviewed = false);
 
 /// <summary>Thrown when the underlying AI provider fails to generate media (bad prompt, no API
 /// key configured, provider error, etc.) — mirrors <c>LessonMediaValidationException</c>'s role

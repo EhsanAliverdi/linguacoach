@@ -45,6 +45,7 @@ public sealed class LessonAiFixServiceFullFixTests : IDisposable
             new AiExecutionService(_db, new StubResolver(provider), quota: null!, NullLogger<AiExecutionService>.Instance),
             mediaService ?? new FakeMediaService(),
             aiReviewService ?? new FakeAiReviewService(),
+            new ThrowingFileStorageService(),
             NullLogger<LessonAiFixService>.Instance);
 
     private static readonly LessonAiReviewFinding SampleFinding = new(
@@ -126,6 +127,22 @@ public sealed class LessonAiFixServiceFullFixTests : IDisposable
         provider.CallCount.Should().Be(2, "one retry against the draft's own re-review findings, per MaxFixAllAttempts");
         proposal.AllIssuesResolved.Should().BeFalse();
         proposal.RemainingFindings.Should().ContainSingle(f => f.Summary == "Still slightly off.");
+    }
+
+    [Fact]
+    public async Task ProposeFullFixAsync_self_verification_checks_the_original_lessons_exercises_not_the_unlinked_drafts()
+    {
+        // Regression test: the draft Lesson created mid-fix has no Exercise pointing to it yet
+        // (ConfirmFullFixAsync is what repoints them) — the self-verification review must still be
+        // told to look at the ORIGINAL Lesson's Exercises, or every already-exercised Lesson gets a
+        // false "no Exercises linked" finding on every Fix All, forever blocking AllIssuesResolved.
+        var lesson = SeedLesson();
+        var review = new FakeAiReviewService { NextVerdict = "Pass", NextFindings = [] };
+        var sut = CreateSut(new StubAiProvider(FixAllResponse), aiReviewService: review);
+
+        await sut.ProposeFullFixAsync(lesson.Id, [SampleFinding]);
+
+        review.ExercisesLessonIdCalls.Should().ContainSingle().Which.Should().Be(lesson.Id);
     }
 
     [Fact]
@@ -312,13 +329,15 @@ public sealed class LessonAiFixServiceFullFixTests : IDisposable
     {
         public string NextVerdict { get; set; } = "Pass";
         public IReadOnlyList<LessonAiReviewFinding> NextFindings { get; set; } = [];
+        public List<Guid?> ExercisesLessonIdCalls { get; } = [];
         private readonly Queue<(string Verdict, IReadOnlyList<LessonAiReviewFinding> Findings)> _queue = new();
 
         public void EnqueueResult(string verdict, IReadOnlyList<LessonAiReviewFinding> findings) =>
             _queue.Enqueue((verdict, findings));
 
-        public Task<LessonAiReviewResult> ReviewAsync(Guid lessonId, CancellationToken ct = default)
+        public Task<LessonAiReviewResult> ReviewAsync(Guid lessonId, Guid? exercisesLessonId = null, CancellationToken ct = default)
         {
+            ExercisesLessonIdCalls.Add(exercisesLessonId);
             var (verdict, findings) = _queue.Count > 0 ? _queue.Dequeue() : (NextVerdict, NextFindings);
             return Task.FromResult(new LessonAiReviewResult(lessonId, verdict, findings, "stub-provider", "stub-model", DateTimeOffset.UtcNow));
         }
@@ -350,6 +369,7 @@ public sealed class LessonAiFixServiceFullFixTests : IDisposable
         }
 
         public Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(string? mediaType = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> UpdateMetadataAsync(Guid id, UpdateMediaAssetRequest request, CancellationToken ct = default) => throw new NotImplementedException();
@@ -358,6 +378,7 @@ public sealed class LessonAiFixServiceFullFixTests : IDisposable
         public Task<RegeneratePreviewResultDto?> RegeneratePreviewAsync(Guid id, string newSourceText, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> RegenerateConfirmAsync(Guid id, RegenerateConfirmRequest request, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ImageEditChatResultDto> EditChatAsync(Guid id, ImageEditChatRequest request, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
     private sealed class StubContextBuilder : IAiContextBuilder
@@ -375,6 +396,7 @@ public sealed class LessonAiFixServiceFullFixTests : IDisposable
             new(new AiProviderSelection(provider, provider.ProviderName, "stub-model"), Fallback: null);
         public AiTtsProviderSelection ResolveTts(string featureKey, string categoryKey) => throw new NotSupportedException();
         public AiImageProviderSelection ResolveImage(string featureKey, string categoryKey) => throw new NotSupportedException();
+        public AiVideoProviderSelection ResolveVideo(string featureKey, string categoryKey) => throw new NotSupportedException();
     }
 
     private sealed class StubAiProvider(string responseJson) : IAiProvider
@@ -389,5 +411,30 @@ public sealed class LessonAiFixServiceFullFixTests : IDisposable
             LastPrompt = request.RenderedPrompt;
             return Task.FromResult(new AiResponse(responseJson, 10, 10, 0m, "stub-model", ProviderName));
         }
+    }
+
+    /// <summary>The embedded-image test in this file exercises the OUTPUT (image generation
+    /// replacing a figure), not reading an existing one for vision — ReadAsync throwing is caught
+    /// internally by LoadImageAttachmentsFromLessonMediaAsync and just skips that image.</summary>
+    private sealed class ThrowingFileStorageService : LinguaCoach.Application.Storage.IFileStorageService
+    {
+        public Task<string> SaveAsync(string key, Stream content, string contentType, CancellationToken ct = default, long? knownSizeBytes = null) =>
+            throw new NotSupportedException();
+        public Task<Stream> ReadAsync(string key, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task DeleteAsync(string key, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task MoveAsync(string fromKey, string toKey, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<LinguaCoach.Application.Storage.SignedUrlResult> GenerateSignedUrlAsync(string key, TimeSpan expiry, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public string GenerateKey(string ownerId, string category, string extension) =>
+            throw new NotSupportedException();
+        public Task<string?> HealthCheckAsync(CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<LinguaCoach.Application.Storage.SignedUrlResult> GenerateUploadUrlAsync(string key, TimeSpan expiry, string contentType, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 }

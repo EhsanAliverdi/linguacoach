@@ -20,7 +20,8 @@ internal static class ExerciseMappers
             item.CreatedAt, item.UpdatedAtUtc,
             links.Select(ToLinkDto).ToList(),
             eligibility.CanLaunch, eligibility.UnsupportedReason, item.IsArchived, item.AuthoringSchemaJson,
-            item.AiReviewVerdict, item.AiReviewFindingsJson, item.AiReviewedAtUtc, item.AiReviewProvider, item.AiReviewModel);
+            item.AiReviewVerdict, item.AiReviewFindingsJson, item.AiReviewedAtUtc, item.AiReviewProvider, item.AiReviewModel,
+            item.ManuallyReviewed);
     }
 
     public static ExerciseResourceLinkDto ToLinkDto(ExerciseResourceLink link) => new(

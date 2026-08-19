@@ -98,12 +98,52 @@ public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTes
     }
 
     [Fact]
-    public async Task Generate_rejects_video_as_not_yet_supported()
+    public async Task Generate_video_persists_an_asset_with_mp4_content_type()
+    {
+        var client = await AdminClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/admin/generated-media", new
+        {
+            mediaType = "Video",
+            sourceText = "A mouth clearly pronouncing the /dʒ/ sound, as in 'job'.",
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Video", body.GetProperty("mediaType").GetString());
+        Assert.Equal("Generated", body.GetProperty("status").GetString());
+        Assert.Equal("video/mp4", body.GetProperty("contentType").GetString());
+        Assert.StartsWith("/api/lesson-media/", body.GetProperty("url").GetString());
+    }
+
+    [Fact]
+    public async Task Generate_video_with_a_long_failure_reason_returns_a_clean_400_not_a_500()
+    {
+        // Regression test for the 2026-08-18 batch-job incident: a Veo failure reason over 200
+        // chars used to throw an uncaught DbUpdateException from AiUsageLog's varchar(200)
+        // column — see GeneratedMediaAssetService.TruncateFailureReason and
+        // PronunciationVideoGenerationJob's doc comment for the full incident.
+        var client = await AdminClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/admin/generated-media", new
+        {
+            mediaType = "Video",
+            // Must match FakeVideoGenerationService.SimulateLongFailureMarker — kept as a literal
+            // here since that class is internal to LinguaCoach.Infrastructure.
+            sourceText = "A mouth pronouncing a sound. __SIMULATE_LONG_FAILURE_REASON__",
+        });
+
+        // Must be the ordinary "generation failed" 400, never a 500 from an unhandled DB exception.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Generate_rejects_an_unrecognized_media_type()
     {
         var client = await AdminClientAsync();
 
         var response = await client.PostAsJsonAsync("/api/admin/generated-media",
-            new { mediaType = "Video", sourceText = "A short clip." });
+            new { mediaType = "Holograph", sourceText = "Something futuristic." });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

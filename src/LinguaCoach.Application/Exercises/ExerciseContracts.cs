@@ -74,7 +74,8 @@ public sealed record ExerciseDto(
     string? AiReviewFindingsJson = null,
     DateTimeOffset? AiReviewedAtUtc = null,
     string? AiReviewProvider = null,
-    string? AiReviewModel = null
+    string? AiReviewModel = null,
+    bool ManuallyReviewed = false
 );
 
 public sealed record ListExercisesQuery(
@@ -90,7 +91,8 @@ public sealed record ListExercisesQuery(
     string? FocusTag = null,
     int? DifficultyBand = null,
     Guid? LessonId = null,
-    string? Search = null
+    string? Search = null,
+    bool? ManuallyReviewed = null
 );
 
 public sealed record ExerciseListResult(IReadOnlyList<ExerciseDto> Items, int TotalCount);
@@ -182,6 +184,13 @@ public sealed record RejectExerciseCommand(Guid Id, string Reason, Guid? Reviewe
 public interface IAdminRejectExerciseHandler
 {
     Task<ExerciseDto> HandleAsync(RejectExerciseCommand command, CancellationToken ct = default);
+}
+
+public sealed record SetExerciseManuallyReviewedCommand(Guid Id, bool Value);
+
+public interface IAdminSetExerciseManuallyReviewedHandler
+{
+    Task<ExerciseDto> HandleAsync(SetExerciseManuallyReviewedCommand command, CancellationToken ct = default);
 }
 
 // ── Phase K6 — admin archive/unarchive (soft-delete), mirroring ResourceBankItem's

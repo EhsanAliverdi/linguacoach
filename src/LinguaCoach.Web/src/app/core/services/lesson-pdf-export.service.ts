@@ -15,7 +15,8 @@ type LessonPdfBlock =
   | { kind: 'text'; text: string }
   | { kind: 'list-item'; text: string }
   | { kind: 'image'; src: string; caption: string | null }
-  | { kind: 'audio'; src: string; transcript: string | null };
+  | { kind: 'audio'; src: string; transcript: string | null }
+  | { kind: 'video'; src: string; caption: string | null };
 
 /** One renderable piece of an Exercise's Form.io schema, walked generically from its `components`
  *  tree (see FormioComponent below) — covers every component type this app's exercise pattern
@@ -274,6 +275,11 @@ function parseTopLevelElement(el: Element): LessonPdfBlock[] {
       const transcript = el.querySelector('details')?.textContent?.replace(/^Show transcript/, '').trim() ?? null;
       return [{ kind: 'audio', src: audio.getAttribute('src') ?? '', transcript }];
     }
+    const video = el.querySelector('video');
+    if (video) {
+      const caption = el.querySelector('figcaption')?.textContent?.trim() ?? null;
+      return [{ kind: 'video', src: video.getAttribute('src') ?? '', caption }];
+    }
     const img = el.querySelector('img');
     if (img) {
       const caption = el.querySelector('figcaption')?.textContent?.trim() ?? null;
@@ -371,6 +377,9 @@ class PdfWriter {
       case 'audio':
         await this.renderAudioAttachment(block, doc);
         break;
+      case 'video':
+        await this.renderVideoAttachment(block, doc);
+        break;
     }
   }
 
@@ -405,13 +414,14 @@ class PdfWriter {
     }
   }
 
-  /** Shared "Attached audio files" closing section, printed once per exported PDF — factored out
-   *  so exportLesson/exportModule don't duplicate it. No-op when nothing was attached. */
+  /** Shared "Attached media files" closing section, printed once per exported PDF — factored out
+   *  so exportLesson/exportModule don't duplicate it. No-op when nothing was attached. Covers both
+   *  audio and video attachments (same pdf-lib attach() mechanism either way). */
   renderAttachmentsSummary(): void {
     if (this.attachmentNotes.length === 0) return;
     this.spacer(14);
-    this.heading('Attached audio files', 12);
-    this.text('This PDF has the following audio file(s) embedded as attachments — open your PDF viewer\'s attachments/paperclip panel to play or save them.', { size: 10, color: rgb(0.45, 0.45, 0.45) });
+    this.heading('Attached media files', 12);
+    this.text('This PDF has the following audio/video file(s) embedded as attachments — open your PDF viewer\'s attachments/paperclip panel to play or save them.', { size: 10, color: rgb(0.45, 0.45, 0.45) });
     for (const note of this.attachmentNotes) this.text(`• ${note}`, { size: 10 });
   }
 
@@ -489,6 +499,30 @@ class PdfWriter {
     }
     const mimeType = filename.toLowerCase().endsWith('.mp3') ? 'audio/mpeg' : 'audio/wav';
     await doc.attach(bytes, filename, { mimeType, description: block.transcript ?? undefined });
+    this.attachedKeys.add(block.src);
+    this.attachmentNotes.push(filename);
+  }
+
+  /** Same "attach the actual file, print a note" pattern as renderAudioAttachment — a PDF page
+   *  can't play a video inline, but pdf-lib's attach() is format-agnostic, so the clip travels
+   *  with the exported PDF the same way an audio clip does. */
+  private async renderVideoAttachment(block: Extract<LessonPdfBlock, { kind: 'video' }>, doc: PDFDocument): Promise<void> {
+    const filename = block.src.split('/').pop() ?? 'video-attachment';
+    this.spacer(4);
+    this.text(`Video: ${filename} (embedded as a PDF attachment — see the attachments panel to watch it)`, { size: 10, color: rgb(0.3, 0.3, 0.55) });
+    if (block.caption) {
+      this.text(block.caption, { size: 10, indent: 10, color: rgb(0.45, 0.45, 0.45) });
+    }
+    this.spacer(6);
+
+    if (this.attachedKeys.has(block.src)) return; // same video embedded twice in one Lesson — attach once
+    const bytes = await fetchBytes(block.src);
+    if (!bytes) {
+      this.attachmentNotes.push(`${filename} — could not be downloaded, not attached.`);
+      return;
+    }
+    const mimeType = filename.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4';
+    await doc.attach(bytes, filename, { mimeType, description: block.caption ?? undefined });
     this.attachedKeys.add(block.src);
     this.attachmentNotes.push(filename);
   }

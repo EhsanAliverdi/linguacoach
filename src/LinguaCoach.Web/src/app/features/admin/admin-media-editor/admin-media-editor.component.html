@@ -32,6 +32,8 @@
               💬 Chat with AI to edit
             </sp-admin-button>
           </div>
+          } @else if (media.mediaType === 'Video') {
+          <video [src]="displayUrl(media)" controls style="max-width:100%; max-height:520px; border-radius:8px;"></video>
           } @else {
           <audio [src]="displayUrl(media)" controls style="width:100%;"></audio>
           }
@@ -43,7 +45,7 @@
         <div style="padding: 20px;" class="sp-admin-form-stack">
           @if (replaceFileError()) { <sp-admin-alert variant="error">{{ replaceFileError() }}</sp-admin-alert> }
           <sp-admin-file-input label="Choose a file"
-            [accept]="media.mediaType === 'Image' ? 'image/*' : 'audio/*'"
+            [accept]="fileAcceptFor(media)"
             [disabled]="replacingFile()"
             (fileSelected)="onFileSelected($event)" />
           <sp-admin-button variant="primary" appearance="solid" [loading]="replacingFile()" [disabled]="replacingFile()"
@@ -63,6 +65,8 @@
           <sp-admin-form-field label="Preview — not saved yet">
             @if (media.mediaType === 'Image') {
             <img [src]="previewUrl" alt="Regenerate preview" style="max-width:100%; border-radius:8px;" />
+            } @else if (media.mediaType === 'Video') {
+            <video [src]="previewUrl" controls style="max-width:100%; border-radius:8px;"></video>
             } @else {
             <audio [src]="previewUrl" controls style="width:100%;"></audio>
             }
@@ -77,7 +81,7 @@
             </sp-admin-button>
           </div>
           } @else {
-          <sp-admin-form-field [label]="media.mediaType === 'Image' ? 'Image prompt' : 'Audio script'">
+          <sp-admin-form-field [label]="regeneratePromptLabel(media)">
             <sp-admin-textarea [(ngModel)]="regeneratePrompt" [rows]="5" [disabled]="regenerating()" />
           </sp-admin-form-field>
           <sp-admin-button variant="primary" appearance="solid" [loading]="regenerating()" [disabled]="regenerating()"
@@ -117,6 +121,19 @@
             (clicked)="saveProperties()">
             Save properties
           </sp-admin-button>
+        </div>
+      </sp-admin-card>
+
+      <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
+        <sp-admin-section-header slot="header" title="Review" />
+        <div style="padding: 20px;">
+          <sp-admin-form-field label="Manually reviewed" size="sm">
+            <sp-admin-toggle
+              [checked]="media.manuallyReviewed"
+              [loading]="manuallyReviewedSaving()"
+              (changed)="setManuallyReviewed($event)"
+            />
+          </sp-admin-form-field>
         </div>
       </sp-admin-card>
 

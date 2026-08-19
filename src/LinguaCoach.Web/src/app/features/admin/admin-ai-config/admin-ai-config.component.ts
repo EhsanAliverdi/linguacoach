@@ -37,7 +37,7 @@ import {
 } from '../../../design-system/admin';
 import type { SpAdminTableColumn } from '../../../design-system/admin';
 
-type AiConfigTab = 'llm' | 'tts' | 'image' | 'credentials' | 'pricing' | 'rate-limits';
+type AiConfigTab = 'llm' | 'tts' | 'image' | 'video' | 'credentials' | 'pricing' | 'rate-limits';
 
 interface CategoryState {
   item: AiConfigCategoryItem;
@@ -96,6 +96,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
   'tts.placement':  'Audio for placement assessment. Anthropic has no TTS API.',
   'tts.media-generation':   'Admin-triggered "Generate with AI" audio (e.g. in the Lesson editor). Independent of the automated listening pipeline above.',
   'image.media-generation': 'Admin-triggered "Generate with AI" images (e.g. in the Lesson editor). Supports openai and gemini.',
+  'video.media-generation': 'Admin-triggered "Generate with AI" videos (e.g. in the Lesson editor) and the pronunciation-sound batch pipeline. Gemini (Veo) only. Testing this category runs a real, paid generation and can take several minutes.',
 };
 
 @Component({
@@ -153,6 +154,7 @@ export class AdminAiConfigComponent implements OnInit {
     { value: 'llm',         label: 'LLM Categories' },
     { value: 'tts',         label: 'Text-to-Speech' },
     { value: 'image',       label: 'Image Generation' },
+    { value: 'video',       label: 'Video Generation' },
     { value: 'credentials', label: 'Provider Credentials' },
     { value: 'pricing',     label: 'Model Pricing' },
     { value: 'rate-limits', label: 'Rate Limits' },
@@ -166,6 +168,7 @@ export class AdminAiConfigComponent implements OnInit {
     const llm = cats.filter(cs => cs.item.categoryKey.startsWith('llm.'));
     const tts = cats.filter(cs => cs.item.categoryKey.startsWith('tts.'));
     const image = cats.filter(cs => cs.item.categoryKey.startsWith('image.'));
+    const video = cats.filter(cs => cs.item.categoryKey.startsWith('video.'));
     const isSet = (cs: CategoryState) => !!cs.item.providerName && cs.item.providerName !== 'fake';
     return {
       llmConfigured: llm.filter(isSet).length,
@@ -174,6 +177,8 @@ export class AdminAiConfigComponent implements OnInit {
       ttsTotal: tts.length,
       imageConfigured: image.filter(isSet).length,
       imageTotal: image.length,
+      videoConfigured: video.filter(isSet).length,
+      videoTotal: video.length,
       providersWithKey: this.providers().filter(ps => ps.catalog.hasApiKey).length,
       pricingModels: this.pricing().length,
     };
@@ -183,7 +188,7 @@ export class AdminAiConfigComponent implements OnInit {
 
   ngOnInit(): void {
     const tab = this.route.snapshot.queryParamMap.get('tab');
-    if (tab === 'pricing' || tab === 'llm' || tab === 'tts' || tab === 'image' || tab === 'credentials' || tab === 'rate-limits') {
+    if (tab === 'pricing' || tab === 'llm' || tab === 'tts' || tab === 'image' || tab === 'video' || tab === 'credentials' || tab === 'rate-limits') {
       this.activeTab.set(tab);
     }
     forkJoin({
@@ -430,6 +435,10 @@ export class AdminAiConfigComponent implements OnInit {
 
   imageCategories(): CategoryState[] {
     return this.categories().filter(cs => cs.item.categoryKey.startsWith('image.'));
+  }
+
+  videoCategories(): CategoryState[] {
+    return this.categories().filter(cs => cs.item.categoryKey.startsWith('video.'));
   }
 
   categoryDesc(key: string): string {

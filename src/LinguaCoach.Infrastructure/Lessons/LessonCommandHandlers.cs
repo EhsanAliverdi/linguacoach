@@ -132,6 +132,25 @@ public sealed class AdminRejectLessonHandler : IAdminRejectLessonHandler
     }
 }
 
+public sealed class AdminSetLessonManuallyReviewedHandler : IAdminSetLessonManuallyReviewedHandler
+{
+    private readonly LinguaCoachDbContext _db;
+
+    public AdminSetLessonManuallyReviewedHandler(LinguaCoachDbContext db) => _db = db;
+
+    public async Task<LessonDto> HandleAsync(SetLessonManuallyReviewedCommand command, CancellationToken ct = default)
+    {
+        var item = await _db.Lessons.FirstOrDefaultAsync(i => i.Id == command.Id, ct)
+            ?? throw new LessonValidationException($"Lesson '{command.Id}' was not found.");
+
+        item.SetManuallyReviewed(command.Value);
+        await _db.SaveChangesAsync(ct);
+
+        var links = await _db.LessonResourceLinks.Where(l => l.LessonId == item.Id).ToListAsync(ct);
+        return LessonMappers.ToDto(item, links);
+    }
+}
+
 /// <summary>Shared link-creation logic for <see cref="AdminCreateLessonHandler"/> and
 /// <see cref="LessonGenerationService"/>: parses/validates each requested
 /// <see cref="LessonResourceLinkInput"/>, looks up the referenced published row, and stages a

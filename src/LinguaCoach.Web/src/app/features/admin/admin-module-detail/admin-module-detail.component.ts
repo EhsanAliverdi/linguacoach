@@ -42,6 +42,7 @@ import {
   SpAdminTableColumn,
   SpAdminTableComponent,
   SpAdminTextareaComponent,
+  SpAdminToggleComponent,
 } from '../../../design-system/admin';
 
 /**
@@ -79,6 +80,7 @@ import {
     SpAdminTableComponent,
     SpAdminTaxonomyBadgeComponent,
     SpAdminTextareaComponent,
+    SpAdminToggleComponent,
     FormioRendererComponent,
   ],
   templateUrl: './admin-module-detail.component.html',
@@ -392,6 +394,25 @@ export class AdminModuleDetailComponent implements OnInit {
     if (status === 'Rejected') return 'danger';
     if (status === 'PendingReview') return 'warning';
     return 'neutral';
+  }
+
+  manuallyReviewedSaving = signal(false);
+
+  setManuallyReviewed(value: boolean): void {
+    const item = this.item();
+    if (!item) return;
+    this.manuallyReviewedSaving.set(true);
+    this.actionError.set('');
+    this.moduleSvc.setManuallyReviewed(item.id, value).subscribe({
+      next: updated => {
+        this.manuallyReviewedSaving.set(false);
+        this.item.set(updated);
+      },
+      error: err => {
+        this.manuallyReviewedSaving.set(false);
+        this.actionError.set(err.error?.error ?? 'Could not update the manually-reviewed flag.');
+      },
+    });
   }
 
   approveSelected(): void {

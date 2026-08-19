@@ -54,6 +54,18 @@ internal static class LessonBodyParser
                     string.IsNullOrWhiteSpace(transcript) ? "(no transcript)" : transcript, audio.GetAttribute("src"));
                 yield break;
             }
+            var video = el.QuerySelector("video");
+            if (video is not null)
+            {
+                // 2026-08-17 — unlike an image, a video's actual frames are never sent to the
+                // reviewer (no vision-over-video pipeline exists) — only its caption, so the AI
+                // at least knows a video is there and what it's meant to show, rather than the
+                // figure being silently invisible to the review the way it was before this block
+                // existed (parsed as neither audio nor img, matched nothing, yielded nothing).
+                var caption = el.QuerySelector("figcaption")?.TextContent.Trim();
+                yield return new LessonBlock("video", caption ?? "(no caption)", video.GetAttribute("src"));
+                yield break;
+            }
             var img = el.QuerySelector("img");
             if (img is not null)
             {
@@ -73,7 +85,8 @@ internal static class LessonBodyParser
             .Where(b => b.Kind == "text")
             .Select(b => b.Text)
             .Concat(blocks.Where(b => b.Kind == "image").Select(b => $"[Image caption: {b.Text}]"))
-            .Concat(blocks.Where(b => b.Kind == "audio").Select(b => $"[Audio transcript: {b.Text}]"));
+            .Concat(blocks.Where(b => b.Kind == "audio").Select(b => $"[Audio transcript: {b.Text}]"))
+            .Concat(blocks.Where(b => b.Kind == "video").Select(b => $"[Video caption: {b.Text}]"));
         return string.Join("\n", lines);
     }
 
@@ -81,6 +94,13 @@ internal static class LessonBodyParser
     /// <c>AiImageExtractionHelper.LoadImageAttachmentsFromLessonMediaAsync</c>.</summary>
     public static IEnumerable<string?> ImageSrcs(IReadOnlyList<LessonBlock> blocks) =>
         blocks.Where(b => b.Kind == "image").Select(b => b.Src);
+
+    /// <summary>Every video `src` in the given blocks. No vision-over-video pipeline exists yet
+    /// (unlike <see cref="ImageSrcs"/>, nothing currently reads these bytes) — exposed so a future
+    /// caller (e.g. a frame-sampling reviewer) has a ready-made list, and so callers can at least
+    /// recognize "this Lesson has N videos" without re-parsing the body themselves.</summary>
+    public static IEnumerable<string?> VideoSrcs(IReadOnlyList<LessonBlock> blocks) =>
+        blocks.Where(b => b.Kind == "video").Select(b => b.Src);
 
     /// <summary>Every audio transcript text in the given blocks (already collapsed to plain text
     /// by <see cref="ParseElement"/> — "(no transcript)" if a block has none).</summary>

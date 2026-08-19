@@ -267,6 +267,8 @@ public sealed class AiExecutionService
             "exercise_ai_fix" => "llm.generation",
             "module_ai_review" => "llm.module-review",
             "module_ai_fix" => "llm.generation",
+            "lesson_pronunciation_target_sounds" => "llm.generation",
+            "lesson_pronunciation_narration_script" => "llm.generation",
             "resource_candidate_analyze" => "llm.evaluation",
             "resource_import_propose_column_mapping" => "llm.evaluation",
             "activity_generate_phrase_match" => "llm.generation",

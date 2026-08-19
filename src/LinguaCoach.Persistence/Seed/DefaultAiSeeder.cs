@@ -76,6 +76,13 @@ public static class DefaultAiSeeder
     // media when needed. A finding that needs new video is left unresolved — no video generation
     // provider exists anywhere in the app. See ILessonAiFixService.ProposeFullFixAsync.
     public const string LessonAiFixAllKey = "lesson_ai_fix_all";
+    // 2026-08-17 — Phase 3 of video support: one-off AI extraction of the distinct pronunciation
+    // sounds a Lesson teaches (preview only — ILessonPronunciationSoundService.ProposeTargetSoundsAsync
+    // never writes anything itself). Drives "one pronunciation video per sound" in Phase 4.
+    public const string LessonPronunciationTargetSoundsKey = "lesson_pronunciation_target_sounds";
+    // 2026-08-18 — writes the short spoken script an animated teacher narrates in a per-sound
+    // pronunciation video. See ILessonPronunciationVideoGenerationService.
+    public const string LessonPronunciationNarrationScriptKey = "lesson_pronunciation_narration_script";
     // 2026-08-13 — admin-triggered, AI-judged Exercise audit, mirroring Lesson's own. See
     // IExerciseAiReviewService.
     public const string ExerciseAiReviewKey = "exercise_ai_review";
@@ -4854,7 +4861,8 @@ Current common mistakes: {{commonMistakes}}
 Current remember (key takeaway recap points): {{remember}}
 Current usage notes: {{usageNotes}}
 
-Media: {{images}}
+Media: {{images}} (when an image is attached to this message, look at it directly — do not guess
+its contents from the caption/word list alone)
 
 Exercises already linked to this Lesson (the practice a student does immediately after learning
 this content — you cannot create or edit Exercises here, only the Lesson's own text):
@@ -4914,6 +4922,80 @@ Rules — apply these proactively, not just when a listed finding names them dir
   blockquote only. No scripts, no <figure>/<img>/<audio> elements — media is handled separately via
   needsAudio/needsImage above and must never appear directly in "body".
 - Do not include real company names, real person names, phone numbers, or sensitive content.
+- Do not include any text outside the JSON object. No markdown fences.
+""";
+
+    // 2026-08-17 — Phase 3 of video support (docs/architecture/2026-08-17-video-media-support.md):
+    // identifies the distinct pronunciation sounds a Lesson teaches, each paired with the single
+    // clearest example word already used in the Lesson — drives "one video per sound" in Phase 4.
+    // Preview only; ILessonPronunciationSoundService never writes anything from this call alone.
+    private const string LessonPronunciationTargetSoundsContent = """
+You are analyzing a pronunciation Lesson on a workplace/general English learning platform to
+identify exactly which distinct sounds it teaches.
+
+Lesson title: {{title}}
+
+Lesson body (plain text):
+{{bodyText}}
+
+Examples: {{examples}}
+
+Return ONLY valid JSON (no markdown, no text outside the JSON object):
+
+{
+  "sounds": [
+    { "ipa": "<the sound's IPA symbol, e.g. \"/dʒ/\" — include the slashes>",
+      "exampleWord": "<the single clearest example word for this sound, taken from the Lesson's
+        own text (title, body, or examples) — never invent a new word>" }
+  ]
+}
+
+Rules:
+- List each DISTINCT sound the Lesson actually teaches exactly once — a Lesson titled "Sounds
+  /dʒ/, /tʃ/, and /ʃ/" has exactly 3 entries, not more, not fewer.
+- Use standard IPA notation exactly as the Lesson itself uses it (copy the symbol verbatim from the
+  title/body — do not "correct" or normalize it, even if you believe it's non-standard; a human
+  reviews this list before anything is generated from it).
+- exampleWord must be a real word that actually appears in the Lesson's own text — never a word you
+  invent, even a "better" one.
+- Each "ipa" value must be a single target SOUND (usually one phoneme, occasionally a short
+  cluster like /dʒ/ or a stressed/unstressed word-form pair like /wəz/ vs /wʌz/ if that IS the
+  Lesson's actual subject) — never a whole word's full phonetic transcription. If the Lesson body
+  writes out a word's complete IPA in brackets (e.g. "wrote /rəʊt/"), that full transcription is
+  NOT one target sound — find the specific vowel/consonant the Lesson is actually teaching within
+  it (the body's own prose usually says so directly, e.g. "'bought' and 'saw' share the sound
+  /ɔː/") and use only that shorter symbol.
+- Do not decompose a word into every phoneme it contains (e.g. do not turn "thirteen" into /θ/,
+  /t/, /r/, /iː/, /n/ as separate entries) — only the sound(s) the Lesson is explicitly teaching.
+- If the Lesson does not clearly teach any distinct sounds (e.g. it's about sentence rhythm/stress
+  in general, not specific phonemes), return an empty "sounds" array — do not force an entry.
+- Do not include any text outside the JSON object. No markdown fences.
+""";
+
+    private const string LessonPronunciationNarrationScriptContent = """
+You are writing the exact spoken narration for a short (4-8 second) animated video teaching one
+English pronunciation sound, in the style of a warm, encouraging classroom teacher speaking
+directly to camera.
+
+Sound (IPA): {{ipa}}
+Example word: {{exampleWord}}
+
+Write 1-2 short, natural spoken sentences a teacher would say to introduce this sound and model it
+using the example word. It must fit comfortably in 4-8 seconds of speech (roughly 12-20 words
+total) — short and clear, not a full lesson.
+
+Return ONLY valid JSON (no markdown, no text outside the JSON object):
+
+{
+  "narration": "<the exact words the teacher says, as a single natural spoken string>"
+}
+
+Rules:
+- Warm, encouraging, classroom-teacher tone — not robotic, not a word list.
+- Must include the example word spoken naturally in context (not just repeated in isolation).
+- Keep it short enough to comfortably fit 4-8 seconds of natural speech — err short.
+- No stage directions, no phonetic transcription in the narration itself (say the sound normally,
+  the way a teacher would say it aloud, not "ipa-slash-h-slash").
 - Do not include any text outside the JSON object. No markdown fences.
 """;
 
@@ -5896,6 +5978,19 @@ Rules:
             LessonAiFixAllKey, LessonAiFixAllContent,
             maxInputTokens: 4200, maxOutputTokens: 3600, ct);
 
+        // 2026-08-17 — Phase 3 of video support: extracts the distinct pronunciation sounds a
+        // Lesson teaches. Small input (title/body only), small output (a short JSON array).
+        await SeedOrUpgradePromptAsync(db, logger,
+            LessonPronunciationTargetSoundsKey, LessonPronunciationTargetSoundsContent,
+            maxInputTokens: 1500, maxOutputTokens: 600, ct);
+
+        // 2026-08-18 — Phase 4 follow-up: writes the spoken narration script for a per-sound
+        // pronunciation video (an animated teacher narrates this, per the approved decision).
+        // Tiny input (ipa/exampleWord only), tiny output (one short sentence).
+        await SeedOrUpgradePromptAsync(db, logger,
+            LessonPronunciationNarrationScriptKey, LessonPronunciationNarrationScriptContent,
+            maxInputTokens: 400, maxOutputTokens: 200, ct);
+
         // 2026-08-13 — Exercise AI Review. Schema text is usually small (a handful of questions);
         // generous headroom above that for an Exercise with many components.
         await SeedOrUpgradePromptAsync(db, logger,
@@ -6202,6 +6297,11 @@ Rules:
         // so an admin can pick a different provider/voice without affecting bulk exercise audio.
         await SeedAiConfigCategoryAsync(db, logger, "tts.media-generation",   "Media Generation — Audio",  "fake", "fake", null, ct);
         await SeedAiConfigCategoryAsync(db, logger, "image.media-generation", "Media Generation — Images", "fake", "fake", null, ct);
+        // 2026-08-17 — video generation (Veo, via Gemini). Fake by default like every other
+        // category — an admin must explicitly pick "gemini" here before "Generate video" produces
+        // real output. Only Gemini is ever accepted (see AiProviderResolver.ResolveVideo) — no
+        // OpenAI/Anthropic video-generation equivalent exists.
+        await SeedAiConfigCategoryAsync(db, logger, "video.media-generation", "Media Generation — Video", "fake", "fake", null, ct);
         // 2026-08-10 — Lesson AI Review (content/media/structure/style/pedagogy audit). Needs a
         // vision-capable model to actually inspect embedded images (Gemini/OpenAI/Anthropic all
         // support this — see AiRequest.ImageAttachments); an admin must explicitly configure one

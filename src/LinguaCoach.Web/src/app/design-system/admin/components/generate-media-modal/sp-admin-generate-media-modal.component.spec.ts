@@ -9,7 +9,7 @@ const IMAGE_RESULT: GeneratedMediaAssetDto = {
   id: 'asset-1', mediaType: 'Image', sourceText: 'A red apple', tags: ['fruit'],
   url: '/api/lesson-media/generated-media/x/1.png', contentType: 'image/png',
   provider: 'Fake', model: null, voice: null, durationMs: null,
-  status: 'Generated', createdAt: '2026-08-04T00:00:00Z', content: null,
+  status: 'Generated', createdAt: '2026-08-04T00:00:00Z', content: null, manuallyReviewed: false,
 };
 
 function makeMediaSvc(overrides: Partial<Record<string, unknown>> = {}) {
@@ -27,7 +27,7 @@ function makeMediaSvc(overrides: Partial<Record<string, unknown>> = {}) {
                (attached)="onAttached($event)" (closed)="onClosed()" />`,
 })
 class HostComponent {
-  mediaType: 'Image' | 'Audio' = 'Image';
+  mediaType: 'Image' | 'Audio' | 'Video' = 'Image';
   open = true;
   attachedEvent: { url: string; mimeType: string } | null = null;
   closedCount = 0;
@@ -115,6 +115,16 @@ describe('SpAdminGenerateMediaModalComponent', () => {
 
     expect(component.error).toBe('Image generation is not configured.');
     expect(component.result).toBeNull();
+  });
+
+  it('mediaType Video gets its own title/hint text', async () => {
+    await setup();
+    host.mediaType = 'Video';
+    fixture.detectChanges();
+    const component = modal();
+
+    expect(component.modalTitle).toBe('Generate video with AI');
+    expect(component.promptHint).toContain('clip');
   });
 
   it('onClose() resets state and emits closed', async () => {

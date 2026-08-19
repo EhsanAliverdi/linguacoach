@@ -57,7 +57,8 @@ public sealed record ModuleDto(
     string? AiReviewFindingsJson = null,
     DateTimeOffset? AiReviewedAtUtc = null,
     string? AiReviewProvider = null,
-    string? AiReviewModel = null
+    string? AiReviewModel = null,
+    bool ManuallyReviewed = false
 );
 
 public sealed record ModuleSkillGraphNodeTagDto(Guid NodeId, string Key, string Title);
@@ -74,7 +75,8 @@ public sealed record ListModulesQuery(
     int? DifficultyBand = null,
     Guid? LessonId = null,
     Guid? ExerciseId = null,
-    string? Search = null
+    string? Search = null,
+    bool? ManuallyReviewed = null
 );
 
 public sealed record ModuleListResult(IReadOnlyList<ModuleDto> Items, int TotalCount);
@@ -146,6 +148,13 @@ public sealed record RejectModuleCommand(Guid Id, string Reason, Guid? ReviewedB
 public interface IAdminRejectModuleHandler
 {
     Task<ModuleDto> HandleAsync(RejectModuleCommand command, CancellationToken ct = default);
+}
+
+public sealed record SetModuleManuallyReviewedCommand(Guid Id, bool Value);
+
+public interface IAdminSetModuleManuallyReviewedHandler
+{
+    Task<ModuleDto> HandleAsync(SetModuleManuallyReviewedCommand command, CancellationToken ct = default);
 }
 
 // ── Phase K6 — admin archive/unarchive (soft-delete), mirroring ResourceBankItem's

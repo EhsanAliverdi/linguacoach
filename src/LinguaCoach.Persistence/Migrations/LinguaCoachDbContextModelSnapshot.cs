@@ -1207,6 +1207,12 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("lesson_id");
 
+                    b.Property<bool>("ManuallyReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("manually_reviewed");
+
                     b.Property<string>("PatternKey")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
@@ -1687,6 +1693,12 @@ namespace LinguaCoach.Persistence.Migrations
                     b.Property<long?>("DurationMs")
                         .HasColumnType("bigint")
                         .HasColumnName("duration_ms");
+
+                    b.Property<bool>("ManuallyReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("manually_reviewed");
 
                     b.Property<string>("MediaType")
                         .IsRequired()
@@ -3422,6 +3434,12 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_archived");
 
+                    b.Property<bool>("ManuallyReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("manually_reviewed");
+
                     b.Property<DateTimeOffset?>("RejectedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("rejected_at_utc");
@@ -3470,6 +3488,10 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("subskill");
+
+                    b.Property<string>("TargetSoundsJson")
+                        .HasColumnType("text")
+                        .HasColumnName("target_sounds_json");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -3582,6 +3604,71 @@ namespace LinguaCoach.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("lesson_generation_settings", (string)null);
+                });
+
+            modelBuilder.Entity("LinguaCoach.Domain.Entities.LessonPronunciationVideo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("ExampleWord")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("example_word");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("failure_reason");
+
+                    b.Property<Guid?>("GeneratedMediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("generated_media_asset_id");
+
+                    b.Property<string>("Ipa")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("ipa");
+
+                    b.Property<Guid>("LessonId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lesson_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GeneratedMediaAssetId");
+
+                    b.HasIndex("LessonId")
+                        .HasDatabaseName("ix_lesson_pronunciation_videos_lesson");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_lesson_pronunciation_videos_status");
+
+                    b.HasIndex("LessonId", "Ipa")
+                        .IsUnique()
+                        .HasDatabaseName("ux_lesson_pronunciation_videos_lesson_ipa");
+
+                    b.ToTable("lesson_pronunciation_videos", (string)null);
                 });
 
             modelBuilder.Entity("LinguaCoach.Domain.Entities.LessonResourceLink", b =>
@@ -3774,6 +3861,12 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_archived");
+
+                    b.Property<bool>("ManuallyReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("manually_reviewed");
 
                     b.Property<DateTimeOffset?>("RejectedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -5407,6 +5500,12 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("key");
+
+                    b.Property<bool>("ManuallyReviewed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("manually_reviewed");
 
                     b.Property<string>("NodeType")
                         .HasMaxLength(32)
@@ -8451,6 +8550,20 @@ namespace LinguaCoach.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("SkillGraphNodeId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("LinguaCoach.Domain.Entities.LessonPronunciationVideo", b =>
+                {
+                    b.HasOne("LinguaCoach.Domain.Entities.GeneratedMediaAsset", null)
+                        .WithMany()
+                        .HasForeignKey("GeneratedMediaAssetId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("LinguaCoach.Domain.Entities.Lesson", null)
+                        .WithMany()
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LinguaCoach.Domain.Entities.LessonResourceLink", b =>

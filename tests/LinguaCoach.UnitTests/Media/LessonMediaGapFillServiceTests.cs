@@ -170,6 +170,9 @@ public sealed class LessonMediaGapFillServiceTests : IDisposable
             return Task.FromResult<GeneratedMediaAssetDto?>(null);
         }
 
+        public Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default) =>
+            Task.FromResult<GeneratedMediaAssetDto?>(null);
+
         public Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(
             string? mediaType = null, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<GeneratedMediaAssetDto>>([]);
@@ -204,6 +207,10 @@ public sealed class LessonMediaGapFillServiceTests : IDisposable
         public Task<ImageEditChatResultDto> EditChatAsync(
             Guid id, ImageEditChatRequest request, CancellationToken ct = default) =>
             throw new NotSupportedException("Not used by LessonMediaGapFillService.");
+
+        public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(
+            RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) =>
+            throw new NotSupportedException("Not used by LessonMediaGapFillService.");
     }
 
     private sealed class StubProviderResolver : IAiProviderResolver
@@ -215,6 +222,9 @@ public sealed class LessonMediaGapFillServiceTests : IDisposable
             new("fake", "fake", "fake");
 
         public AiImageProviderSelection ResolveImage(string featureKey, string categoryKey) =>
+            new("fake", "fake");
+
+        public AiVideoProviderSelection ResolveVideo(string featureKey, string categoryKey) =>
             new("fake", "fake");
     }
 

@@ -28,6 +28,7 @@ internal sealed class GeneratedMediaAssetConfiguration : IEntityTypeConfiguratio
         builder.Property(e => e.DurationMs).HasColumnName("duration_ms");
         builder.Property(e => e.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
+        builder.Property(e => e.ManuallyReviewed).HasColumnName("manually_reviewed").IsRequired().HasDefaultValue(false);
 
         builder.HasIndex(e => e.MediaType).HasDatabaseName("ix_generated_media_assets_media_type");
         builder.HasIndex(e => e.Status).HasDatabaseName("ix_generated_media_assets_status");

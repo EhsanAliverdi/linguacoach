@@ -358,9 +358,33 @@ public sealed class ExerciseAiFixService : IExerciseAiFixService
                 ? (exercise.Title, exercise.Description, exercise.FormSchemaJson, exercise.ScoringRulesJson)
                 : (draft.Title, draft.Description, draft.FormSchemaJson, draft.ScoringRulesJson);
 
-            generated = await GenerateFixedContentAsync(
-                baseline.Item1, baseline.Item2, exercise.ActivityType, exercise.CefrLevel, exercise.Skill,
-                exercise.Subskill, baseline.Item3, baseline.Item4, pendingFindings, ct);
+            try
+            {
+                generated = await GenerateFixedContentAsync(
+                    baseline.Item1, baseline.Item2, exercise.ActivityType, exercise.CefrLevel, exercise.Skill,
+                    exercise.Subskill, baseline.Item3, baseline.Item4, pendingFindings, ct);
+            }
+            catch (ExerciseAiFixException ex) when (
+                ex.Message.Contains("don't agree with each other", StringComparison.Ordinal) && attempt < MaxFixAllAttempts)
+            {
+                // 2026-08-17 — the model's own schema/scoring output was internally inconsistent
+                // (a generation defect the hard validation above correctly refused to persist, not
+                // a genuine unresolved review finding). Rather than aborting the whole Fix All over
+                // one bad generation, spend the retry budget on a corrective pass that names the
+                // exact mismatch, same as the self-verification retry below does for real findings.
+                pendingFindings = [new ExerciseAiReviewFinding(
+                    "Structure", "Critical",
+                    "Your previous attempt's formSchemaJson and scoringRulesJson did not match.", ex.Message)];
+                continue;
+            }
+            catch (ExerciseAiFixException) when (draft is not null)
+            {
+                // Retry budget exhausted (or the mismatch recurred) but an earlier attempt already
+                // produced a usable, persisted draft — surface that draft with whatever its own
+                // self-verification still found, rather than discarding real progress over the
+                // final attempt's bad output.
+                break;
+            }
 
             // 2026-08-14 — this path builds/updates the Exercise directly rather than going through
             // IAdminUpdateExerciseHandler, so AnswerKeyJson/FeedbackPlanJson must be derived from

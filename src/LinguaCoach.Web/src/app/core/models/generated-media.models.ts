@@ -2,7 +2,7 @@
 // and decides whether to attach it anywhere. Not scoped to Lessons; see
 // LinguaCoach.Application/Media/GeneratedMediaContracts.cs for the backend contract this mirrors.
 
-export type GeneratedMediaType = 'Image' | 'Audio';
+export type GeneratedMediaType = 'Image' | 'Audio' | 'Video';
 
 export interface GenerateMediaRequestBody {
   mediaType: GeneratedMediaType;
@@ -14,6 +14,20 @@ export interface GenerateMediaRequestBody {
    * image depicts. Distinct from sourceText (the generation prompt): an AI image can't be
    * trusted to accurately render text/counts/order, so this is authored/verified independently. */
   content?: string | null;
+}
+
+/** Metadata captured for a manually-uploaded (not AI-generated) file before it's registered as a
+ * Media Library asset — the sp-admin-rich-text "Insert media" prompt collects this for every
+ * upload path (file picker, drag/drop, paste) so an upload is just as findable/reviewable as a
+ * generation. Mirrors LinguaCoach.Application/Media/GeneratedMediaContracts.cs's
+ * RegisterUploadedAssetRequest (minus the file itself/storage key, which the upload call fills in
+ * server-side). */
+export interface SpAdminRichTextMediaMeta {
+  /** Required. For audio, the prompt/script this clip was generated or recorded from; for
+   * image/video, a description of what it depicts. */
+  sourceText: string;
+  tags?: string[];
+  content?: string;
 }
 
 export interface UpdateMediaAssetRequestBody {
@@ -76,4 +90,6 @@ export interface GeneratedMediaAssetDto {
   status: string;
   createdAt: string;
   content: string | null;
+  /** Admin-facing "manually reviewed" flag. Defaults false; only an explicit admin toggle sets it. */
+  manuallyReviewed: boolean;
 }

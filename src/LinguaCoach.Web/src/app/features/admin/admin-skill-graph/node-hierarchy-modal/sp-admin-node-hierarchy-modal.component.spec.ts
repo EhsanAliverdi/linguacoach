@@ -14,7 +14,7 @@ const NODE: SkillGraphNodeDetail = {
   descriptionForAi: null, reviewedByUserId: null, approvedAtUtc: null, rejectedAtUtc: null,
   prerequisites: [], dependents: [], linkedModules: [], lesson: null,
   cefrConfidence: 'Unknown', cefrSource: null, nodeType: null, routingEligible: false,
-  parent: null,
+  parent: null, manuallyReviewed: false,
   children: [
     { id: 'c1', key: 'grammar.i_am.a1', title: 'I am', reviewStatus: 'PendingReview' },
     { id: 'c2', key: 'grammar.i_am_not.a1', title: 'I am not', reviewStatus: 'PendingReview' },

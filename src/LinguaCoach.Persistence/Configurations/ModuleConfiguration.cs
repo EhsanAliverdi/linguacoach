@@ -48,6 +48,7 @@ internal sealed class ModuleConfiguration : IEntityTypeConfiguration<Module>
         builder.Property(e => e.AiReviewModel).HasColumnName("ai_review_model").HasMaxLength(100);
 
         builder.Property(e => e.IsArchived).HasColumnName("is_archived").IsRequired().HasDefaultValue(false);
+        builder.Property(e => e.ManuallyReviewed).HasColumnName("manually_reviewed").IsRequired().HasDefaultValue(false);
 
         builder.HasIndex(e => e.ReviewStatus).HasDatabaseName("ix_modules_review_status");
         builder.HasIndex(e => e.CefrLevel).HasDatabaseName("ix_modules_cefr_level");

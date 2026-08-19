@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using LinguaCoach.Application.Lessons;
+using LinguaCoach.Application.Media;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace LinguaCoach.Api.Controllers;
 
@@ -28,10 +30,14 @@ public sealed class AdminLessonController : ControllerBase
     private readonly ILessonArchiveHandler _archiveHandler;
     private readonly ILessonRepairService _repairService;
     private readonly ILessonMediaService _mediaService;
+    private readonly IGeneratedMediaAssetService _generatedMediaAssetService;
     private readonly ILessonContentQualityValidator _contentQualityValidator;
     private readonly ILessonAiReviewService _aiReviewService;
     private readonly ILessonAiFixService _aiFixService;
     private readonly ILessonLinkedExercisesQuery _linkedExercisesQuery;
+    private readonly ILessonPronunciationSoundService _pronunciationSoundService;
+    private readonly IAdminSetLessonManuallyReviewedHandler _setManuallyReviewedHandler;
+    private readonly ILogger<AdminLessonController> _logger;
 
     public AdminLessonController(
         IAdminLessonListQuery listQuery,
@@ -45,10 +51,14 @@ public sealed class AdminLessonController : ControllerBase
         ILessonArchiveHandler archiveHandler,
         ILessonRepairService repairService,
         ILessonMediaService mediaService,
+        IGeneratedMediaAssetService generatedMediaAssetService,
         ILessonContentQualityValidator contentQualityValidator,
         ILessonAiReviewService aiReviewService,
         ILessonAiFixService aiFixService,
-        ILessonLinkedExercisesQuery linkedExercisesQuery)
+        ILessonLinkedExercisesQuery linkedExercisesQuery,
+        ILessonPronunciationSoundService pronunciationSoundService,
+        IAdminSetLessonManuallyReviewedHandler setManuallyReviewedHandler,
+        ILogger<AdminLessonController> logger)
     {
         _listQuery = listQuery;
         _getQuery = getQuery;
@@ -61,10 +71,14 @@ public sealed class AdminLessonController : ControllerBase
         _archiveHandler = archiveHandler;
         _repairService = repairService;
         _mediaService = mediaService;
+        _generatedMediaAssetService = generatedMediaAssetService;
         _contentQualityValidator = contentQualityValidator;
         _aiReviewService = aiReviewService;
         _aiFixService = aiFixService;
         _linkedExercisesQuery = linkedExercisesQuery;
+        _pronunciationSoundService = pronunciationSoundService;
+        _setManuallyReviewedHandler = setManuallyReviewedHandler;
+        _logger = logger;
     }
 
     // GET api/admin/lessons?page=&pageSize=&status=&cefrLevel=&skill=&subskill=&contextTag=&
@@ -76,11 +90,12 @@ public sealed class AdminLessonController : ControllerBase
         [FromQuery] string? contextTag = null, [FromQuery] string? focusTag = null,
         [FromQuery] int? difficultyBand = null, [FromQuery] string? search = null,
         [FromQuery] string? resourceType = null, [FromQuery] Guid? resourceId = null,
+        [FromQuery] bool? manuallyReviewed = null,
         CancellationToken ct = default)
     {
         var result = await _listQuery.HandleAsync(new ListLessonsQuery(
             page, pageSize, status, cefrLevel, skill, subskill, contextTag, focusTag,
-            difficultyBand, search, resourceType, resourceId), ct);
+            difficultyBand, search, resourceType, resourceId, manuallyReviewed), ct);
         return Ok(result);
     }
 
@@ -168,16 +183,27 @@ public sealed class AdminLessonController : ControllerBase
         }
     }
 
-    // POST api/admin/lessons/media  (multipart/form-data, field name "file")
+    // POST api/admin/lessons/media  (multipart/form-data: file, sourceText, tags?, content?)
     // Uploads an image/audio/video file for embedding in a Lesson's rich-text fields (Body,
     // UsageNotes, Examples, CommonMistakes). Returns a stable serving URL — never the raw
     // storage-provider URL, since that gets embedded permanently in saved HTML.
+    // 2026-08-19: also registers the upload as a GeneratedMediaAsset (Provider "Manual Upload") so
+    // it shows up in the admin Media Library and is resolvable by GetByUrlAsync — before this,
+    // only AI-generated media got a Media Library row, and a manually-uploaded image/audio embed
+    // had no editor entry at all ("This image was not generated through the Media Library").
+    // `sourceText` is required for the same reason a generation's prompt is required: for audio,
+    // the script/text the clip was recorded or generated from; for image/video, a description of
+    // what it depicts.
     [HttpPost("media")]
     [RequestSizeLimit(150 * 1024 * 1024)] // matches LessonMediaService's video ceiling
-    public async Task<IActionResult> UploadMedia(IFormFile file, CancellationToken ct)
+    public async Task<IActionResult> UploadMedia(
+        IFormFile file, [FromForm] string sourceText, [FromForm] string? tags, [FromForm] string? content,
+        CancellationToken ct)
     {
         if (file is null || file.Length == 0)
             return BadRequest(new { error = "A file is required." });
+        if (string.IsNullOrWhiteSpace(sourceText))
+            return BadRequest(new { error = "A description or prompt is required." });
 
         var mimeType = file.ContentType?.Split(';')[0].Trim() ?? string.Empty;
         if (!_mediaService.IsAllowedMimeType(mimeType))
@@ -188,7 +214,30 @@ public sealed class AdminLessonController : ControllerBase
             return BadRequest(new { error = $"File is too large. Maximum size is {maxBytes / (1024 * 1024)} MB." });
 
         await using var stream = file.OpenReadStream();
-        var result = await _mediaService.UploadAsync(stream, mimeType, GetCurrentUserId(), ct);
+        var currentUserId = GetCurrentUserId();
+        var result = await _mediaService.UploadAsync(stream, mimeType, currentUserId, ct);
+
+        var mediaType = mimeType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) ? "Audio"
+            : mimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ? "Video"
+            : "Image";
+        var tagList = string.IsNullOrWhiteSpace(tags)
+            ? null
+            : tags.Split(',').Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
+
+        try
+        {
+            await _generatedMediaAssetService.RegisterUploadedAssetAsync(
+                new RegisterUploadedAssetRequest(mediaType, sourceText, result.StorageKey, mimeType, tagList, content),
+                currentUserId, ct);
+        }
+        catch (GeneratedMediaGenerationException ex)
+        {
+            // The file is already safely in storage and usable — a Media Library registration
+            // failure (should only happen on a malformed mediaType, which can't occur here) must
+            // never make the upload itself fail and strand the admin mid-insert.
+            _logger.LogWarning(ex, "Failed to register uploaded Lesson media as a Media Library asset");
+        }
+
         return Ok(result);
     }
 
@@ -219,6 +268,21 @@ public sealed class AdminLessonController : ControllerBase
         catch (LessonValidationException ex)
         {
             return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // PATCH api/admin/lessons/{id}/manually-reviewed  { value }
+    [HttpPatch("{id:guid}/manually-reviewed")]
+    public async Task<IActionResult> SetManuallyReviewed(Guid id, [FromBody] SetManuallyReviewedRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _setManuallyReviewedHandler.HandleAsync(new SetLessonManuallyReviewedCommand(id, body.Value), ct);
+            return Ok(result);
+        }
+        catch (LessonValidationException ex)
+        {
+            return NotFound(new { error = ex.Message });
         }
     }
 
@@ -263,7 +327,7 @@ public sealed class AdminLessonController : ControllerBase
     {
         try
         {
-            var result = await _aiReviewService.ReviewAsync(id, ct);
+            var result = await _aiReviewService.ReviewAsync(id, ct: ct);
             return Ok(new
             {
                 lessonId = result.LessonId,
@@ -286,6 +350,69 @@ public sealed class AdminLessonController : ControllerBase
     [HttpGet("{id:guid}/linked-exercises")]
     public async Task<IActionResult> LinkedExercises(Guid id, CancellationToken ct)
         => Ok(await _linkedExercisesQuery.HandleAsync(id, ct));
+
+    // POST api/admin/lessons/{id}/pronunciation-sounds/propose
+    // 2026-08-17 — Phase 3 of video support: AI-extracts the distinct sounds this Lesson teaches.
+    // Preview-only — nothing is saved until the admin calls the save endpoint below.
+    [HttpPost("{id:guid}/pronunciation-sounds/propose")]
+    public async Task<IActionResult> ProposeTargetSounds(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var sounds = await _pronunciationSoundService.ProposeTargetSoundsAsync(id, ct);
+            return Ok(sounds.Select(s => new { s.Ipa, s.ExampleWord }));
+        }
+        catch (LessonPronunciationSoundException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // GET api/admin/lessons/{id}/pronunciation-sounds
+    [HttpGet("{id:guid}/pronunciation-sounds")]
+    public async Task<IActionResult> ListTargetSounds(Guid id, CancellationToken ct)
+        => Ok(await _pronunciationSoundService.ListForLessonAsync(id, ct));
+
+    // PUT api/admin/lessons/{id}/pronunciation-sounds  { sounds: [{ipa, exampleWord}, ...] }
+    // 2026-08-17 — persists an admin-reviewed sound list: sets Lesson.TargetSoundsJson and
+    // reconciles the LessonPronunciationVideo work-queue rows Phase 4's batch job drains.
+    [HttpPut("{id:guid}/pronunciation-sounds")]
+    public async Task<IActionResult> SaveTargetSounds(Guid id, [FromBody] SaveTargetSoundsRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var sounds = (body.Sounds ?? []).Select(s => new TargetSoundDto(s.Ipa, s.ExampleWord)).ToList();
+            var result = await _pronunciationSoundService.SaveTargetSoundsAsync(id, sounds, ct);
+            return Ok(result);
+        }
+        catch (LessonPronunciationSoundException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/lessons/pronunciation-sounds/{videoId}/retry
+    // 2026-08-17 — Phase 4: requeues a Failed (or Generated, for a manual re-generate) pronunciation
+    // video row so the batch job picks it up again next tick.
+    [HttpPost("pronunciation-sounds/{videoId:guid}/retry")]
+    public async Task<IActionResult> RetryPronunciationVideo(Guid videoId, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await _pronunciationSoundService.RetryAsync(videoId, ct));
+        }
+        catch (LessonPronunciationSoundException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // GET api/admin/lessons/pronunciation-sounds/needing-attention
+    // 2026-08-17 — Phase 4: every Pending/Failed pronunciation video row across all Lessons, backs
+    // the Lesson Audit page's "Pronunciation videos" section.
+    [HttpGet("pronunciation-sounds/needing-attention")]
+    public async Task<IActionResult> PronunciationVideosNeedingAttention(CancellationToken ct)
+        => Ok(await _pronunciationSoundService.ListNeedingAttentionAsync(ct));
 
     // POST api/admin/lessons/{id}/ai-review/fix  { category, severity, summary, detail }
     // 2026-08-10 — proposes a fix for one AI Review finding. Preview-only: never writes to the
@@ -465,9 +592,12 @@ public sealed class AdminLessonController : ControllerBase
     );
 
     public sealed record ApproveLessonRequestBody(string? Notes = null);
+    public sealed record SetManuallyReviewedRequestBody(bool Value);
     public sealed record RejectLessonRequestBody(string Reason);
     public sealed record LessonAiFixRequestBody(string Category, string Severity, string Summary, string? Detail);
     public sealed record LessonAiFixFindingInput(string Category, string Severity, string Summary, string? Detail);
     public sealed record LessonAiFixAllRequestBody(IReadOnlyList<LessonAiFixFindingInput> Findings);
     public sealed record LessonFullFixConfirmRequestBody(Guid DraftLessonId);
+    public sealed record TargetSoundInput(string Ipa, string ExampleWord);
+    public sealed record SaveTargetSoundsRequestBody(IReadOnlyList<TargetSoundInput>? Sounds);
 }

@@ -43,6 +43,7 @@ public sealed class LessonAiFixServiceTests : IDisposable
             new AiExecutionService(_db, new StubResolver(provider), quota: null!, NullLogger<AiExecutionService>.Instance),
             mediaService ?? new NotImplementedMediaService(),
             aiReviewService ?? new NotImplementedAiReviewService(),
+            new ThrowingFileStorageService(),
             NullLogger<LessonAiFixService>.Instance);
 
     /// <summary>None of the pre-existing tests here exercise ProposeFullFixAsync's media generation
@@ -50,13 +51,14 @@ public sealed class LessonAiFixServiceTests : IDisposable
     /// accidentally reaches it without swapping in a real stub.</summary>
     private sealed class NotImplementedAiReviewService : ILessonAiReviewService
     {
-        public Task<LessonAiReviewResult> ReviewAsync(Guid lessonId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<LessonAiReviewResult> ReviewAsync(Guid lessonId, Guid? exercisesLessonId = null, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
     private sealed class NotImplementedMediaService : IGeneratedMediaAssetService
     {
         public Task<GeneratedMediaAssetDto> GenerateAsync(GenerateMediaRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto?> SetManuallyReviewedAsync(Guid id, bool value, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<GeneratedMediaAssetDto>> ListAsync(string? mediaType = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> GetByIdAsync(Guid id, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> GetByUrlAsync(string url, CancellationToken ct = default) => throw new NotImplementedException();
@@ -67,6 +69,7 @@ public sealed class LessonAiFixServiceTests : IDisposable
         public Task<RegeneratePreviewResultDto?> RegeneratePreviewAsync(Guid id, string newSourceText, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<GeneratedMediaAssetDto?> RegenerateConfirmAsync(Guid id, RegenerateConfirmRequest request, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ImageEditChatResultDto> EditChatAsync(Guid id, ImageEditChatRequest request, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotImplementedException();
     }
 
     private static readonly LessonAiReviewFinding SampleFinding = new(
@@ -125,6 +128,33 @@ public sealed class LessonAiFixServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ProposeFullFixAsync_splices_the_original_media_back_onto_the_draft_when_the_fix_does_not_regenerate_it()
+    {
+        const string mediaBlock = "<!-- lesson-media-gap:listening.test:audio:v2 -->\n<figure class=\"lesson-media\"><audio controls src=\"/api/lesson-media/x.wav\"></audio><figcaption>t</figcaption></figure>";
+        var lesson = new Lesson("Dates", $"<p>Some prose text.</p>\n{mediaBlock}", LessonSourceMode.Manual);
+        _db.Lessons.Add(lesson);
+        await _db.SaveChangesAsync();
+
+        var provider = new StubAiProvider("""
+            { "explanation": "Clarified the wording.", "title": "Dates",
+              "body": "<p>Some clearer prose text.</p>", "examples": [], "commonMistakes": [], "remember": [],
+              "usageNotes": null, "needsAudio": false, "needsImage": false, "needsVideo": false }
+            """);
+        var sut = CreateSut(provider, aiReviewService: new PassAiReviewService());
+
+        var proposal = await sut.ProposeFullFixAsync(lesson.Id, [SampleFinding]);
+
+        proposal.DraftLesson.Body.Should().Contain(mediaBlock);
+        proposal.DraftLesson.Body.Should().StartWith("<p>Some clearer prose text.</p>");
+    }
+
+    private sealed class PassAiReviewService : ILessonAiReviewService
+    {
+        public Task<LessonAiReviewResult> ReviewAsync(Guid lessonId, Guid? exercisesLessonId = null, CancellationToken ct = default) =>
+            Task.FromResult(new LessonAiReviewResult(lessonId, "Pass", [], "stub-provider", "stub-model", DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
     public async Task ProposeFixAsync_throws_a_clear_error_for_an_unknown_lesson()
     {
         var sut = CreateSut(new StubAiProvider("""{ "explanation": "x", "title": "x", "body": "<p>x</p>" }"""));
@@ -165,6 +195,7 @@ public sealed class LessonAiFixServiceTests : IDisposable
             new(new AiProviderSelection(provider, provider.ProviderName, "stub-model"), Fallback: null);
         public AiTtsProviderSelection ResolveTts(string featureKey, string categoryKey) => throw new NotSupportedException();
         public AiImageProviderSelection ResolveImage(string featureKey, string categoryKey) => throw new NotSupportedException();
+        public AiVideoProviderSelection ResolveVideo(string featureKey, string categoryKey) => throw new NotSupportedException();
     }
 
     private sealed class StubAiProvider(string responseJson) : IAiProvider
@@ -179,5 +210,30 @@ public sealed class LessonAiFixServiceTests : IDisposable
             LastPrompt = request.RenderedPrompt;
             return Task.FromResult(new AiResponse(responseJson, 10, 10, 0m, "stub-model", ProviderName));
         }
+    }
+
+    /// <summary>Every test Lesson here is image-free, so ReadAsync is never actually reached
+    /// (LoadImageAttachmentsFromLessonMediaAsync only calls it per embedded &lt;img&gt; src) — this
+    /// just satisfies the constructor.</summary>
+    private sealed class ThrowingFileStorageService : LinguaCoach.Application.Storage.IFileStorageService
+    {
+        public Task<string> SaveAsync(string key, Stream content, string contentType, CancellationToken ct = default, long? knownSizeBytes = null) =>
+            throw new NotSupportedException();
+        public Task<Stream> ReadAsync(string key, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task DeleteAsync(string key, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<bool> ExistsAsync(string key, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task MoveAsync(string fromKey, string toKey, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<LinguaCoach.Application.Storage.SignedUrlResult> GenerateSignedUrlAsync(string key, TimeSpan expiry, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public string GenerateKey(string ownerId, string category, string extension) =>
+            throw new NotSupportedException();
+        public Task<string?> HealthCheckAsync(CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<LinguaCoach.Application.Storage.SignedUrlResult> GenerateUploadUrlAsync(string key, TimeSpan expiry, string contentType, CancellationToken ct = default) =>
+            throw new NotSupportedException();
     }
 }

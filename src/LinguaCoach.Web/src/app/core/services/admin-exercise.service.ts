@@ -31,7 +31,7 @@ export class AdminExerciseService {
   list(
     page: number, pageSize: number, status?: string, activityType?: string, rendererType?: string,
     cefrLevel?: string, skill?: string, subskill?: string, contextTag?: string, focusTag?: string,
-    difficultyBand?: number, lessonId?: string, search?: string,
+    difficultyBand?: number, lessonId?: string, search?: string, manuallyReviewed?: boolean,
   ): Observable<ExerciseListResult> {
     let params = new HttpParams().set('page', page).set('pageSize', pageSize);
     if (status && status !== 'all') params = params.set('status', status);
@@ -45,6 +45,7 @@ export class AdminExerciseService {
     if (difficultyBand !== undefined && difficultyBand !== null) params = params.set('difficultyBand', difficultyBand);
     if (lessonId) params = params.set('lessonId', lessonId);
     if (search) params = params.set('search', search);
+    if (manuallyReviewed !== undefined && manuallyReviewed !== null) params = params.set('manuallyReviewed', manuallyReviewed);
     return this.http.get<ExerciseListResult>(this.base, { params });
   }
 
@@ -73,6 +74,10 @@ export class AdminExerciseService {
 
   reject(id: string, reason: string): Observable<ExerciseDto> {
     return this.http.post<ExerciseDto>(`${this.base}/${id}/reject`, { reason });
+  }
+
+  setManuallyReviewed(id: string, value: boolean): Observable<ExerciseDto> {
+    return this.http.patch<ExerciseDto>(`${this.base}/${id}/manually-reviewed`, { value });
   }
 
   archive(ids: string[]): Observable<ExerciseArchiveResult> {
