@@ -40,8 +40,15 @@ import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.componen
       (closed)="onClose()"
     >
       <div class="sp-admin-form-stack">
+        @if (mediaType === 'Audio') {
+          <label class="sp-admin-hint" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" [(ngModel)]="promptMode" [disabled]="generating" />
+            Prompt mode — write a generation brief (purpose/script/delivery instructions) instead of a literal transcript
+          </label>
+        }
+
         <sp-admin-form-field label="Prompt" [required]="true" [hint]="promptHint">
-          <sp-admin-textarea [(ngModel)]="sourceText" [rows]="4" [disabled]="generating" />
+          <sp-admin-textarea [(ngModel)]="sourceText" [rows]="promptMode ? 12 : 4" [disabled]="generating" />
         </sp-admin-form-field>
 
         @if (mediaType === 'Audio') {
@@ -53,6 +60,13 @@ import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.componen
         @if (mediaType === 'Video') {
           <sp-admin-alert variant="info">
             Video generation can take several minutes (30s-6min) — the page will wait for it.
+          </sp-admin-alert>
+        }
+
+        @if (mediaType === 'Audio' && promptMode) {
+          <sp-admin-alert variant="info">
+            A longer script (multiple vocabulary passes, several named pauses) can take a minute
+            or more to generate — the page will wait for it.
           </sp-admin-alert>
         }
 
@@ -100,6 +114,7 @@ export class SpAdminGenerateMediaModalComponent {
   sourceText = '';
   voice = '';
   tagsDraft = '';
+  promptMode = false;
   generating = false;
   error = '';
   result: GeneratedMediaAssetDto | null = null;
@@ -115,6 +130,10 @@ export class SpAdminGenerateMediaModalComponent {
   get promptHint(): string {
     if (this.mediaType === 'Image') return 'Describe the image to generate.';
     if (this.mediaType === 'Video') return 'Describe the short clip to generate (a few seconds).';
+    if (this.promptMode) {
+      return 'Purpose, Script, and Generation instructions — e.g. "Script:" section is what gets '
+        + 'spoken, everything else steers delivery (pacing, tone, pauses).';
+    }
     return 'The exact text to read aloud.';
   }
 
@@ -131,6 +150,7 @@ export class SpAdminGenerateMediaModalComponent {
       sourceText: this.sourceText.trim(),
       tags: this.parseTags(),
       voice: this.mediaType === 'Audio' ? (this.voice.trim() || null) : null,
+      promptMode: this.mediaType === 'Audio' ? this.promptMode : false,
     }).subscribe({
       next: result => {
         this.generating = false;
@@ -165,6 +185,7 @@ export class SpAdminGenerateMediaModalComponent {
     this.sourceText = '';
     this.voice = '';
     this.tagsDraft = '';
+    this.promptMode = false;
     this.generating = false;
     this.error = '';
     this.result = null;

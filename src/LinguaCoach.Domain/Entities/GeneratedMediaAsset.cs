@@ -46,6 +46,13 @@ public sealed class GeneratedMediaAsset : BaseEntity
     /// action via <see cref="SetManuallyReviewed"/> sets it.</summary>
     public bool ManuallyReviewed { get; private set; }
 
+    /// <summary>Audio only. When true, <see cref="SourceText"/> is a free-form generation brief
+    /// (purpose/script/delivery instructions) rather than a literal transcript to read aloud
+    /// verbatim — see <c>TextToSpeechOptions.PromptMode</c> for how each TTS provider interprets
+    /// it. Sticky across regenerate: <c>RegeneratePreviewAsync</c>/<c>RegenerateConfirmAsync</c>
+    /// reuse this flag rather than re-asking, so a prompt-mode asset stays prompt-mode.</summary>
+    public bool PromptMode { get; private set; }
+
     private GeneratedMediaAsset() { }
 
     public GeneratedMediaAsset(
@@ -59,7 +66,8 @@ public sealed class GeneratedMediaAsset : BaseEntity
         long? durationMs,
         string tagsJson = "[]",
         Guid? createdByUserId = null,
-        string? content = null)
+        string? content = null,
+        bool promptMode = false)
     {
         if (string.IsNullOrWhiteSpace(sourceText))
             throw new ArgumentException("Source text is required.", nameof(sourceText));
@@ -81,6 +89,7 @@ public sealed class GeneratedMediaAsset : BaseEntity
         TagsJson = string.IsNullOrWhiteSpace(tagsJson) ? "[]" : tagsJson;
         CreatedByUserId = createdByUserId;
         Content = string.IsNullOrWhiteSpace(content) ? null : content.Trim();
+        PromptMode = promptMode;
         Status = GeneratedMediaStatus.Generated;
         UpdatedAtUtc = DateTime.UtcNow;
     }

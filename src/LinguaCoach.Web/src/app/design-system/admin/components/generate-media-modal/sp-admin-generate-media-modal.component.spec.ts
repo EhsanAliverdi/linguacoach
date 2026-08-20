@@ -10,6 +10,7 @@ const IMAGE_RESULT: GeneratedMediaAssetDto = {
   url: '/api/lesson-media/generated-media/x/1.png', contentType: 'image/png',
   provider: 'Fake', model: null, voice: null, durationMs: null,
   status: 'Generated', createdAt: '2026-08-04T00:00:00Z', content: null, manuallyReviewed: false,
+  promptMode: false,
 };
 
 function makeMediaSvc(overrides: Partial<Record<string, unknown>> = {}) {
@@ -72,6 +73,7 @@ describe('SpAdminGenerateMediaModalComponent', () => {
 
     expect(mediaSvc.generate).toHaveBeenCalledWith({
       mediaType: 'Image', sourceText: 'A red apple', tags: ['fruit', 'vocabulary'], voice: null,
+      promptMode: false,
     });
     expect(component.result).toEqual(IMAGE_RESULT);
   });

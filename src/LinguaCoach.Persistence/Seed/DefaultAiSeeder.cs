@@ -6296,6 +6296,23 @@ Rules:
         // editor) — deliberately separate from the automated listening-exercise pipeline above,
         // so an admin can pick a different provider/voice without affecting bulk exercise audio.
         await SeedAiConfigCategoryAsync(db, logger, "tts.media-generation",   "Media Generation — Audio",  "fake", "fake", null, ct);
+        // 2026-08-20 — prompt-based audio generation: SourceText is a free-form generation brief
+        // (purpose/script/delivery instructions), not a literal transcript — separate from the
+        // read-aloud category above so an admin can point the two at different providers/models.
+        // Unlike every other category here, this one defaults to a real provider (gemini) rather
+        // than fake: Gemini's TTS model already accepts natural-language style direction with no
+        // code-side wrapping needed (see GeminiTextToSpeechService's PromptMode branch), so it
+        // works out of the box the moment a GEMINI_API_KEY is configured, instead of 404ing on
+        // "not configured" until an admin visits AI Config. An admin can still repoint it (e.g. to
+        // openai/gpt-4o-mini-tts) via the AI Config UI same as any other category.
+        await SeedAiConfigCategoryAsync(db, logger, "tts.media-generation-prompt", "Media Generation — Audio (Prompt-based)", "gemini", "gemini-2.5-flash-preview-tts", "Kore", ct);
+        // One-time upgrade for any environment where the row above already exists from before this
+        // gemini default was decided (it was briefly seeded fake/fake) — SeedAiConfigCategoryAsync
+        // is an insert-if-missing, so a pre-existing row would otherwise stay stuck on fake/fake
+        // forever. Only touches it if still exactly fake/fake/no-voice — the untouched state no
+        // admin would have intentionally chosen — so a row an admin already repointed is left alone.
+        await UpgradeStaleFakeCategoryAsync(
+            db, logger, "tts.media-generation-prompt", "gemini", "gemini-2.5-flash-preview-tts", "Kore", ct);
         await SeedAiConfigCategoryAsync(db, logger, "image.media-generation", "Media Generation — Images", "fake", "fake", null, ct);
         // 2026-08-17 — video generation (Veo, via Gemini). Fake by default like every other
         // category — an admin must explicitly pick "gemini" here before "Generate video" produces
@@ -6432,5 +6449,36 @@ Rules:
         logger.LogInformation(
             "Seeded AI config category {CategoryKey} ({DisplayName}): provider={Provider} model={Model}.",
             categoryKey, displayName, providerName ?? "(inherit)", modelName ?? "(inherit)");
+    }
+
+    /// <summary>One-time data fix for a category whose seed default changed from fake/fake to a
+    /// real provider after it had already been inserted somewhere (see the
+    /// "tts.media-generation-prompt" call site). Only upgrades a row still sitting at exactly
+    /// fake/fake/no-voice — the state <see cref="SeedAiConfigCategoryAsync"/> leaves it in and no
+    /// admin would deliberately choose — so a row an admin has since pointed elsewhere (even back
+    /// to "fake" on purpose) is never overwritten.</summary>
+    private static async Task UpgradeStaleFakeCategoryAsync(
+        LinguaCoachDbContext db,
+        ILogger logger,
+        string categoryKey,
+        string providerName,
+        string modelName,
+        string? voiceName,
+        CancellationToken ct)
+    {
+        var category = await db.AiConfigCategories.FirstOrDefaultAsync(c => c.CategoryKey == categoryKey, ct);
+        if (category is null) return;
+
+        var stillDefaultFake =
+            string.Equals(category.ProviderName, "fake", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(category.ModelName, "fake", StringComparison.OrdinalIgnoreCase)
+            && category.VoiceName is null;
+        if (!stillDefaultFake) return;
+
+        category.Update(providerName, modelName);
+        category.UpdateVoice(voiceName);
+        logger.LogInformation(
+            "Upgraded AI config category {CategoryKey} from its stale fake/fake default to {Provider}/{Model}.",
+            categoryKey, providerName, modelName);
     }
 }

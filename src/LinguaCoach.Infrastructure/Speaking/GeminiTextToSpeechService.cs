@@ -68,13 +68,31 @@ internal sealed class GeminiTextToSpeechService : ITextToSpeechService
         }
 
         var voice = options.Voice ?? DefaultVoice;
-        var speakers = DetectDialogueSpeakers(text);
+        // Prompt mode is a free-form generation brief (purpose/script/delivery instructions), not
+        // a literal dialogue transcript — dialogue-speaker detection would misfire on a brief that
+        // happens to contain "Label:" lines (e.g. "Purpose:", "Script:"), so it's only attempted
+        // outside prompt mode.
+        var speakers = options.PromptMode ? null : DetectDialogueSpeakers(text);
 
         try
         {
-            using var http = new HttpClient();
+            using var http = new HttpClient
+            {
+                // HttpClient's 100s default was fine for a short listening-exercise line, but a
+                // prompt-mode script long enough to carry multiple vocabulary passes and several
+                // named pauses (2026-08-20 finding: a real 6-item, two-pass A1 vocabulary drill)
+                // legitimately takes Gemini's TTS model longer than that to synthesize server-side
+                // in one blocking call — it was hitting "HttpClient.Timeout of 100 seconds
+                // elapsing" well before Gemini itself ever returned a 4xx/5xx.
+                Timeout = TimeSpan.FromMinutes(4),
+            };
             http.DefaultRequestHeaders.Add("x-goog-api-key", apiKey);
             var url = $"{BaseUrl}/v1beta/models/{model}:generateContent";
+
+            if (options.PromptMode)
+            {
+                return await GeneratePromptModeAsync(http, url, model, voice, text, sw, ct);
+            }
 
             object requestBody;
             if (speakers is { Count: >= 2 })
@@ -184,6 +202,151 @@ internal sealed class GeminiTextToSpeechService : ITextToSpeechService
         new(Success: false, AudioBytes: null, AudioContentType: "audio/wav",
             Provider: "gemini", Voice: options.Voice ?? DefaultVoice,
             DurationMs: sw.ElapsedMilliseconds, FailureReason: reason);
+
+    private static TtsResult FailWith(string voice, Stopwatch sw, string reason) =>
+        new(Success: false, AudioBytes: null, AudioContentType: "audio/wav",
+            Provider: "gemini", Voice: voice, DurationMs: sw.ElapsedMilliseconds, FailureReason: reason);
+
+    /// <summary>Handles a prompt-mode ("free-form generation brief") request with an automatic
+    /// fallback retry. 2026-08-20 finding: Gemini's TTS preview model is narrow and, worse,
+    /// non-deterministic about it — the exact same brief can 400 with "Model tried to generate
+    /// text, but it should only be used for TTS" on one call and synthesize cleanly on the next; it
+    /// can also return a 200 with an empty candidate and no `content`/`parts` at all
+    /// (<c>finishReason</c> like <c>OTHER</c>/<c>SAFETY</c>/<c>RECITATION</c>) — a softer refusal
+    /// with no error status to key off. Confirmed by direct testing (not just theory): a 3rd retry
+    /// (re-trying the same framed text again) bought nothing for prompts asking the model to
+    /// compose original content or describing pause timing in prose rather than literal
+    /// <c>[pause N seconds]</c> markers in a transcript — those failed 3/3 attempts. So this tries
+    /// the framed version (extracted Script+Instructions when the brief has a "Script:" section, or
+    /// a light wrapper otherwise), and ONLY on one of the two known soft-refusal signatures, retries
+    /// once with the admin's prompt completely raw — several real free-text prompts that failed
+    /// framed synthesized fine unwrapped. Any other failure (auth, quota, a real network error) is
+    /// returned immediately without retrying — those won't be fixed by trying again. See
+    /// <c>GeneratedMediaAssetService</c>'s prompt-mode doc comment / the 2026-08-20 conversation
+    /// for the honest ceiling on this: some free-text shapes (composition requests, prose-described
+    /// pause timing) are not reliably synthesizable by this model no matter how the prompt is
+    /// framed — this is a real limitation of the underlying provider, not something further prompt
+    /// engineering fully solves.</summary>
+    private async Task<TtsResult> GeneratePromptModeAsync(
+        HttpClient http, string url, string model, string voice, string text, Stopwatch sw, CancellationToken ct)
+    {
+        var (script, instructions) = PromptModeBriefParser.Parse(text);
+        var framedText = script is not null
+            ? $"{(instructions is not null ? instructions + "\n\n" : "")}"
+                + "Speak only the following transcript aloud, exactly as written, in the given order. "
+                + "Do not add, omit, explain, translate, or repeat anything beyond it, and stop "
+                + "immediately after the final line — do not continue, restart, or loop.\n\n"
+                + $"Transcript:\n{script}"
+            : "Generate a single audio narration by following these instructions exactly. Do not "
+                + "add any spoken content beyond what they specify, do not repeat any part beyond "
+                + "what they call for, and stop the moment they say to stop.\n\n" + text;
+
+        // 2026-08-20 finding: a 3rd attempt (re-trying the framed text a second time) didn't move
+        // the needle for prompts Gemini's TTS model structurally dislikes (asking it to compose
+        // original content, or describing pause timing in prose rather than literal [pause]
+        // markers in a transcript) — those failed all 3 attempts in testing, so the extra ~30-90s
+        // of latency and a 3rd billed call bought nothing. Capped at 2: the framed attempt, then
+        // the raw prompt unwrapped — that pairing is what actually recovered real failures.
+        var attempts = string.Equals(framedText, text, StringComparison.Ordinal)
+            ? new[] { framedText }
+            : new[] { framedText, text };
+
+        for (var i = 0; i < attempts.Length; i++)
+        {
+            var requestBody = new
+            {
+                contents = new[] { new { parts = new[] { new { text = attempts[i] } } } },
+                model,
+                generationConfig = new
+                {
+                    responseModalities = new[] { "AUDIO" },
+                    speechConfig = new
+                    {
+                        voiceConfig = new { prebuiltVoiceConfig = new { voiceName = voice } }
+                    }
+                }
+            };
+
+            var (result, errorBody) = await CallGenerateContentAsync(http, url, requestBody, voice, sw, ct);
+            if (result is not null)
+            {
+                _logger.LogInformation(
+                    "Gemini TTS generated audio (prompt mode, attempt {Attempt}/{Total}) Voice={Voice} DurationMs={DurationMs} Bytes={Bytes}",
+                    i + 1, attempts.Length, voice, result.DurationMs, result.AudioBytes?.Length ?? 0);
+                return result;
+            }
+
+            _logger.LogWarning("Gemini TTS prompt-mode attempt {Attempt}/{Total} failed Body={Body}",
+                i + 1, attempts.Length, errorBody);
+
+            var isSoftRefusal =
+                errorBody?.Contains("tried to generate text", StringComparison.OrdinalIgnoreCase) == true
+                || errorBody?.Contains("had no content/parts", StringComparison.OrdinalIgnoreCase) == true
+                || errorBody?.Contains("empty audio data", StringComparison.OrdinalIgnoreCase) == true;
+            if (!isSoftRefusal || i == attempts.Length - 1) break;
+        }
+
+        return FailWith(voice, sw, $"Gemini TTS API rejected the prompt after {attempts.Length} attempt(s).");
+    }
+
+    /// <summary>Posts one <c>generateContent</c> call and decodes the audio response — shared by
+    /// <see cref="GeneratePromptModeAsync"/>'s retry loop. Returns <c>(Result, null)</c> on success
+    /// or <c>(null, errorBody)</c> on any failure (never throws for a non-2xx response — those are
+    /// reported back to the caller, which decides whether to retry).</summary>
+    private static async Task<(TtsResult? Result, string? ErrorBody)> CallGenerateContentAsync(
+        HttpClient http, string url, object requestBody, string voice, Stopwatch sw, CancellationToken ct)
+    {
+        var json = JsonSerializer.Serialize(requestBody);
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        using var response = await http.PostAsync(url, content, ct);
+
+        if (!response.IsSuccessStatusCode)
+            return (null, await response.Content.ReadAsStringAsync(ct));
+
+        var responseJson = await response.Content.ReadAsStringAsync(ct);
+        using var doc = JsonDocument.Parse(responseJson);
+
+        // A 2xx response doesn't guarantee the expected shape — Gemini can return HTTP 200 with a
+        // candidate that has a `finishReason` (SAFETY, RECITATION, MAX_TOKENS, ...) and no
+        // `content`/`parts` at all when it declines to produce audio for the given prompt (2026-08-20
+        // finding: this happened for real free-text prompts on the unwrapped retry attempt). Walk
+        // the shape defensively via TryGetProperty rather than GetProperty — an absent field is a
+        // normal "this attempt didn't produce audio" outcome the retry loop should see as an
+        // ErrorBody, not an unhandled KeyNotFoundException that skips the caller's retry/log logic
+        // entirely.
+        if (!doc.RootElement.TryGetProperty("candidates", out var candidates)
+            || candidates.GetArrayLength() == 0)
+        {
+            return (null, $"no candidates in response: {responseJson}");
+        }
+
+        var candidate = candidates[0];
+        var finishReason = candidate.TryGetProperty("finishReason", out var fr) ? fr.GetString() : null;
+
+        if (!candidate.TryGetProperty("content", out var candidateContent)
+            || !candidateContent.TryGetProperty("parts", out var parts)
+            || parts.GetArrayLength() == 0)
+        {
+            return (null, $"candidate had no content/parts (finishReason={finishReason ?? "none"}): {responseJson}");
+        }
+
+        var part = parts[0];
+        var base64Audio = part.TryGetProperty("inlineData", out var inlineData)
+            && inlineData.TryGetProperty("data", out var dataEl)
+                ? dataEl.GetString()
+                : null;
+
+        if (string.IsNullOrWhiteSpace(base64Audio))
+            return (null, $"empty audio data in response (finishReason={finishReason ?? "none"}): {responseJson}");
+
+        var pcmBytes = Convert.FromBase64String(base64Audio);
+        var wavBytes = PcmToWav(pcmBytes, sampleRate: 24000, channels: 1, bitsPerSample: 16);
+        sw.Stop();
+
+        return (new TtsResult(
+            Success: true, AudioBytes: wavBytes, AudioContentType: "audio/wav",
+            Provider: "gemini", Voice: voice, DurationMs: sw.ElapsedMilliseconds), null);
+    }
 
     /// <summary>Returns the distinct speaker labels found in transcript order (first appearance
     /// first), capped at Gemini's 2-speaker multi-speaker limit — or null if the transcript

@@ -35,6 +35,24 @@ This is the canonical project memory document. It captures completed work, curre
 > below. Backfilling that full gap is out of scope for the entry just below — see git log and
 > `docs/reviews/` for the intervening work. This entry only records the most recent addition.
 
+**Latest addition (2026-08-20, not a numbered phase):** Prompt-based audio generation for the
+Media Library. Previously "Generate with AI" audio always treated the prompt as a literal
+transcript to read aloud verbatim. Admins can now toggle "Prompt mode" to instead supply a
+free-form generation brief (purpose / script / delivery instructions — tone, pacing, pauses), which
+the provider follows as direction rather than reading literally. `GeneratedMediaAsset` gained a
+sticky `PromptMode` flag (new migration `AddPromptModeToGeneratedMediaAsset`, carried through
+regenerate); routed through a new, separately-configurable AI Config category
+(`tts.media-generation-prompt`) so an admin can point plain read-aloud and prompt-mode generation at
+different providers/models. Gemini passes the brief straight to its TTS model with no read-aloud
+wrapper (it already accepts natural-language style direction). OpenAI has no such native mode, so
+`OpenAiTextToSpeechService.SplitPromptModeInput` parses the brief's "Script:" section out as the
+literal spoken `input` and folds everything else into the `instructions` field — which only
+`gpt-4o-mini-tts` honors, so prompt mode forces that model regardless of what's configured for
+plain mode. Qwen/Fake have no style-prompt concept and fall back to reading the whole brief aloud
+(known limitation). No exact-pause-duration guarantee (deliberately not audio-spliced — see
+conversation decision to keep this model-interpreted, not literal TTS + silence-splicing). 2,766
+unit tests + 23 integration tests (AdminGeneratedMediaEndpointTests) pass.
+
 **Latest addition (2026-08-17, not a numbered phase):** Lesson "Fix All with AI" — brings Lessons
 to parity with the existing Exercise "Fix All with AI" flow. `ILessonAiFixService` gained
 `ProposeFullFixAsync`/`ConfirmFullFixAsync`/`DiscardFullFixAsync`, mirroring

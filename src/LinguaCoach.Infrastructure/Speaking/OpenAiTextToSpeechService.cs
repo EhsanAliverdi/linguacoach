@@ -16,6 +16,14 @@ internal sealed class OpenAiTextToSpeechService : ITextToSpeechService
 {
     private const string DefaultVoice = "onyx";
     private const string DefaultModel = "tts-1";
+
+    /// <summary>The only OpenAI speech model that accepts a separate <c>instructions</c> field —
+    /// tts-1/tts-1-hd read <c>input</c> literally and have no style-steering parameter at all. Used
+    /// whenever <see cref="TextToSpeechOptions.PromptMode"/> is set, regardless of what model an
+    /// admin configured for plain read-aloud generation, since an instructions-blind model has no
+    /// way to honor a generation brief.</summary>
+    private const string PromptModeModel = "gpt-4o-mini-tts";
+
     private const string ApiUrl = "https://api.openai.com/v1/audio/speech";
 
     private readonly IConfiguration _configuration;
@@ -53,20 +61,28 @@ internal sealed class OpenAiTextToSpeechService : ITextToSpeechService
         }
 
         var voice = options.Voice ?? DefaultVoice;
-        var model = options.Model ?? DefaultModel;
+        // Prompt mode needs a model that actually reads the `instructions` field — tts-1/tts-1-hd
+        // silently ignore it, so whatever plain-mode model an admin configured is overridden here
+        // rather than producing an instructions-blind, literal read of the whole brief.
+        var model = options.PromptMode ? PromptModeModel : (options.Model ?? DefaultModel);
+        var (input, instructions) = options.PromptMode ? SplitPromptModeInput(text) : (text, null);
 
         try
         {
-            using var http = new HttpClient();
+            // See GeminiTextToSpeechService's matching Timeout comment (2026-08-20) — a long
+            // prompt-mode script (multi-pass vocabulary drill, several named pauses) can
+            // legitimately take longer to synthesize than HttpClient's 100s default.
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(4) };
             http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
             var body = JsonSerializer.Serialize(new
             {
                 model,
-                input = text,
+                input,
                 voice = voice,
+                instructions,
                 response_format = "mp3"
-            });
+            }, SerializeOmitNulls);
 
             using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
             using var response = await http.PostAsync(ApiUrl, content, ct);
@@ -114,5 +130,22 @@ internal sealed class OpenAiTextToSpeechService : ITextToSpeechService
                 DurationMs: sw.ElapsedMilliseconds,
                 FailureReason: ex.Message);
         }
+    }
+
+    private static readonly JsonSerializerOptions SerializeOmitNulls = new()
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    };
+
+    /// <summary>Splits a free-form generation brief into what OpenAI's <c>gpt-4o-mini-tts</c>
+    /// should actually speak (<c>Input</c>) vs. how it should say it (<c>Instructions</c>) — thin
+    /// wrapper over the shared <see cref="PromptModeBriefParser"/>. If no "Script:" section is
+    /// found (a plain unstructured prompt with no headers), the whole brief is used as
+    /// <c>Input</c> verbatim with no instructions — a plain sentence is exactly what a listener
+    /// should hear.</summary>
+    internal static (string Input, string? Instructions) SplitPromptModeInput(string prompt)
+    {
+        var (script, instructions) = PromptModeBriefParser.Parse(prompt);
+        return script is null ? (prompt, null) : (script, instructions);
     }
 }

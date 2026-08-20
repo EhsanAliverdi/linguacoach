@@ -30,6 +30,14 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
     private const string ManualUploadProvider = "Manual Upload";
     private const string AudioFeatureKey = "media.audio-generation";
     private const string AudioCategoryKey = "tts.media-generation";
+    // 2026-08-20 — prompt-based audio generation: SourceText is a free-form generation brief
+    // (purpose/script/delivery instructions — e.g. pacing, pauses, tone) that the provider follows
+    // as direction, rather than a literal transcript read aloud verbatim. Routed through its own
+    // AI Config category so an admin can pick a different provider/model than plain read-aloud
+    // generation without the two stepping on each other. See TextToSpeechOptions.PromptMode for
+    // how each provider interprets the brief.
+    private const string AudioPromptFeatureKey = "media.audio-generation-prompt";
+    private const string AudioPromptCategoryKey = "tts.media-generation-prompt";
     private const string ImageFeatureKey = "media.image-generation";
     private const string ImageCategoryKey = "image.media-generation";
     private const string ImageEditFeatureKey = "media.image-editing";
@@ -92,7 +100,8 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
     private async Task<GeneratedMediaAsset> GenerateAudioAsync(
         GenerateMediaRequest request, string ownerId, Guid? createdByUserId, CancellationToken ct)
     {
-        var generated = await GenerateAudioBytesAsync(request.SourceText, request.Voice, request.TargetLanguageCode, ct);
+        var generated = await GenerateAudioBytesAsync(
+            request.SourceText, request.Voice, request.TargetLanguageCode, request.PromptMode, ct);
         var extension = AudioContentTypeToExtension(generated.ContentType);
         var storageKey = _storage.GenerateKey(ownerId, StorageCategory, extension);
         await using (var ms = new MemoryStream(generated.Bytes))
@@ -104,7 +113,10 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
             GeneratedMediaType.Audio, request.SourceText, storageKey, generated.ContentType,
             generated.Provider, generated.Model, generated.Voice, generated.DurationMs,
             ToTagsJson(request.Tags), createdByUserId,
-            content: request.Content ?? request.SourceText); // audio's SourceText IS the transcript
+            // Prompt mode's SourceText is a generation brief, not a transcript — Content still
+            // needs to be authored separately (or left null) rather than defaulted to the brief.
+            content: request.Content ?? (request.PromptMode ? null : request.SourceText),
+            promptMode: request.PromptMode);
     }
 
     private async Task<GeneratedMediaAsset> GenerateImageAsync(
@@ -145,28 +157,34 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
     /// <see cref="RegenerateAsync"/> (overwrite an existing asset's file) — the actual provider
     /// call and cost logging happen exactly once regardless of caller.</summary>
     private async Task<(byte[] Bytes, string ContentType, string Provider, string? Model, string? Voice, long? DurationMs)>
-        GenerateAudioBytesAsync(string sourceText, string? voiceOverride, string? targetLanguageCode, CancellationToken ct)
+        GenerateAudioBytesAsync(
+            string sourceText, string? voiceOverride, string? targetLanguageCode, bool promptMode, CancellationToken ct)
     {
+        var featureKey = promptMode ? AudioPromptFeatureKey : AudioFeatureKey;
+        var categoryKey = promptMode ? AudioPromptCategoryKey : AudioCategoryKey;
+
         ITextToSpeechService tts;
         TextToSpeechOptions options;
         try
         {
-            (tts, options) = _ttsResolver.Resolve(AudioFeatureKey, AudioCategoryKey, targetLanguageCode ?? "en");
+            (tts, options) = _ttsResolver.Resolve(featureKey, categoryKey, targetLanguageCode ?? "en");
         }
         catch (AiConfigurationUnavailableException ex)
         {
             throw new GeneratedMediaGenerationException(
-                $"Audio generation is not configured. Ask an admin to set a provider under AI Config → Media Generation. ({ex.Message})");
+                $"Audio generation is not configured. Ask an admin to set a provider under AI Config → Media Generation{(promptMode ? " (Prompt-based)" : "")}. ({ex.Message})");
         }
 
         if (!string.IsNullOrWhiteSpace(voiceOverride))
             options = options with { Voice = voiceOverride };
+        if (promptMode)
+            options = options with { PromptMode = true };
 
         var started = DateTime.UtcNow;
         var result = await tts.GenerateSpeechAsync(sourceText, options, ct);
         var durationMs = (long)(DateTime.UtcNow - started).TotalMilliseconds;
 
-        await LogUsageAsync(AudioFeatureKey, options.Model ?? result.Voice, result.Provider, result.Success,
+        await LogUsageAsync(featureKey, options.Model ?? result.Voice, result.Provider, result.Success,
             result.FailureReason, characterCount: sourceText.Length, imageCount: 0, durationMs, ct);
 
         if (!result.Success || result.AudioBytes is null || result.AudioBytes.Length == 0)
@@ -359,7 +377,8 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         string contentType;
         if (asset.MediaType == GeneratedMediaType.Audio)
         {
-            var generated = await GenerateAudioBytesAsync(newSourceText, voiceOverride: null, targetLanguageCode: null, ct);
+            var generated = await GenerateAudioBytesAsync(
+                newSourceText, voiceOverride: null, targetLanguageCode: null, asset.PromptMode, ct);
             bytes = generated.Bytes;
             contentType = generated.ContentType;
         }
@@ -663,7 +682,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         asset.Id, asset.MediaType.ToString(), asset.SourceText, ParseTagsJson(asset.TagsJson),
         $"/api/lesson-media/{asset.StorageKey}", asset.ContentType, asset.Provider, asset.Model,
         asset.Voice, asset.DurationMs, asset.Status.ToString(), asset.CreatedAt, asset.Content,
-        asset.ManuallyReviewed);
+        asset.ManuallyReviewed, asset.PromptMode);
 
     private static string AudioContentTypeToExtension(string contentType) => contentType switch
     {

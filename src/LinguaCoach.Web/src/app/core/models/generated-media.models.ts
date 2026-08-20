@@ -14,6 +14,10 @@ export interface GenerateMediaRequestBody {
    * image depicts. Distinct from sourceText (the generation prompt): an AI image can't be
    * trusted to accurately render text/counts/order, so this is authored/verified independently. */
   content?: string | null;
+  /** Audio only. When true, sourceText is a free-form generation brief (purpose/script/delivery
+   * instructions — pacing, pauses, tone) followed as direction rather than read aloud literally.
+   * Routed through the separate "tts.media-generation-prompt" AI Config category. */
+  promptMode?: boolean;
 }
 
 /** Metadata captured for a manually-uploaded (not AI-generated) file before it's registered as a
@@ -92,4 +96,7 @@ export interface GeneratedMediaAssetDto {
   content: string | null;
   /** Admin-facing "manually reviewed" flag. Defaults false; only an explicit admin toggle sets it. */
   manuallyReviewed: boolean;
+  /** Audio only. True if sourceText is a generation brief (see GenerateMediaRequestBody.promptMode)
+   * rather than a literal transcript — sticky across regenerate. */
+  promptMode: boolean;
 }

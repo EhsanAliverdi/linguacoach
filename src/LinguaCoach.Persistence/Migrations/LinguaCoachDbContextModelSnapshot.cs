@@ -1711,6 +1711,12 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("model");
 
+                    b.Property<bool>("PromptMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("prompt_mode");
+
                     b.Property<string>("Provider")
                         .IsRequired()
                         .HasMaxLength(50)

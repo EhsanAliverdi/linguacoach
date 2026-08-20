@@ -28,7 +28,9 @@ public sealed class AdminGeneratedMediaController : ControllerBase
         try
         {
             var result = await _mediaService.GenerateAsync(
-                new GenerateMediaRequest(body.MediaType, body.SourceText, body.Tags, body.Voice, body.TargetLanguageCode, body.Content),
+                new GenerateMediaRequest(
+                    body.MediaType, body.SourceText, body.Tags, body.Voice, body.TargetLanguageCode,
+                    body.Content, body.PromptMode),
                 GetCurrentUserId(), ct);
             return Ok(result);
         }
@@ -211,7 +213,8 @@ public sealed class AdminGeneratedMediaController : ControllerBase
 
     public sealed record GenerateMediaRequestBody(
         string MediaType, string SourceText, IReadOnlyList<string>? Tags = null,
-        string? Voice = null, string? TargetLanguageCode = null, string? Content = null);
+        string? Voice = null, string? TargetLanguageCode = null, string? Content = null,
+        bool PromptMode = false);
 
     public sealed record UpdateMediaAssetRequestBody(
         string SourceText, IReadOnlyList<string>? Tags = null, string? Content = null);

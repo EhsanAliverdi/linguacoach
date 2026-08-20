@@ -176,7 +176,14 @@ public sealed record GenerateMediaRequest(
     IReadOnlyList<string>? Tags = null,
     string? Voice = null,
     string? TargetLanguageCode = null,
-    string? Content = null);
+    string? Content = null,
+    /// <summary>Audio only. When true, <see cref="SourceText"/> is treated as a free-form
+    /// generation brief (purpose/script/delivery instructions — see the example in
+    /// <c>GeneratedMediaAssetService</c>'s prompt-mode doc comment) rather than a literal
+    /// transcript to read aloud verbatim. Routed through the separate
+    /// <c>tts.media-generation-prompt</c> AI Config category so an admin can pick a different
+    /// provider/model for it than plain read-aloud generation.</summary>
+    bool PromptMode = false);
 
 public sealed record GeneratedMediaAssetDto(
     Guid Id,
@@ -192,7 +199,8 @@ public sealed record GeneratedMediaAssetDto(
     string Status,
     DateTime CreatedAt,
     string? Content = null,
-    bool ManuallyReviewed = false);
+    bool ManuallyReviewed = false,
+    bool PromptMode = false);
 
 /// <summary>Thrown when the underlying AI provider fails to generate media (bad prompt, no API
 /// key configured, provider error, etc.) — mirrors <c>LessonMediaValidationException</c>'s role

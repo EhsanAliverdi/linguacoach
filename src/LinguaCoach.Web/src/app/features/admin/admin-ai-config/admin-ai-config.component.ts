@@ -95,6 +95,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
   'tts.listening':  'Audio for learning activities. Supports openai, gemini, qwen voices.',
   'tts.placement':  'Audio for placement assessment. Anthropic has no TTS API.',
   'tts.media-generation':   'Admin-triggered "Generate with AI" audio (e.g. in the Lesson editor). Independent of the automated listening pipeline above.',
+  'tts.media-generation-prompt': 'Admin-triggered "Generate with AI" audio in Prompt mode — the prompt is a generation brief (purpose/script/delivery instructions) followed as direction, not read aloud literally. OpenAI needs gpt-4o-mini-tts (its `instructions` field); Gemini passes the brief straight to its TTS model.',
   'image.media-generation': 'Admin-triggered "Generate with AI" images (e.g. in the Lesson editor). Supports openai and gemini.',
   'video.media-generation': 'Admin-triggered "Generate with AI" videos (e.g. in the Lesson editor) and the pronunciation-sound batch pipeline. Gemini (Veo) only. Testing this category runs a real, paid generation and can take several minutes.',
 };
