@@ -504,6 +504,32 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
       onSelectionUpdate: () => this.syncSelectedImage(),
       onBlur: () => this.onTouched(),
     });
+
+    // The first click into the editor after it wasn't focused — e.g. clicking a line to place
+    // the cursor, while scrolled down a long Lesson Body — makes the contenteditable <div> gain
+    // DOM focus. Neither ProseMirror's own click handling nor the browser's native
+    // click-focuses-contenteditable behavior calls that focus with `{ preventScroll: true }` (we
+    // don't control either call site), so the browser's default "scroll the newly focused element
+    // into view" kicks in and snaps the whole page back toward the editor's top — reported
+    // 2026-08-20 as "click a line to edit, it auto-scrolls up". Neutralize it generically:
+    // remember the scroll position on mousedown, then restore it next frame if the resulting
+    // focus event moved it. Only fires on that first focusing click — once focused, later clicks
+    // to reposition the cursor don't refire `focusin` and are unaffected.
+    const host = this.editorHost.nativeElement;
+    let savedScroll: { x: number; y: number } | null = null;
+    host.addEventListener('mousedown', () => {
+      savedScroll = { x: window.scrollX, y: window.scrollY };
+    }, true);
+    host.addEventListener('focusin', () => {
+      const saved = savedScroll;
+      savedScroll = null;
+      if (!saved) return;
+      requestAnimationFrame(() => {
+        if (window.scrollX !== saved.x || window.scrollY !== saved.y) {
+          window.scrollTo(saved.x, saved.y);
+        }
+      });
+    });
   }
 
   private syncSelectedImage(): void {
