@@ -241,18 +241,23 @@ internal sealed class GeminiTextToSpeechService : ITextToSpeechService
                 + "add any spoken content beyond what they specify, do not repeat any part beyond "
                 + "what they call for, and stop the moment they say to stop.\n\n" + text;
 
-        // 2026-08-20 finding: a 3rd attempt (re-trying the framed text a second time) didn't move
-        // the needle for prompts Gemini's TTS model structurally dislikes (asking it to compose
-        // original content, or describing pause timing in prose rather than literal [pause]
-        // markers in a transcript) — those failed all 3 attempts in testing, so the extra ~30-90s
-        // of latency and a 3rd billed call bought nothing. Capped at 2: the framed attempt, then
-        // the raw prompt unwrapped — that pairing is what actually recovered real failures.
+        // 2026-08-20 finding: a 3rd attempt re-trying the SAME framed text didn't move the needle
+        // for prompts Gemini's TTS model structurally dislikes (asking it to compose original
+        // content, or describing pause timing in prose rather than literal [pause] markers in a
+        // transcript) — those failed 3/3 in testing, so a 3rd billed call bought nothing there.
+        // Capped at 2 candidate framings: the framed attempt, then the raw prompt unwrapped — that
+        // pairing is what actually recovered real content-guardrail failures. Framing is always
+        // duplicated when there's only one candidate (no separable "Script:" section) so a
+        // transient server error (see isRetryable below) still gets a second try instead of none.
         var attempts = string.Equals(framedText, text, StringComparison.Ordinal)
-            ? new[] { framedText }
+            ? new[] { framedText, framedText }
             : new[] { framedText, text };
 
+        var attemptsMade = 0;
+        string? lastErrorBody = null;
         for (var i = 0; i < attempts.Length; i++)
         {
+            attemptsMade++;
             var requestBody = new
             {
                 contents = new[] { new { parts = new[] { new { text = attempts[i] } } } },
@@ -267,7 +272,7 @@ internal sealed class GeminiTextToSpeechService : ITextToSpeechService
                 }
             };
 
-            var (result, errorBody) = await CallGenerateContentAsync(http, url, requestBody, voice, sw, ct);
+            var (result, errorBody, statusCode) = await CallGenerateContentAsync(http, url, requestBody, voice, sw, ct);
             if (result is not null)
             {
                 _logger.LogInformation(
@@ -276,32 +281,56 @@ internal sealed class GeminiTextToSpeechService : ITextToSpeechService
                 return result;
             }
 
-            _logger.LogWarning("Gemini TTS prompt-mode attempt {Attempt}/{Total} failed Body={Body}",
-                i + 1, attempts.Length, errorBody);
+            lastErrorBody = errorBody;
+            _logger.LogWarning("Gemini TTS prompt-mode attempt {Attempt}/{Total} failed Status={Status} Body={Body}",
+                i + 1, attempts.Length, statusCode, errorBody);
 
+            // Two independent reasons to retry: (1) the content-guardrail signature — Gemini's
+            // narrow TTS model non-deterministically decided this looked like a request to
+            // generate text rather than narrate — where a different framing (or even the same one
+            // again) has a real chance of landing differently; (2) any 5xx/429 — a transient
+            // server-side error Google's own message explicitly says to retry (e.g. "An internal
+            // error has occurred... Please retry", seen live 2026-08-20 on a prompt that had
+            // synthesized successfully minutes earlier with unchanged code). Anything else (4xx
+            // auth/permission/malformed-request errors) is a real, stable rejection — retrying
+            // wastes the call.
             var isSoftRefusal =
                 errorBody?.Contains("tried to generate text", StringComparison.OrdinalIgnoreCase) == true
                 || errorBody?.Contains("had no content/parts", StringComparison.OrdinalIgnoreCase) == true
                 || errorBody?.Contains("empty audio data", StringComparison.OrdinalIgnoreCase) == true;
-            if (!isSoftRefusal || i == attempts.Length - 1) break;
+            var isTransientServerError = statusCode is >= 500 or 429;
+            if ((!isSoftRefusal && !isTransientServerError) || i == attempts.Length - 1) break;
         }
 
-        return FailWith(voice, sw, $"Gemini TTS API rejected the prompt after {attempts.Length} attempt(s).");
+        return FailWith(voice, sw,
+            $"Gemini TTS API rejected the prompt after {attemptsMade} attempt(s): {Truncate(lastErrorBody)}");
     }
 
+    /// <summary>Caps a Gemini error body (which now often embeds the full response JSON — see
+    /// <see cref="CallGenerateContentAsync"/>'s soft-refusal diagnostics) to a reasonable length
+    /// before it's surfaced in a <c>FailureReason</c> that ultimately gets stored in
+    /// <c>AiUsageLog.FailureReason</c> (a <c>varchar(200)</c> column downstream — see
+    /// <c>GeneratedMediaAssetService.TruncateFailureReason</c>). Truncating here too keeps the
+    /// exception/UI-facing message itself readable rather than a wall of raw JSON.</summary>
+    private static string Truncate(string? text, int maxLength = 300) =>
+        string.IsNullOrEmpty(text) ? "(no details)" : text.Length <= maxLength ? text : text[..maxLength] + "…";
+
     /// <summary>Posts one <c>generateContent</c> call and decodes the audio response — shared by
-    /// <see cref="GeneratePromptModeAsync"/>'s retry loop. Returns <c>(Result, null)</c> on success
-    /// or <c>(null, errorBody)</c> on any failure (never throws for a non-2xx response — those are
-    /// reported back to the caller, which decides whether to retry).</summary>
-    private static async Task<(TtsResult? Result, string? ErrorBody)> CallGenerateContentAsync(
+    /// <see cref="GeneratePromptModeAsync"/>'s retry loop. Returns <c>(Result, null, status)</c> on
+    /// success or <c>(null, errorBody, status)</c> on any failure (never throws for a non-2xx
+    /// response — those are reported back to the caller, which decides whether to retry, using
+    /// <c>StatusCode</c> to recognize transient server errors that <c>ErrorBody</c>'s content-based
+    /// signatures wouldn't catch).</summary>
+    private static async Task<(TtsResult? Result, string? ErrorBody, int StatusCode)> CallGenerateContentAsync(
         HttpClient http, string url, object requestBody, string voice, Stopwatch sw, CancellationToken ct)
     {
         var json = JsonSerializer.Serialize(requestBody);
         using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         using var response = await http.PostAsync(url, content, ct);
+        var statusCode = (int)response.StatusCode;
 
         if (!response.IsSuccessStatusCode)
-            return (null, await response.Content.ReadAsStringAsync(ct));
+            return (null, await response.Content.ReadAsStringAsync(ct), statusCode);
 
         var responseJson = await response.Content.ReadAsStringAsync(ct);
         using var doc = JsonDocument.Parse(responseJson);
@@ -317,7 +346,7 @@ internal sealed class GeminiTextToSpeechService : ITextToSpeechService
         if (!doc.RootElement.TryGetProperty("candidates", out var candidates)
             || candidates.GetArrayLength() == 0)
         {
-            return (null, $"no candidates in response: {responseJson}");
+            return (null, $"no candidates in response: {responseJson}", statusCode);
         }
 
         var candidate = candidates[0];
@@ -327,7 +356,7 @@ internal sealed class GeminiTextToSpeechService : ITextToSpeechService
             || !candidateContent.TryGetProperty("parts", out var parts)
             || parts.GetArrayLength() == 0)
         {
-            return (null, $"candidate had no content/parts (finishReason={finishReason ?? "none"}): {responseJson}");
+            return (null, $"candidate had no content/parts (finishReason={finishReason ?? "none"}): {responseJson}", statusCode);
         }
 
         var part = parts[0];
@@ -337,7 +366,7 @@ internal sealed class GeminiTextToSpeechService : ITextToSpeechService
                 : null;
 
         if (string.IsNullOrWhiteSpace(base64Audio))
-            return (null, $"empty audio data in response (finishReason={finishReason ?? "none"}): {responseJson}");
+            return (null, $"empty audio data in response (finishReason={finishReason ?? "none"}): {responseJson}", statusCode);
 
         var pcmBytes = Convert.FromBase64String(base64Audio);
         var wavBytes = PcmToWav(pcmBytes, sampleRate: 24000, channels: 1, bitsPerSample: 16);
@@ -345,7 +374,7 @@ internal sealed class GeminiTextToSpeechService : ITextToSpeechService
 
         return (new TtsResult(
             Success: true, AudioBytes: wavBytes, AudioContentType: "audio/wav",
-            Provider: "gemini", Voice: voice, DurationMs: sw.ElapsedMilliseconds), null);
+            Provider: "gemini", Voice: voice, DurationMs: sw.ElapsedMilliseconds), null, statusCode);
     }
 
     /// <summary>Returns the distinct speaker labels found in transcript order (first appearance
