@@ -1,0 +1,75 @@
+<!-- Full-viewport overlay — the host renders this component with an @if, so there is no separate
+     "open" flag here; the component existing at all means it's open. Cancel/Save are the only
+     ways out, mirroring AdminMediaEditorComponent's Photopea/chat panels (no close-on-outside-
+     click, so a stray click never discards in-progress, unsaved edits). -->
+<div class="sp-adm-audio-editor-backdrop">
+  <div class="sp-adm-audio-editor-panel">
+    <div class="sp-adm-audio-editor-toolbar">
+      <span class="sp-admin-section-sub" style="font-weight:600;">Audio editor</span>
+      <div style="display:flex; gap:8px;">
+        <sp-admin-button variant="primary" appearance="solid" [loading]="saving()" [disabled]="saving() || !dirty() || loading()"
+          (clicked)="saveChanges()">
+          Save changes (replaces this file)
+        </sp-admin-button>
+        <sp-admin-button variant="neutral" appearance="outline" [disabled]="saving()" (clicked)="cancel()">
+          Cancel
+        </sp-admin-button>
+      </div>
+    </div>
+
+    @if (loadError()) { <sp-admin-alert variant="error">{{ loadError() }}</sp-admin-alert> }
+    @if (saveError()) { <sp-admin-alert variant="error">{{ saveError() }}</sp-admin-alert> }
+
+    @if (loading()) {
+      <p class="sp-admin-hint">Loading audio…</p>
+    } @else {
+      <div #waveformHost class="sp-adm-audio-editor-waveform"></div>
+
+      <div class="sp-adm-audio-editor-transport">
+        <button type="button" class="sp-adm-audio-editor-play" (click)="togglePlay()">
+          {{ playing() ? '⏸ Pause' : '▶ Play' }}
+        </button>
+        <span class="sp-admin-hint">{{ duration() | number:'1.1-1' }}s total</span>
+        <span class="sp-admin-hint">{{ selectionLabel }}</span>
+      </div>
+
+      <div class="sp-adm-audio-editor-controls">
+        <div class="sp-adm-audio-editor-group">
+          <sp-admin-button variant="primary" appearance="outline" size="sm" [disabled]="!hasSelection()" (clicked)="trimToSelection()">
+            Trim to selection
+          </sp-admin-button>
+          <sp-admin-button variant="secondary" appearance="outline" size="sm" [disabled]="!hasSelection()" (clicked)="deleteSelection()">
+            Delete selection
+          </sp-admin-button>
+        </div>
+
+        <div class="sp-adm-audio-editor-group">
+          <label class="sp-adm-audio-editor-field">
+            Fade in (s)
+            <input type="number" min="0" step="0.1" [(ngModel)]="fadeInSec" />
+          </label>
+          <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="applyFadeIn()">Apply fade in</sp-admin-button>
+
+          <label class="sp-adm-audio-editor-field">
+            Fade out (s)
+            <input type="number" min="0" step="0.1" [(ngModel)]="fadeOutSec" />
+          </label>
+          <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="applyFadeOut()">Apply fade out</sp-admin-button>
+        </div>
+
+        <div class="sp-adm-audio-editor-group">
+          <label class="sp-adm-audio-editor-field">
+            Volume (%)
+            <input type="number" min="0" max="300" step="5" [(ngModel)]="volumePercent" />
+          </label>
+          <sp-admin-button variant="neutral" appearance="outline" size="sm" (clicked)="applyVolume()">Apply volume</sp-admin-button>
+        </div>
+
+        <div class="sp-adm-audio-editor-group">
+          <sp-admin-button variant="neutral" appearance="outline" size="sm" [disabled]="!canUndo()" (clicked)="undo()">↺ Undo</sp-admin-button>
+          <sp-admin-button variant="neutral" appearance="outline" size="sm" [disabled]="!dirty()" (clicked)="resetToOriginal()">Reset to original</sp-admin-button>
+        </div>
+      </div>
+    }
+  </div>
+</div>

@@ -378,6 +378,17 @@ const TabHandling = Extension.create({
     .sp-adm-richtext-content ::ng-deep .sp-rt-video-node:hover .sp-rt-img-handle,
     .sp-adm-richtext-content ::ng-deep .sp-rt-video-node--selected .sp-rt-img-handle { display: block; }
 
+    /* Live editing view of an inserted audio clip — rendered by AudioEmbed's NodeView
+       (rich-text-media-nodes.ts). Reuses .sp-rt-img-toolbar/.sp-rt-img-toolbar-btn's styling
+       (defined above for images) for the hover Edit/Remove buttons — just re-anchored to this
+       wrapper via its own hover/selected rules, since those buttons are otherwise only shown
+       under a hovered/selected .sp-rt-img-node. */
+    .sp-adm-richtext-content ::ng-deep .sp-rt-audio-node { position: relative; display: block; max-width: 100%; margin: 6px 0; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-audio-node audio { display: block; width: 100%; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-audio-node--selected audio { outline: 2px solid var(--sp-admin-primary, #5B4BE8); outline-offset: 2px; border-radius: 6px; }
+    .sp-adm-richtext-content ::ng-deep .sp-rt-audio-node:hover .sp-rt-img-toolbar,
+    .sp-adm-richtext-content ::ng-deep .sp-rt-audio-node--selected .sp-rt-img-toolbar { display: flex; }
+
     /* Task list checkboxes (@tiptap/extension-task-list + -task-item). */
     .sp-adm-richtext-content ::ng-deep ul[data-type="taskList"] { list-style: none; padding-left: 4px; margin: 0 0 8px; }
     .sp-adm-richtext-content ::ng-deep ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 6px; }
@@ -430,6 +441,9 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
    *  unconditionally onto every image node (see AtomImage.addOptions in
    *  rich-text-media-nodes.ts); a host with no listener simply never observes the emission. */
   @Output() editImage = new EventEmitter<string>();
+  /** Same as `editImage`, for an embedded audio clip's toolbar "Edit" button — see
+   *  AudioEmbed.addOptions in rich-text-media-nodes.ts. */
+  @Output() editAudio = new EventEmitter<string>();
 
   @ViewChild('editorHost', { static: true }) private editorHost!: ElementRef<HTMLDivElement>;
 
@@ -471,7 +485,9 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
       extensions: [
         StarterKit.configure({ link: { openOnClick: false }, codeBlock: false }),
         CodeBlockLowlight.configure({ lowlight: createLowlight(common) }),
-        AtomImage.configure({ onEditRequest: (src: string) => this.editImage.emit(src) }), AudioEmbed, VideoEmbed,
+        AtomImage.configure({ onEditRequest: (src: string) => this.editImage.emit(src) }),
+        AudioEmbed.configure({ onEditRequest: (src: string) => this.editAudio.emit(src) }),
+        VideoEmbed,
         Table.configure({ resizable: true }), TableRow, TableHeader, TableCell,
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
         TextStyle, Color, Highlight.configure({ multicolor: true }),
@@ -789,6 +805,25 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
         const img = dom instanceof HTMLImageElement ? dom : (dom as HTMLElement | null)?.querySelector?.('img');
         if (img instanceof HTMLImageElement) {
           img.src = `${src}${src.includes('?') ? '&' : '?'}v=${bust}`;
+        }
+      }
+      return true;
+    });
+  }
+
+  /** Same purpose as refreshImage() above, for an embedded audio clip after sp-admin-audio-editor
+   *  saves — replace-file keeps the same URL, so bust the *live* `<audio src>` element's cache
+   *  without touching the node's own saved attrs. */
+  refreshAudio(src: string): void {
+    const editor = this.editor;
+    if (!editor) return;
+    const bust = Date.now();
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'audioEmbed' && node.attrs['src'] === src) {
+        const dom = editor.view.nodeDOM(pos);
+        const audio = dom instanceof HTMLAudioElement ? dom : (dom as HTMLElement | null)?.querySelector?.('audio');
+        if (audio instanceof HTMLAudioElement) {
+          audio.src = `${src}${src.includes('?') ? '&' : '?'}v=${bust}`;
         }
       }
       return true;

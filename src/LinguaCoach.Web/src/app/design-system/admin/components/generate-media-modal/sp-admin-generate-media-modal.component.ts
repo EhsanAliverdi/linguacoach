@@ -9,6 +9,7 @@ import { SpAdminAlertComponent } from '../alert/sp-admin-alert.component';
 import { SpAdminFormFieldComponent } from '../form-field/sp-admin-form-field.component';
 import { SpAdminInputComponent } from '../input/sp-admin-input.component';
 import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.component';
+import { SpAdminAudioEditorComponent } from '../audio-editor/sp-admin-audio-editor.component';
 
 /**
  * Reusable "Generate with AI" flow: an admin types a text prompt/script, generates an
@@ -30,6 +31,7 @@ import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.componen
     SpAdminFormFieldComponent,
     SpAdminInputComponent,
     SpAdminTextareaComponent,
+    SpAdminAudioEditorComponent,
   ],
   template: `
     <sp-admin-modal
@@ -37,6 +39,7 @@ import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.componen
       [title]="modalTitle"
       subtitle="Preview before deciding whether to attach it."
       variant="form"
+      size="2xl"
       (closed)="onClose()"
     >
       <div class="sp-admin-form-stack">
@@ -87,7 +90,10 @@ import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.componen
             } @else if (mediaType === 'Video') {
               <video [src]="result.url" controls style="max-width:100%;border-radius:12px;display:block"></video>
             } @else {
-              <audio [src]="result.url" controls style="width:100%"></audio>
+              <audio [src]="displayAudioUrl" controls style="width:100%"></audio>
+              <sp-admin-button variant="secondary" appearance="outline" size="sm" (clicked)="openAudioEditor()">
+                ✂️ Edit audio
+              </sp-admin-button>
             }
             <span class="sp-admin-hint">{{ result.provider }}{{ result.model ? ' · ' + result.model : '' }}</span>
           </div>
@@ -103,6 +109,10 @@ import { SpAdminTextareaComponent } from '../textarea/sp-admin-textarea.componen
         }
       </div>
     </sp-admin-modal>
+
+    @if (showAudioEditor && result) {
+      <sp-admin-audio-editor [assetId]="result.id" (saved)="onAudioEditorSaved($event)" (closeRequested)="closeAudioEditor()" />
+    }
   `,
 })
 export class SpAdminGenerateMediaModalComponent {
@@ -118,6 +128,33 @@ export class SpAdminGenerateMediaModalComponent {
   generating = false;
   error = '';
   result: GeneratedMediaAssetDto | null = null;
+
+  // ── Edit audio before attaching (2026-08-21) — sp-admin-audio-editor edits the just-generated
+  // (already-persisted-but-unattached) asset in place via the same replace-file endpoint every
+  // other editor here uses; the returned asset (same id, same url, new bytes) replaces `result`
+  // so "Attach" picks up the edited version. Cache-bust the preview <audio> the same way
+  // AdminMediaEditorComponent.displayUrl() does — replace-file keeps the URL identical, so the
+  // browser has no other signal the bytes changed.
+  showAudioEditor = false;
+  private audioCacheBustToken = Date.now();
+
+  get displayAudioUrl(): string {
+    return this.result ? `${this.result.url}?v=${this.audioCacheBustToken}` : '';
+  }
+
+  openAudioEditor(): void {
+    if (!this.result) return;
+    this.showAudioEditor = true;
+  }
+
+  closeAudioEditor(): void {
+    this.showAudioEditor = false;
+  }
+
+  onAudioEditorSaved(asset: GeneratedMediaAssetDto): void {
+    this.result = asset;
+    this.audioCacheBustToken = Date.now();
+  }
 
   constructor(private mediaSvc: AdminGeneratedMediaService) {}
 
@@ -166,6 +203,7 @@ export class SpAdminGenerateMediaModalComponent {
   tryAgain(): void {
     this.result = null;
     this.error = '';
+    this.showAudioEditor = false;
   }
 
   attach(): void {
@@ -189,5 +227,6 @@ export class SpAdminGenerateMediaModalComponent {
     this.generating = false;
     this.error = '';
     this.result = null;
+    this.showAudioEditor = false;
   }
 }

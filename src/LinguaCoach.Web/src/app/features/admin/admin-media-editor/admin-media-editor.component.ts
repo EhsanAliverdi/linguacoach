@@ -15,6 +15,7 @@ import {
   SpAdminLoadingStateComponent,
   SpAdminPageBodyComponent,
   SpAdminPageHeaderComponent,
+  SpAdminAudioEditorComponent,
   SpAdminSectionHeaderComponent,
   SpAdminTextareaComponent,
   SpAdminToggleComponent,
@@ -41,7 +42,7 @@ interface ChatDisplayTurn {
   standalone: true,
   imports: [
     CommonModule, FormsModule, RouterLink,
-    SpAdminAlertComponent, SpAdminBadgeComponent, SpAdminButtonComponent, SpAdminCardComponent,
+    SpAdminAlertComponent, SpAdminAudioEditorComponent, SpAdminBadgeComponent, SpAdminButtonComponent, SpAdminCardComponent,
     SpAdminErrorStateComponent, SpAdminFileInputComponent, SpAdminFormFieldComponent, SpAdminInputComponent,
     SpAdminLoadingStateComponent, SpAdminPageBodyComponent, SpAdminPageHeaderComponent,
     SpAdminSectionHeaderComponent, SpAdminTextareaComponent, SpAdminToggleComponent,
@@ -118,6 +119,25 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
   chatSending = signal(false);
   chatError = signal('');
   acceptingChatImage = signal(false);
+
+  // ── Audio editor (sp-admin-audio-editor) — trim/delete-selection/fade/volume, self-contained
+  // (fetches its own asset, saves via the same replace-file endpoint every other "replace" path
+  // here uses). See design-system/admin/components/audio-editor for the reusable component.
+  showAudioEditor = signal(false);
+
+  openAudioEditor(): void {
+    const current = this.asset();
+    if (!current || current.mediaType !== 'Audio') return;
+    this.showAudioEditor.set(true);
+  }
+
+  closeAudioEditor(): void {
+    this.showAudioEditor.set(false);
+  }
+
+  onAudioEditorSaved(asset: GeneratedMediaAssetDto): void {
+    this.applyAsset(asset);
+  }
 
   constructor(
     private route: ActivatedRoute,

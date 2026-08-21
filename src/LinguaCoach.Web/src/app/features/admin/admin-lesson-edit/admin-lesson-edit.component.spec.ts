@@ -268,6 +268,58 @@ describe('AdminLessonEditComponent', () => {
     });
   });
 
+  // ── Same backward-compat flow, for the "Edit audio" toolbar button (sp-admin-audio-editor) —
+  // openRegisterExisting's `kind` param decides which of editingImageAssetId/editingAudioAssetId
+  // gets the resolved/registered asset id.
+  describe('onEditAudio backward compatibility', () => {
+    let httpMock: HttpTestingController;
+    const src = '/api/lesson-media/lesson-media/legacy/old.mp3';
+
+    beforeEach(async () => {
+      await setup();
+      httpMock = TestBed.inject(HttpTestingController);
+    });
+
+    afterEach(() => httpMock.verify());
+
+    it('opens the register-existing prompt when the embed has no Media Library entry (404)', () => {
+      component.onEditAudio(src);
+      httpMock.expectOne(r => r.url === `${environment.apiUrl}/admin/generated-media/by-url`)
+        .flush({ error: 'Not found' }, { status: 404, statusText: 'Not Found' });
+
+      expect(component.registerExistingOpen()).toBeTrue();
+      expect(component.registerExistingSrc()).toBe(src);
+      expect(component.audioEditorLoadError()).toBe('');
+    });
+
+    it('shows the plain error for a non-404 failure instead of the register prompt', () => {
+      component.onEditAudio(src);
+      httpMock.expectOne(r => r.url === `${environment.apiUrl}/admin/generated-media/by-url`)
+        .flush({ error: 'Server exploded.' }, { status: 500, statusText: 'Server Error' });
+
+      expect(component.registerExistingOpen()).toBeFalse();
+      expect(component.audioEditorLoadError()).toBe('Server exploded.');
+    });
+
+    it('submitRegisterExisting registers the file and opens the audio editor with the returned asset', () => {
+      component.openRegisterExisting(src, 'audio');
+      component.registerExistingSourceText = 'A legacy narration clip.';
+
+      component.submitRegisterExisting();
+
+      const req = httpMock.expectOne(`${environment.apiUrl}/admin/generated-media/register-existing`);
+      req.flush({
+        id: 'asset-2', mediaType: 'Audio', sourceText: 'A legacy narration clip.', tags: [],
+        url: src, contentType: 'audio/mpeg', provider: 'Manual Upload', model: null, voice: null,
+        durationMs: null, status: 'Attached', createdAt: '2026-08-19T00:00:00Z', content: null, manuallyReviewed: false,
+      });
+
+      expect(component.registerExistingOpen()).toBeFalse();
+      expect(component.editingAudioAssetId()).toBe('asset-2');
+      expect(component.editingImageAssetId()).toBeNull();
+    });
+  });
+
   // ── Pronunciation sound video actions (2026-08-19): a freshly-added-and-saved sound had no way
   // to attach a video except waiting for AI generation, and an already-Generated line had no way
   // to replace or delete its video at all. ─────────────────────────────────────────────────────

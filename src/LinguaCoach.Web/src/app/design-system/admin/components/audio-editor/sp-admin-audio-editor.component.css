@@ -1,0 +1,99 @@
+.sp-adm-audio-editor-backdrop {
+  position: fixed;
+  inset: 0;
+  /* Above sp-admin-modal's own z-[99999] panel (Tailwind arbitrary value) — this editor is opened
+     from inside sp-admin-generate-media-modal (a sibling of that modal's fixed elements, since
+     position:fixed escapes normal DOM nesting for stacking purposes), so it must outrank it or it
+     paints underneath the still-open modal, invisible/unreachable. */
+  z-index: 100000;
+  background: rgba(15, 15, 20, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.sp-adm-audio-editor-panel {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Full-viewport, same treatment as AdminMediaEditorComponent's Photopea canvas
+     (.sp-media-editor-panel--photopea) — this is the "full editor" surface, not a small popover. */
+  width: 96vw;
+  height: 92vh;
+  overflow: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+}
+
+.sp-adm-audio-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sp-adm-audio-editor-waveform {
+  border: 1px solid var(--sp-admin-border, #ECE9F5);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--sp-admin-surface-subtle, #FBFAFE);
+  /* A fixed height, not flex/auto-sizing — wavesurfer measures its container's box at creation
+     time to size its internal canvas, and a `flex:1; align-items:center` container (tried first)
+     resolves to a zero/near-zero cross-size on that first measurement, so the canvas draws blank
+     (duration/decoding still succeed since those don't depend on layout, which is why the bug only
+     ever showed as "no waveform bars", never a load failure). Block layout with an explicit height
+     sidesteps that race entirely. */
+  height: 320px;
+}
+
+.sp-adm-audio-editor-transport {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.sp-adm-audio-editor-play {
+  border: 1px solid var(--sp-admin-border, #ECE9F5);
+  background: var(--sp-admin-primary-bg, rgba(91, 75, 232, .1));
+  color: var(--sp-admin-primary, #5B4BE8);
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sp-adm-audio-editor-play:hover { background: var(--sp-admin-primary-bg, rgba(91, 75, 232, .18)); }
+
+.sp-adm-audio-editor-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--sp-admin-border, #ECE9F5);
+  padding-top: 12px;
+}
+
+.sp-adm-audio-editor-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sp-adm-audio-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--sp-admin-text-muted, #8B85A0);
+}
+.sp-adm-audio-editor-field input {
+  border: 1px solid var(--sp-admin-border, #ECE9F5);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12.5px;
+  width: 80px;
+}

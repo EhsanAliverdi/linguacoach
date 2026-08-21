@@ -63,9 +63,11 @@
         <sp-admin-form-field label="Title" [required]="true">
           <sp-admin-input [(ngModel)]="title" name="title" />
         </sp-admin-form-field>
-        <sp-admin-form-field label="Body" [required]="true" hint="Use the Image button in the toolbar to add photos, diagrams, or a cover image inline. Hover an inserted image and click ✏️ to open the full image editor.">
+        <sp-admin-form-field label="Body" [required]="true" hint="Use the Media button in the toolbar to add photos or audio inline. Hover an inserted image/audio clip and click ✏️/✂️ to open its editor.">
           @if (imageEditorLoadError()) { <sp-admin-alert variant="error">{{ imageEditorLoadError() }}</sp-admin-alert> }
-          <sp-admin-rich-text #bodyEditor [(ngModel)]="body" [uploadMedia]="uploadMedia" (editImage)="onEditImage($event)" />
+          @if (audioEditorLoadError()) { <sp-admin-alert variant="error">{{ audioEditorLoadError() }}</sp-admin-alert> }
+          <sp-admin-rich-text #bodyEditor [(ngModel)]="body" [uploadMedia]="uploadMedia"
+            (editImage)="onEditImage($event)" (editAudio)="onEditAudio($event)" />
         </sp-admin-form-field>
       </div>
     </sp-admin-card>
@@ -228,6 +230,12 @@
     <app-admin-media-editor [embeddedAssetId]="assetId" (closeRequested)="closeImageEditor()" />
   }
 </sp-admin-modal>
+
+<!-- ── Edit embedded audio: sp-admin-audio-editor (trim/delete-selection/fade/volume) — no modal
+     wrapper needed, the component owns its own full-viewport backdrop already. ────────────────── -->
+@if (editingAudioAssetId(); as audioAssetId) {
+  <sp-admin-audio-editor [assetId]="audioAssetId" (closeRequested)="closeAudioEditor()" />
+}
 
 <!-- ── Backward compatibility: register a pre-Media-Library image/audio/video embed on the spot,
      instead of "Edit image" being a dead end for anything uploaded before 2026-08-19. Same fields

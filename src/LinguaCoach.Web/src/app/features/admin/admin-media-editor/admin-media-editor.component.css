@@ -1,7 +1,12 @@
 .sp-media-editor-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  /* Above sp-admin-modal's own z-[99999] panel (Tailwind arbitrary value) — this component is
+     itself opened inside a sp-admin-modal when embedded from the Lesson editor
+     ([embeddedAssetId]), so Photopea/chat's own backdrop must outrank the wrapping modal or it
+     paints underneath it, invisible/unreachable (same class of bug as sp-admin-audio-editor's
+     identical fix). */
+  z-index: 100000;
   background: rgba(15, 15, 20, 0.65);
   display: flex;
   align-items: center;

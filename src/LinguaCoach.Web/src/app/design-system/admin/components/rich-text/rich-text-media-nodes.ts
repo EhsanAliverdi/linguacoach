@@ -223,6 +223,13 @@ export const AtomImage = Image.extend<AtomImageOptions>({
   },
 });
 
+export interface AudioEmbedOptions {
+  /** Callback invoked with an embedded audio's `src` when its toolbar's "Edit" button is
+   *  clicked — same convention as AtomImageOptions.onEditRequest above. Null (the default) means
+   *  no Edit button renders at all. */
+  onEditRequest: ((src: string) => void) | null;
+}
+
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
     audioEmbed: {
@@ -234,11 +241,17 @@ declare module '@tiptap/core' {
   }
 }
 
-export const AudioEmbed = Node.create({
+export const AudioEmbed = Node.create<AudioEmbedOptions>({
   name: 'audioEmbed',
   group: 'block',
   atom: true,
-  draggable: true,
+  // A draggable root would let the browser's native drag-and-drop steal the initial mousedown
+  // meant for the toolbar's Edit/Remove buttons below — see AtomImage's identical comment above.
+  draggable: false,
+
+  addOptions(): AudioEmbedOptions {
+    return { onEditRequest: null };
+  },
 
   addAttributes() {
     return { src: { default: null } };
@@ -268,6 +281,63 @@ export const AudioEmbed = Node.create({
         options =>
         ({ commands }) =>
           commands.insertContent({ type: this.name, attrs: options }),
+    };
+  },
+
+  // Mirrors AtomImage's NodeView above (same doc comment applies: only governs the live-editing
+  // look/behavior, save/export goes through renderHTML above unaffected). Wraps the <audio> in the
+  // same <figure class="lesson-media"> shape renderHTML exports, plus a small hover toolbar with
+  // an "Edit" button (opens sp-admin-audio-editor via the host's onEditRequest) and a "remove" button.
+  addNodeView() {
+    return ({ node, editor, getPos }: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+      const wrapper = document.createElement('figure');
+      wrapper.className = 'lesson-media sp-rt-audio-node';
+
+      const audio = document.createElement('audio');
+      audio.src = node.attrs['src'];
+      audio.controls = true;
+      wrapper.appendChild(audio);
+
+      const toolbar = document.createElement('span');
+      toolbar.className = 'sp-rt-img-toolbar';
+      toolbar.contentEditable = 'false';
+
+      const onEditRequest = (this as any).options?.onEditRequest as ((src: string) => void) | null; // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (onEditRequest) {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'sp-rt-img-toolbar-btn';
+        editBtn.textContent = '✂️';
+        editBtn.title = 'Edit audio';
+        editBtn.addEventListener('mousedown', e => e.preventDefault());
+        editBtn.addEventListener('click', () => onEditRequest(node.attrs['src']));
+        toolbar.appendChild(editBtn);
+      }
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'sp-rt-img-toolbar-btn';
+      removeBtn.textContent = '✕';
+      removeBtn.title = 'Remove audio';
+      removeBtn.addEventListener('mousedown', e => e.preventDefault());
+      removeBtn.addEventListener('click', () => {
+        const pos = typeof getPos === 'function' ? getPos() : null;
+        if (pos == null) return;
+        editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run();
+      });
+      toolbar.appendChild(removeBtn);
+      wrapper.appendChild(toolbar);
+
+      return {
+        dom: wrapper,
+        selectNode: () => wrapper.classList.add('sp-rt-audio-node--selected'),
+        deselectNode: () => wrapper.classList.remove('sp-rt-audio-node--selected'),
+        update: (updatedNode: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+          if (updatedNode.type.name !== 'audioEmbed') return false;
+          audio.src = updatedNode.attrs['src'];
+          return true;
+        },
+      };
     };
   },
 });

@@ -36,6 +36,9 @@
           <video [src]="displayUrl(media)" controls style="max-width:100%; max-height:520px; border-radius:8px;"></video>
           } @else {
           <audio [src]="displayUrl(media)" controls style="width:100%;"></audio>
+          <sp-admin-button variant="primary" appearance="outline" (clicked)="openAudioEditor()">
+            ✂️ Open audio editor
+          </sp-admin-button>
           }
         </div>
       </sp-admin-card>
@@ -239,6 +242,10 @@
       </div>
     </div>
   </div>
+  }
+
+  @if (showAudioEditor()) {
+  <sp-admin-audio-editor [assetId]="id" (saved)="onAudioEditorSaved($event)" (closeRequested)="closeAudioEditor()" />
   }
 
   } @else if (loading()) {

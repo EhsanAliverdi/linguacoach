@@ -9,6 +9,7 @@ import { SpAdminRichTextMediaMeta } from '../../../core/models/generated-media.m
 import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal, TargetSoundDto, LessonPronunciationVideoDto } from '../../../core/models/admin-lesson.models';
 import {
   SpAdminAlertComponent,
+  SpAdminAudioEditorComponent,
   SpAdminBadgeComponent,
   SpAdminButtonComponent,
   SpAdminCardComponent,
@@ -62,6 +63,7 @@ function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewF
     CommonModule,
     FormsModule,
     SpAdminAlertComponent,
+    SpAdminAudioEditorComponent,
     SpAdminBadgeComponent,
     SpAdminButtonComponent,
     SpAdminCardComponent,
@@ -162,6 +164,15 @@ export class AdminLessonEditComponent implements OnInit {
   private editingImageSrc: string | null = null;
   @ViewChild('bodyEditor') private bodyEditor?: SpAdminRichTextComponent;
 
+  // ── Edit embedded audio (2026-08-21) — same idea as the image editor above, opening
+  // sp-admin-audio-editor (trim / delete-selection / fade / volume) instead of the full media
+  // editor's Photopea canvas, since audio has no equivalent "canvas" surface. Shares the same
+  // register-existing backward-compat flow below (registerExistingKind picks which of these two
+  // gets the resolved/registered asset id).
+  editingAudioAssetId = signal<string | null>(null);
+  audioEditorLoadError = signal('');
+  private editingAudioSrc: string | null = null;
+
   // ── Backward compatibility (2026-08-19) — an image/audio/video embedded before manual uploads
   // started auto-registering into the Media Library (see AdminLessonController.UploadMedia's
   // 2026-08-19 doc comment) has no GeneratedMediaAsset row, so onEditImage's getByUrl() 404s. That
@@ -177,6 +188,7 @@ export class AdminLessonEditComponent implements OnInit {
   registerExistingContent = '';
   registeringExisting = signal(false);
   registerExistingError = signal('');
+  private registerExistingKind: 'image' | 'audio' = 'image';
 
   onEditImage(src: string): void {
     this.imageEditorLoadError.set('');
@@ -185,7 +197,7 @@ export class AdminLessonEditComponent implements OnInit {
       next: asset => this.editingImageAssetId.set(asset.id),
       error: err => {
         if (err?.status === 404) {
-          this.openRegisterExisting(src);
+          this.openRegisterExisting(src, 'image');
         } else {
           this.imageEditorLoadError.set(err?.error?.error ?? 'Failed to open the image editor.');
         }
@@ -200,7 +212,30 @@ export class AdminLessonEditComponent implements OnInit {
     this.editingImageSrc = null;
   }
 
-  openRegisterExisting(src: string): void {
+  onEditAudio(src: string): void {
+    this.audioEditorLoadError.set('');
+    this.editingAudioSrc = src;
+    this.mediaSvc.getByUrl(src).subscribe({
+      next: asset => this.editingAudioAssetId.set(asset.id),
+      error: err => {
+        if (err?.status === 404) {
+          this.openRegisterExisting(src, 'audio');
+        } else {
+          this.audioEditorLoadError.set(err?.error?.error ?? 'Failed to open the audio editor.');
+        }
+      },
+    });
+  }
+  closeAudioEditor(): void {
+    this.editingAudioAssetId.set(null);
+    // Same reasoning as closeImageEditor() — replace-file keeps the same URL, so bust the live
+    // <audio src> unconditionally rather than tracking whether a save actually happened.
+    if (this.editingAudioSrc) this.bodyEditor?.refreshAudio(this.editingAudioSrc);
+    this.editingAudioSrc = null;
+  }
+
+  openRegisterExisting(src: string, kind: 'image' | 'audio' = 'image'): void {
+    this.registerExistingKind = kind;
     this.registerExistingSrc.set(src);
     this.registerExistingSourceText = '';
     this.registerExistingTags = '';
@@ -231,11 +266,12 @@ export class AdminLessonEditComponent implements OnInit {
         this.registeringExisting.set(false);
         this.registerExistingOpen.set(false);
         this.registerExistingSrc.set(null);
-        this.editingImageAssetId.set(asset.id);
+        if (this.registerExistingKind === 'audio') this.editingAudioAssetId.set(asset.id);
+        else this.editingImageAssetId.set(asset.id);
       },
       error: err => {
         this.registeringExisting.set(false);
-        this.registerExistingError.set(err?.error?.error ?? 'Failed to register this image.');
+        this.registerExistingError.set(err?.error?.error ?? 'Failed to register this file.');
       },
     });
   }

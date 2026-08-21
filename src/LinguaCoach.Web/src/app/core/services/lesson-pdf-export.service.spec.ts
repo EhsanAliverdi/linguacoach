@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { PDFDocument } from 'pdf-lib';
 import { LessonPdfExportService } from './lesson-pdf-export.service';
 import { LessonDto, LessonLinkedExerciseDto } from '../models/admin-lesson.models';
 
@@ -176,6 +177,89 @@ describe('LessonPdfExportService', () => {
 
     const lesson = baseLesson({
       body: '<p>Some text.</p><figure class="lesson-media"><video controls src="/api/lesson-media/missing.mp4"></video></figure>',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+  });
+
+  // Regression: AtomImage (rich-text-media-nodes.ts) only wraps an image in <figure> when it has
+  // a caption — an image inserted without one saves as a bare block-level <img>, which the parser
+  // used to silently drop entirely (no placeholder, no error) since it only recognized images
+  // inside a <figure>.
+  it('embeds a bare <img> with no caption/figure wrapper — not silently dropped', async () => {
+    const fetchSpy = spyOn(window, 'fetch').and.resolveTo({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(base64ToArrayBuffer(ONE_PIXEL_PNG_BASE64)),
+    } as Response);
+
+    const lesson = baseLesson({
+      body: '<p>Some text.</p><img src="/api/lesson-media/bare.png" alt="" />',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+    expect(fetchSpy).toHaveBeenCalledWith('/api/lesson-media/bare.png');
+  });
+
+  it('attaches a bare <video> with no figure wrapper (pre-figure-fix content)', async () => {
+    const fetchSpy = spyOn(window, 'fetch').and.resolveTo({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(10)),
+    } as Response);
+
+    const lesson = baseLesson({
+      body: '<video controls src="/api/lesson-media/bare.mp4"></video>',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+    expect(fetchSpy).toHaveBeenCalledWith('/api/lesson-media/bare.mp4');
+  });
+
+  // Regression: both AI image providers (GeminiImageGenerationService, OpenAiImageGenerationService)
+  // always return image/png bytes regardless of the media key's extension — a real PNG served from
+  // a `.jpg`-suffixed URL used to hit embedJpg and throw, surfacing as "[Unsupported image format]"
+  // for a perfectly valid image. Format must be sniffed from the actual bytes, not the URL.
+  it('embeds a PNG served from a .jpg-suffixed URL (real bytes vs. extension mismatch)', async () => {
+    spyOn(window, 'fetch').and.resolveTo({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(base64ToArrayBuffer(ONE_PIXEL_PNG_BASE64)),
+    } as Response);
+    const embedPngSpy = spyOn(PDFDocument.prototype, 'embedPng').and.callThrough();
+    const embedJpgSpy = spyOn(PDFDocument.prototype, 'embedJpg').and.callThrough();
+
+    const lesson = baseLesson({
+      body: '<figure class="lesson-media"><img src="/api/lesson-media/x/y.jpg" alt="" /></figure>',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+    expect(embedPngSpy).toHaveBeenCalled();
+    expect(embedJpgSpy).not.toHaveBeenCalled();
+  });
+
+  it('exports without throwing for a body with headings, bold/italic runs, and an ordered list', async () => {
+    const lesson = baseLesson({
+      body: '<h1>Title</h1><h2>Subtitle</h2><p>Some <strong>bold</strong> and <em>italic</em> and <u>underlined</u> text.</p><ol><li>First</li><li>Second</li></ol><blockquote>A quoted note.</blockquote>',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+  });
+
+  it('exports without throwing for hr, code block, inline code/highlight/color, and a task list', async () => {
+    const lesson = baseLesson({
+      body: '<p>Some <code>inline code</code> and <mark data-color="#fff176" style="background-color:#fff176">highlighted</mark> and '
+        + '<span style="color: #d9534f">colored</span> text.</p>'
+        + '<hr>'
+        + '<pre><code>const x = 1;\nconsole.log(x);</code></pre>'
+        + '<ul data-type="taskList"><li data-checked="true"><label><input type="checkbox" checked><span></span></label><div><p>Done thing</p></div></li>'
+        + '<li data-checked="false"><label><input type="checkbox"><span></span></label><div><p>Not done</p></div></li></ul>',
+    });
+
+    await expectAsync(service.exportLesson(lesson)).toBeResolved();
+  });
+
+  it('exports without throwing for a table with a header row', async () => {
+    const lesson = baseLesson({
+      body: '<table><thead><tr><th>Word</th><th>Meaning</th></tr></thead>'
+        + '<tbody><tr><td>Cat</td><td>A small animal</td></tr><tr><td>Dog</td><td>Another animal</td></tr></tbody></table>',
     });
 
     await expectAsync(service.exportLesson(lesson)).toBeResolved();
