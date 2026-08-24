@@ -30,6 +30,7 @@ import {
   AtomImage, AudioEmbed, VideoEmbed, Collapsible, CollapsibleSummary, CollapsibleContent,
 } from './rich-text-media-nodes';
 import { SlashCommand, buildSlashMenuItems } from './slash-command';
+import { IndentBlock } from './indent';
 import { SpAdminGenerateMediaModalComponent } from '../generate-media-modal/sp-admin-generate-media-modal.component';
 import { SpAdminMediaLibraryPickerModalComponent } from '../media-library-picker/sp-admin-media-library-picker-modal.component';
 import { SpAdminModalComponent } from '../modal/sp-admin-modal.component';
@@ -53,9 +54,17 @@ export type { SpAdminRichTextMediaMeta };
  *  jumps out of the editor entirely (reported as "the editor doesn't have tab"). Explicit,
  *  state-checked handling here rather than relying on keymap fall-through order: table cell ↔
  *  cell, list item indent/outdent (already the default elsewhere, restated here so this extension
- *  is a complete, self-contained Tab story), and — the common case, plain paragraph text — insert
- *  a visible indent instead of doing nothing. Real "\t" is CSS-collapsed under the editor's
- *  `white-space: normal` content, so non-breaking spaces are used instead. */
+ *  is a complete, self-contained Tab story), and plain paragraph/heading text.
+ *
+ *  2026-08-24: a non-empty selection spanning plain text (not list/table) used to fall through to
+ *  `insertContent`, which — like any ProseMirror insert — replaces the selected text, i.e. Tab
+ *  silently deleted whatever was selected (reported as "select multiple lines, press Tab, it
+ *  deletes them"). Word's own behavior on a multi-line selection is to indent every selected line
+ *  as a block, not touch the text — `indentBlock`/`outdentBlock` (indent.ts) walk every
+ *  paragraph/heading the selection touches and bump its `indent` level, leaving text untouched.
+ *  A collapsed (empty) selection keeps the old "insert a visible indent at the cursor" behavior —
+ *  real "\t" is CSS-collapsed under the editor's `white-space: normal` content, so non-breaking
+ *  spaces are used instead. */
 const TabHandling = Extension.create({
   name: 'tabHandling',
   addKeyboardShortcuts() {
@@ -64,13 +73,14 @@ const TabHandling = Extension.create({
         if (this.editor.isActive('table')) return this.editor.commands.goToNextCell();
         if (this.editor.isActive('listItem')) return this.editor.commands.sinkListItem('listItem');
         if (this.editor.isActive('taskItem')) return this.editor.commands.sinkListItem('taskItem');
+        if (!this.editor.state.selection.empty) return this.editor.commands.indentBlock();
         return this.editor.commands.insertContent('    ');
       },
       'Shift-Tab': () => {
         if (this.editor.isActive('table')) return this.editor.commands.goToPreviousCell();
         if (this.editor.isActive('listItem')) return this.editor.commands.liftListItem('listItem');
         if (this.editor.isActive('taskItem')) return this.editor.commands.liftListItem('taskItem');
-        return false;
+        return this.editor.commands.outdentBlock();
       },
     };
   },
@@ -138,6 +148,10 @@ const TabHandling = Extension.create({
                 [disabled]="isDisabled" (click)="toggleOrderedList()" title="Numbered list">1. List</button>
         <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('taskList')"
                 [disabled]="isDisabled" (click)="toggleTaskList()" title="Task list">&#9745; List</button>
+        <button type="button" class="sp-adm-rt-btn"
+                [disabled]="isDisabled" (click)="outdent()" title="Decrease indent">&#8676;&#124;</button>
+        <button type="button" class="sp-adm-rt-btn"
+                [disabled]="isDisabled" (click)="indent()" title="Increase indent">&#8677;&#124;</button>
         <button type="button" class="sp-adm-rt-btn" [class.sp-adm-rt-btn--active]="isActive('blockquote')"
                 [disabled]="isDisabled" (click)="toggleBlockquote()" title="Blockquote">&ldquo; &rdquo;</button>
         <button type="button" class="sp-adm-rt-btn"
@@ -498,6 +512,7 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
         Typography,
         Focus.configure({ className: 'sp-rt-focused', mode: 'shallowest' }),
         Collapsible, CollapsibleSummary, CollapsibleContent,
+        IndentBlock,
         TabHandling,
         SlashCommand(buildSlashMenuItems(!!this.uploadMedia), () => { this.mediaChooserOpen = true; }),
         ...(this.uploadMedia ? [FileHandler.configure({
@@ -610,6 +625,29 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
   redo(): void { this.editor?.chain().focus().redo().run(); }
 
   insertTable(): void { this.editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); }
+
+  /** Toolbar equivalent of the Tab/Shift-Tab handling in `TabHandling` (above) — list items sink
+   *  into a deeper list, table cells move focus, and plain paragraphs/headings gain/lose an
+   *  `indentBlock`/`outdentBlock` level (indent.ts). Kept as its own pair of methods (rather than
+   *  routing the button through a synthetic keydown) so it stays a plain command call like every
+   *  other toolbar button here. */
+  indent(): void {
+    const editor = this.editor;
+    if (!editor) return;
+    if (editor.isActive('table')) return;
+    if (editor.isActive('listItem')) { editor.chain().focus().sinkListItem('listItem').run(); return; }
+    if (editor.isActive('taskItem')) { editor.chain().focus().sinkListItem('taskItem').run(); return; }
+    editor.chain().focus().indentBlock().run();
+  }
+
+  outdent(): void {
+    const editor = this.editor;
+    if (!editor) return;
+    if (editor.isActive('table')) return;
+    if (editor.isActive('listItem')) { editor.chain().focus().liftListItem('listItem').run(); return; }
+    if (editor.isActive('taskItem')) { editor.chain().focus().liftListItem('taskItem').run(); return; }
+    editor.chain().focus().outdentBlock().run();
+  }
 
   /** Image/video-aware: TipTap's stock TextAlign extension only writes `text-align` onto its
    *  configured node types (paragraph/heading), which is meaningless CSS on an `<img>`/`<video>`

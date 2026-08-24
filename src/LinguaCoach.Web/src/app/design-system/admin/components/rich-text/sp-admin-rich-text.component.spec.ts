@@ -356,4 +356,25 @@ describe('SpAdminRichTextComponent', () => {
     const content = fixture.nativeElement.querySelector('.sp-adm-richtext-content');
     expect(content.querySelector('img')).toBeNull();
   });
+
+  it('pressing Tab on a non-first bullet item nests it under the previous item', async () => {
+    await setup('<ul><li>one</li><li>two</li></ul>');
+    const component: SpAdminRichTextComponent = fixture.debugElement.children[0].componentInstance;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const editor = (component as any).editor;
+    let twoPos = -1;
+    editor.state.doc.descendants((node: { isText?: boolean; text?: string }, pos: number) => {
+      if (node.isText && node.text === 'two') twoPos = pos + 1;
+    });
+    editor.commands.setTextSelection(twoPos);
+    fixture.detectChanges();
+
+    editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Tab', code: 'Tab', bubbles: true, cancelable: true,
+    }));
+    fixture.detectChanges();
+
+    // "two" is now nested inside a sub-list under "one"'s <li>.
+    expect(editor.getHTML()).toBe('<ul><li><p>one</p><ul><li><p>two</p></li></ul></li></ul><p></p>');
+  });
 });
