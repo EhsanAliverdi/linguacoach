@@ -69,6 +69,12 @@ import { AdminHelpContentService } from '../../../../core/services/admin-help-co
     </sp-admin-slide-over>
   `,
   styles: [`
+    /* Matches sp-admin-button's :host { display: contents }. Needed so that inside a flex
+       attached-group (.sp-admin-attached-group), this wrapper doesn't count as its own flex
+       item — the inner <sp-admin-button> (also display:contents) unwraps down to the real
+       <button>, which then stretches to match its sibling button's height. Without this, the
+       icon segment sits a couple px off from the button it's joined to. */
+    :host { display: contents; }
     .sp-admin-help-icon-btn {
       display: inline-flex;
       align-items: center;

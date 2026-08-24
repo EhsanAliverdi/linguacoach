@@ -369,6 +369,7 @@ export class AdminLessonDetailComponent implements OnInit {
     { key: 'title', label: 'Title', titleColumn: true },
     { key: 'activityType', label: 'Type' },
     { key: 'reviewStatus', label: 'Status' },
+    { key: 'manuallyReviewed', label: 'Manually reviewed' },
     { key: 'actions', label: 'Actions', align: 'right' },
   ];
 

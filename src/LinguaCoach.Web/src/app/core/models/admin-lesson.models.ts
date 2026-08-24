@@ -81,6 +81,7 @@ export interface LessonLinkedExerciseDto {
   description: string | null;
   instructions: string | null;
   formSchemaJson: string | null;
+  manuallyReviewed: boolean;
 }
 
 /** Phase 3 of video support — the distinct pronunciation sound(s) a Lesson teaches, driving

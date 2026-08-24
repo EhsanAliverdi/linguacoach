@@ -221,22 +221,22 @@
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Review & status">
         @if (d.reviewStatus !== 'Rejected') {
-          <sp-admin-button slot="actions" variant="danger" appearance="outline" [disabled]="rejecting()" (clicked)="openRejectModal()">
+          <sp-admin-button slot="actions" size="sm" variant="danger" appearance="outline" [disabled]="rejecting()" (clicked)="openRejectModal()">
             Reject
           </sp-admin-button>
         }
         <div slot="actions" class="sp-admin-attached-group">
-          <sp-admin-button variant="primary" appearance="outline" groupPosition="start" [disabled]="aiReviewing()" (clicked)="runAiReview(d.id)">
+          <sp-admin-button size="sm" variant="primary" appearance="outline" groupPosition="start" [disabled]="aiReviewing()" (clicked)="runAiReview(d.id)">
             {{ aiReviewing() ? 'Reviewing…' : '🤖 Review with AI' }}
           </sp-admin-button>
-          <sp-admin-help-icon attached variant="primary" appearance="outline" key="admin.lesson.aiReview" title="AI Review criteria" />
+          <sp-admin-help-icon attached variant="primary" appearance="outline" size="sm" key="admin.lesson.aiReview" title="AI Review criteria" />
         </div>
         @if (d.isArchived) {
-          <sp-admin-button slot="actions" variant="neutral" appearance="outline" [disabled]="archiving()" (clicked)="restoreItem()">
+          <sp-admin-button slot="actions" size="sm" variant="neutral" appearance="outline" [disabled]="archiving()" (clicked)="restoreItem()">
             {{ archiving() ? 'Working…' : 'Restore' }}
           </sp-admin-button>
         } @else {
-          <sp-admin-button slot="actions" variant="danger" appearance="outline" [disabled]="archiving()" (clicked)="deleteItem()">
+          <sp-admin-button slot="actions" size="sm" variant="danger" appearance="outline" [disabled]="archiving()" (clicked)="deleteItem()">
             {{ archiving() ? 'Working…' : 'Delete' }}
           </sp-admin-button>
         }
@@ -287,7 +287,7 @@
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Linked Exercises"
         description="Every Exercise generated from (mandatorily linked to) this Lesson.">
-        <sp-admin-button slot="actions" variant="primary" appearance="outline" (clicked)="openGenerate()">
+        <sp-admin-button slot="actions" size="sm" variant="primary" appearance="outline" (clicked)="openGenerate()">
           Generate Exercises
         </sp-admin-button>
       </sp-admin-section-header>
@@ -314,6 +314,13 @@
             }
             @case ('activityType') { <sp-admin-badge tone="neutral" appearance="soft">{{ $any(row).activityType }}</sp-admin-badge> }
             @case ('reviewStatus') { <sp-admin-badge [tone]="statusTone($any(row).reviewStatus)">{{ $any(row).reviewStatus }}</sp-admin-badge> }
+            @case ('manuallyReviewed') {
+              @if ($any(row).manuallyReviewed) {
+                <sp-admin-badge tone="success" appearance="soft">✓ Reviewed</sp-admin-badge>
+              } @else {
+                <span class="sp-admin-text-muted">—</span>
+              }
+            }
             @case ('actions') {
               <span (click)="$event.stopPropagation()">
                 <sp-admin-table-actions [richActions]="exerciseRowActions($any(row))" (actionSelected)="onExerciseRowAction($event, $any(row))" />

@@ -101,7 +101,11 @@ public sealed record LessonLinkedExerciseDto(
     /// renders live for a student/admin preview. The PDF export walks its `components` tree
     /// itself (questions, options, passages) rather than showing only the Instructions/
     /// Description summary, so "the full exercise" actually appears in the exported PDF.</summary>
-    string? FormSchemaJson = null);
+    string? FormSchemaJson = null,
+    /// <summary>2026-08-24 — surfaced on the Lesson detail page's Linked Exercises table so an
+    /// admin can tell which of a Lesson's Exercises still need a human pass, same flag/meaning as
+    /// Exercise.ManuallyReviewed used everywhere else (audit lists, skill-graph nodes).</summary>
+    bool ManuallyReviewed = false);
 
 public interface ILessonLinkedExercisesQuery
 {

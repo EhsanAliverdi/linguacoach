@@ -154,11 +154,14 @@ export type SpAdminButtonGroupPosition = 'none' | 'start' | 'middle' | 'end';
 
     /* --- Modifiers --- */
     .sp-adm-btn-block     { width:100%; }
-    .sp-adm-btn-icon-only { aspect-ratio:1; }
-    .sp-adm-btn-icon-only.sp-adm-btn-xs { padding:5px;  width:28px; }
-    .sp-adm-btn-icon-only.sp-adm-btn-sm { padding:7px;  width:32px; }
-    .sp-adm-btn-icon-only.sp-adm-btn-md { padding:9px;  width:40px; }
-    .sp-adm-btn-icon-only.sp-adm-btn-lg { padding:11px; width:48px; }
+    /* Icon-only square must match the sibling text button's actual rendered height (its
+       min-height), not a rounder hand-picked number — otherwise an attached help-icon segment
+       (icon-only) renders visibly taller than the button it's joined to. */
+    .sp-adm-btn-icon-only { aspect-ratio:1; padding:0; }
+    .sp-adm-btn-icon-only.sp-adm-btn-xs { width:26px; }
+    .sp-adm-btn-icon-only.sp-adm-btn-sm { width:30px; }
+    .sp-adm-btn-icon-only.sp-adm-btn-md { width:38px; }
+    .sp-adm-btn-icon-only.sp-adm-btn-lg { width:44px; }
 
     /* --- Group position (Flowbite-style joined segments, e.g. a button + attached
        help-icon segment): flattens the shared edge and overlaps borders by 1px so a

@@ -1531,6 +1531,17 @@
   border: none;
   border-radius: 0;
 }
+
+/* ── Attached button group (Flowbite-style joined segments, e.g. an action button + its
+   attached help-icon segment, see sp-admin-help-icon `attached`). Was previously an unstyled
+   plain <div> — its <button> children are inline-block by default, which lays them out on
+   the text baseline, so an icon-only segment (no descender) visibly sits higher/shorter than
+   the text button next to it. Flex + stretch instead lines both segments up on their shared
+   top/bottom edge regardless of content. ── */
+.sp-admin-attached-group {
+  display: flex;
+  align-items: stretch;
+}
 .sp-admin-hint {
   font-size: 13px;
   font-weight: 700;

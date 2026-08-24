@@ -212,27 +212,27 @@
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Review & status">
         @if (d.reviewStatus !== 'Approved') {
-          <sp-admin-button slot="actions" variant="primary" [disabled]="approving()" (clicked)="approveSelected()">
+          <sp-admin-button slot="actions" size="sm" variant="primary" [disabled]="approving()" (clicked)="approveSelected()">
             {{ approving() ? 'Approving…' : 'Approve' }}
           </sp-admin-button>
         }
         @if (d.reviewStatus !== 'Rejected') {
-          <sp-admin-button slot="actions" variant="danger" appearance="outline" [disabled]="rejecting()" (clicked)="openRejectModal()">
+          <sp-admin-button slot="actions" size="sm" variant="danger" appearance="outline" [disabled]="rejecting()" (clicked)="openRejectModal()">
             Reject
           </sp-admin-button>
         }
         <div slot="actions" class="sp-admin-attached-group">
-          <sp-admin-button variant="primary" appearance="outline" groupPosition="start" [disabled]="aiReviewing()" (clicked)="runAiReview(d.id)">
+          <sp-admin-button size="sm" variant="primary" appearance="outline" groupPosition="start" [disabled]="aiReviewing()" (clicked)="runAiReview(d.id)">
             {{ aiReviewing() ? 'Reviewing…' : '🤖 Review with AI' }}
           </sp-admin-button>
-          <sp-admin-help-icon attached variant="primary" appearance="outline" key="admin.exercise.aiReview" title="AI Review criteria" />
+          <sp-admin-help-icon attached variant="primary" appearance="outline" size="sm" key="admin.exercise.aiReview" title="AI Review criteria" />
         </div>
         @if (d.isArchived) {
-          <sp-admin-button slot="actions" variant="neutral" appearance="outline" [disabled]="archiving()" (clicked)="restoreItem()">
+          <sp-admin-button slot="actions" size="sm" variant="neutral" appearance="outline" [disabled]="archiving()" (clicked)="restoreItem()">
             {{ archiving() ? 'Working…' : 'Restore' }}
           </sp-admin-button>
         } @else {
-          <sp-admin-button slot="actions" variant="danger" appearance="outline" [disabled]="archiving()" (clicked)="deleteItem()">
+          <sp-admin-button slot="actions" size="sm" variant="danger" appearance="outline" [disabled]="archiving()" (clicked)="deleteItem()">
             {{ archiving() ? 'Working…' : 'Delete' }}
           </sp-admin-button>
         }

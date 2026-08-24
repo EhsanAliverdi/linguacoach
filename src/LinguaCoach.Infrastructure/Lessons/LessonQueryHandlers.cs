@@ -111,7 +111,7 @@ public sealed class LessonLinkedExercisesQueryHandler : ILessonLinkedExercisesQu
         var rows = await _db.Exercises
             .Where(e => e.LessonId == lessonId)
             .OrderBy(e => e.IsArchived).ThenByDescending(e => e.CreatedAt)
-            .Select(e => new { e.Id, e.Title, e.ActivityType, e.ReviewStatus, e.IsArchived, e.Description, e.FormSchemaJson })
+            .Select(e => new { e.Id, e.Title, e.ActivityType, e.ReviewStatus, e.IsArchived, e.Description, e.FormSchemaJson, e.ManuallyReviewed })
             .ToListAsync(ct);
 
         // Instructions is no longer its own column (see Exercise.cs) — derived here from
@@ -119,7 +119,8 @@ public sealed class LessonLinkedExercisesQueryHandler : ILessonLinkedExercisesQu
         // (LessonPdfExportService) still prints it as its own line alongside the exercise summary.
         return rows.Select(e => new LessonLinkedExerciseDto(
             e.Id, e.Title, e.ActivityType, e.ReviewStatus.ToString(), e.IsArchived,
-            e.Description, FormIoInstructionsExtractor.Extract(e.FormSchemaJson), e.FormSchemaJson))
+            e.Description, FormIoInstructionsExtractor.Extract(e.FormSchemaJson), e.FormSchemaJson,
+            e.ManuallyReviewed))
             .ToList();
     }
 }
