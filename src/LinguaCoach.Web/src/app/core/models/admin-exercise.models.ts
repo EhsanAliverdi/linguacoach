@@ -177,6 +177,58 @@ export interface GenerateExerciseResult {
   reviewRoute: string;
 }
 
+/** Round-trippable JSON shape for the Exercise edit page's Export/Import buttons — mirrors
+ *  exactly the fields that page's form exposes (title/description/classification/tags, plus the
+ *  live Form.io builder schema as authoringSchemaJson — never a raw formSchemaJson/
+ *  scoringRulesJson pair, so a re-import always goes through the same Quiz-tab-aware split the
+ *  builder itself uses). activityType/rendererType aren't editable on that page (so importing
+ *  there ignores them) but are still exported/required so the same file can also be used to
+ *  create a brand-new Exercise via the Lesson detail page's "Import Exercise" (see
+ *  ImportExerciseRequestBody below). exerciseId/exportedAtUtc are informational only. */
+export interface ExerciseExportJson {
+  formatVersion: 1;
+  exerciseId: string;
+  exportedAtUtc: string;
+  title: string;
+  description: string;
+  activityType: string;
+  rendererType: string;
+  authoringSchemaJson: string;
+  cefrLevel: string;
+  skill: string;
+  subskill: string;
+  contextTags: string[];
+  focusTags: string[];
+  difficultyBand: number | null;
+  estimatedMinutes: number | null;
+}
+
+// ── 2026-08-25 — "Import Exercise from JSON" (Linked Exercises level) ──────────────────────────
+// Creates a brand-new Exercise from a previously-exported ExerciseExportJson and auto-links it
+// into the target Lesson's Module in one call — same end state as "Generate Exercises".
+
+export interface ImportExerciseRequestBody {
+  lessonId: string;
+  title: string;
+  activityType: string;
+  rendererType: string;
+  authoringSchemaJson: string;
+  description?: string | null;
+  cefrLevel?: string | null;
+  skill?: string | null;
+  subskill?: string | null;
+  contextTags?: string[] | null;
+  focusTags?: string[] | null;
+  difficultyBand?: number | null;
+  estimatedMinutes?: number | null;
+}
+
+export interface ImportExerciseResult {
+  exercise: ExerciseDto;
+  moduleId: string;
+  moduleReviewRoute: string;
+}
+
 // ── Phase K5 — admin edit ────────────────────────────────────────────────────
 
 export interface UpdateExerciseRequestBody {

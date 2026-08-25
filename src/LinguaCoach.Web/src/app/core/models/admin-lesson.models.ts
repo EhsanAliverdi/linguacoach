@@ -56,6 +56,30 @@ export interface LessonDto {
   manuallyReviewed: boolean;
 }
 
+/** Round-trippable JSON shape for the Lesson edit page's Export/Import buttons — mirrors exactly
+ *  the fields the edit form exposes (not the full LessonDto: review/generation/audit metadata is
+ *  intentionally excluded, it isn't something an admin or ChatGPT should be editing). `lessonId`
+ *  and `exportedAtUtc` are informational only; import ignores them (the form is always saved
+ *  against the currently-open Lesson's id, never used to retarget a different row). */
+export interface LessonExportJson {
+  formatVersion: 1;
+  lessonId: string;
+  exportedAtUtc: string;
+  title: string;
+  body: string;
+  examples: string[];
+  commonMistakes: string[];
+  remember: string[];
+  usageNotes: string;
+  cefrLevel: string;
+  skill: string;
+  subskill: string;
+  contextTags: string[];
+  focusTags: string[];
+  difficultyBand: number | null;
+  estimatedMinutes: number | null;
+}
+
 export interface LessonAiReviewFinding {
   category: 'Content' | 'Media' | 'Structure' | 'Style' | 'Pedagogy';
   severity: 'Critical' | 'Warning' | 'Suggestion';

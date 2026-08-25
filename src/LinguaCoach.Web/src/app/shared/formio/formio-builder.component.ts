@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ViewChild, computed, input, output } from '@angular/core';
+import { Component, ElementRef, OnChanges, OnDestroy, SimpleChanges, ViewChild, computed, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Formio } from '@formio/js';
 import { QUIZ_EDIT_FORM_OVERRIDES } from './quiz-edit-tab';
@@ -76,23 +76,61 @@ function initSidebarAccordion(root: HTMLElement): () => void {
   standalone: true,
   imports: [CommonModule],
   template: `
-    @if (showDisplayModeToggle()) {
-      <div class="sf-formio-display-toggle" style="display:flex; align-items:center; gap:16px; padding: 0 4px 12px;">
-        <span style="font-size:14px; font-weight:500; color:#374151;">Form type:</span>
-        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-          <input type="radio" name="formioDisplayMode" value="form"
-            [checked]="displayMode() === 'form'" (change)="setDisplayMode('form')" />
-          <span style="font-size:14px;">Single page</span>
-        </label>
-        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-          <input type="radio" name="formioDisplayMode" value="wizard"
-            [checked]="displayMode() === 'wizard'" (change)="setDisplayMode('wizard')" />
-          <span style="font-size:14px;">Multi-step wizard</span>
-        </label>
-      </div>
-    }
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; padding: 0 4px 12px; flex-wrap:wrap;">
+      @if (showDisplayModeToggle()) {
+        <div class="sf-formio-display-toggle" style="display:flex; align-items:center; gap:16px;">
+          <span style="font-size:14px; font-weight:500; color:#374151;">Form type:</span>
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="radio" name="formioDisplayMode" value="form"
+              [checked]="displayMode() === 'form'" (change)="setDisplayMode('form')" />
+            <span style="font-size:14px;">Single page</span>
+          </label>
+          <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="radio" name="formioDisplayMode" value="wizard"
+              [checked]="displayMode() === 'wizard'" (change)="setDisplayMode('wizard')" />
+            <span style="font-size:14px;">Multi-step wizard</span>
+          </label>
+        </div>
+      } @else {
+        <span></span>
+      }
+      <button type="button" class="sf-formio-json-toggle"
+        style="font-size:13px; font-weight:500; color:#374151; background:#fff; border:1px solid #d1d5db; border-radius:6px; padding:6px 12px; cursor:pointer;"
+        (click)="jsonEditorOpen() ? cancelJsonEditor() : openJsonEditor()">
+        {{ jsonEditorOpen() ? 'Close JSON editor' : 'Edit as JSON' }}
+      </button>
+    </div>
     <div class="formio-builder-shell formio-scope">
       <div #host></div>
+      @if (jsonEditorOpen()) {
+        <div style="position:absolute; inset:0; z-index:20; background:#fff; display:flex; flex-direction:column; padding:16px; gap:8px;">
+          <p style="font-size:13px; color:#64748b; margin:0;">
+            Edit the raw Form.io schema JSON for this form. Applying replaces the whole form —
+            invalid or malformed JSON is rejected before it touches the canvas.
+          </p>
+          <textarea
+            style="flex:1; width:100%; min-height:400px; font-family:ui-monospace,monospace; font-size:13px; padding:12px; border:1px solid #d1d5db; border-radius:6px; resize:vertical; box-sizing:border-box;"
+            spellcheck="false"
+            [value]="jsonDraft"
+            (input)="jsonDraft = $any($event.target).value"
+          ></textarea>
+          @if (jsonError()) {
+            <p style="font-size:13px; color:#dc2626; margin:0;">{{ jsonError() }}</p>
+          }
+          <div style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="button"
+              style="font-size:14px; color:#374151; background:#fff; border:1px solid #d1d5db; border-radius:6px; padding:8px 16px; cursor:pointer;"
+              (click)="cancelJsonEditor()">
+              Cancel
+            </button>
+            <button type="button"
+              style="font-size:14px; color:#fff; background:#2563eb; border:1px solid #2563eb; border-radius:6px; padding:8px 16px; cursor:pointer;"
+              (click)="applyJsonEditor()">
+              Apply
+            </button>
+          </div>
+        </div>
+      }
     </div>
   `,
 })
@@ -126,6 +164,43 @@ export class FormioBuilderComponent implements OnChanges, OnDestroy {
   private sidebarCleanup: (() => void) | null = null;
   private dialogObserver: MutationObserver | null = null;
   private wizardHeaderObserver: MutationObserver | null = null;
+
+  // ── Edit as JSON (2026-08-24) — a "must have" escape hatch to author/fix the whole schema by
+  // hand rather than only through drag-and-drop. Applying replaces the entire schema via rebuild()
+  // (same teardown+recreate path setDisplayMode() uses) and re-emits schemaChange so the parent's
+  // draft and this builder's live canvas never disagree about which schema is current.
+  jsonEditorOpen = signal(false);
+  jsonDraft = '';
+  jsonError = signal('');
+
+  openJsonEditor(): void {
+    this.jsonDraft = JSON.stringify(this.getSchema() ?? { display: 'form', components: [] }, null, 2);
+    this.jsonError.set('');
+    this.jsonEditorOpen.set(true);
+  }
+
+  cancelJsonEditor(): void {
+    this.jsonEditorOpen.set(false);
+    this.jsonError.set('');
+  }
+
+  applyJsonEditor(): void {
+    let parsed: any;
+    try {
+      parsed = JSON.parse(this.jsonDraft);
+    } catch {
+      this.jsonError.set('Invalid JSON — could not parse.');
+      return;
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.components)) {
+      this.jsonError.set('Schema must be an object with a "components" array.');
+      return;
+    }
+    this.jsonError.set('');
+    this.jsonEditorOpen.set(false);
+    this.rebuild(parsed);
+    this.schemaChange.emit(parsed);
+  }
 
   /** Switches between single-page and multi-step wizard display — requires a full builder
    *  teardown+recreate, since Form.io's builder can't do this in-place via setForm(). */

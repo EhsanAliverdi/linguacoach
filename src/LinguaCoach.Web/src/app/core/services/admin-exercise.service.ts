@@ -18,6 +18,8 @@ import {
   ExerciseAiFixAudioPreview,
   ExerciseAiFixAudioConfirmRequest,
   ExerciseFullFixProposal,
+  ImportExerciseRequestBody,
+  ImportExerciseResult,
 } from '../models/admin-exercise.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
 import { AiReviewFinding, AiReviewResult } from '../models/ai-review.models';
@@ -55,6 +57,13 @@ export class AdminExerciseService {
 
   generateFromLesson(body: GenerateActivityFromLessonRequestBody): Observable<GenerateExerciseResult> {
     return this.http.post<GenerateExerciseResult>(`${this.base}/generate-from-lesson`, body);
+  }
+
+  /** 2026-08-25 — "Import Exercise from JSON" at the Linked Exercises level: creates a brand-new
+   *  Exercise from a previously-exported ExerciseExportJson file and auto-links it into the
+   *  target Lesson's Module, same end state as generateActivitiesFromLesson. */
+  importExercise(body: ImportExerciseRequestBody): Observable<ImportExerciseResult> {
+    return this.http.post<ImportExerciseResult>(`${this.base}/import`, body);
   }
 
   /** Phase K5 — admin picks a count per Exercise type (e.g. 5 gap_fill + 5 multiple_choice_single).

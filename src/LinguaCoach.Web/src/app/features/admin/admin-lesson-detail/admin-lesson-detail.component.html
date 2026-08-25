@@ -287,6 +287,12 @@
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Linked Exercises"
         description="Every Exercise generated from (mandatorily linked to) this Lesson.">
+        <sp-admin-button slot="actions" size="sm" variant="neutral" appearance="outline"
+          [disabled]="importingExercise()" (clicked)="triggerImportExercise()">
+          {{ importingExercise() ? 'Importing…' : '⬆ Import Exercise' }}
+        </sp-admin-button>
+        <input #importExerciseFileInput type="file" accept="application/json" style="display:none"
+          (change)="onImportExerciseFileSelected($event)" />
         <sp-admin-button slot="actions" size="sm" variant="primary" appearance="outline" (clicked)="openGenerate()">
           Generate Exercises
         </sp-admin-button>
@@ -294,8 +300,9 @@
       <div style="padding: 16px 18px 0;">
         <p class="sp-admin-hint" style="margin:0;">
           A Module linking this Lesson to its Exercises is created (or extended) automatically every
-          time you generate Exercises — there is no separate "Generate Module" step.
+          time you generate or import Exercises — there is no separate "Generate Module" step.
         </p>
+        @if (importExerciseError()) { <sp-admin-alert variant="error">{{ importExerciseError() }}</sp-admin-alert> }
       </div>
       <sp-admin-table
         [flush]="true" variant="data" density="comfortable" minWidth="600px"

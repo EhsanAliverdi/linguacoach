@@ -143,6 +143,38 @@ public interface IAdminCreateExerciseHandler
     Task<ExerciseDto> HandleAsync(CreateExerciseCommand command, CancellationToken ct = default);
 }
 
+/// <summary>2026-08-25 — "Import Exercise from JSON" at the Lesson's Linked Exercises level:
+/// creates a brand-new Exercise (SourceMode=Imported) from a previously-exported
+/// ExerciseExportJson file (see admin-exercise.models.ts), then immediately auto-links it into
+/// this Lesson's Module — exactly like <see cref="LessonExerciseBatchGenerationService"/> does
+/// for generated Exercises — so an imported Exercise behaves identically to a generated one from
+/// that point on (same review/approve flow, same Module membership). Always takes
+/// <see cref="AuthoringSchemaJson"/> (never a raw FormSchemaJson/ScoringRulesJson pair) and splits
+/// it via <c>IFormIoQuizSchemaSplitter</c>, same as <see cref="IAdminUpdateExerciseHandler"/>.</summary>
+public sealed record ImportExerciseCommand(
+    Guid LessonId,
+    string Title,
+    string ActivityType,
+    string RendererType,
+    string? Description,
+    string AuthoringSchemaJson,
+    string? CefrLevel,
+    string? Skill,
+    string? Subskill,
+    IReadOnlyList<string>? ContextTags,
+    IReadOnlyList<string>? FocusTags,
+    int? DifficultyBand,
+    int? EstimatedMinutes,
+    Guid? CreatedByUserId
+);
+
+public sealed record ImportExerciseResult(ExerciseDto Exercise, Guid ModuleId, string ModuleReviewRoute);
+
+public interface IAdminImportExerciseHandler
+{
+    Task<ImportExerciseResult> HandleAsync(ImportExerciseCommand command, CancellationToken ct = default);
+}
+
 public sealed record UpdateExerciseCommand(
     Guid Id,
     string Title,

@@ -9,7 +9,7 @@ import { AdminGeneratedMediaService } from '../../../../core/services/admin-gene
 import { GeneratedMediaAssetDto } from '../../../../core/models/generated-media.models';
 import { SpAdminButtonComponent } from '../button/sp-admin-button.component';
 import { SpAdminAlertComponent } from '../alert/sp-admin-alert.component';
-import { applyFade, applyGain, bufferToWavBlob, cutOutBuffer, trimBuffer } from './audio-edit-engine';
+import { applyFade, applyGain, bufferToWavBlob, cutOutBuffer, decodeAudioFile, trimBuffer } from './audio-edit-engine';
 
 /**
  * Reusable "cut and edit audio" surface: wavesurfer.js (BSD-3, npm) renders the waveform and
@@ -130,17 +130,33 @@ export class SpAdminAudioEditorComponent implements OnDestroy {
     this.ws.on('play', () => this.playing.set(true));
     this.ws.on('pause', () => this.playing.set(false));
     this.ws.on('finish', () => this.playing.set(false));
-    this.ws.on('ready', () => {
-      this.duration.set(this.ws?.getDuration() ?? 0);
-      if (!this.originalBuffer) {
-        // First load only — captures the pristine, as-generated buffer for "Reset to original".
-        const decoded = this.ws?.getDecodedData() ?? null;
-        this.originalBuffer = decoded;
-        this.workingBuffer = decoded;
-      }
-    });
+    this.ws.on('ready', () => this.duration.set(this.ws?.getDuration() ?? 0));
 
     this.ws.load(this.displayUrl(current));
+    this.loadFullQualityBuffer(this.displayUrl(current));
+  }
+
+  /** WaveSurfer's own `getDecodedData()` is decoded at its `sampleRate` option, which defaults to
+   *  8000Hz — plenty for drawing waveform peaks, but far too lossy to actually edit/re-export from
+   *  (audibly distorted and quieter, since most of the source's frequency content gets thrown away).
+   *  So the editing buffer is decoded separately, at the browser's native/full sample rate, and
+   *  WaveSurfer is used purely for the visual waveform + playback UI. */
+  private async loadFullQualityBuffer(url: string): Promise<void> {
+    if (this.originalBuffer) return; // first load only — captures the pristine buffer for "Reset to original".
+    try {
+      const res = await fetch(url);
+      const data = await res.arrayBuffer();
+      const decoded = await decodeAudioFile(data);
+      if (this.originalBuffer) return; // a second load raced in first — keep whichever landed first
+      this.originalBuffer = decoded;
+      this.workingBuffer = decoded;
+    } catch {
+      // Fall back to WaveSurfer's already-decoded (lower-quality) buffer rather than leaving
+      // editing unusable if the direct fetch/decode fails for some reason (e.g. CORS).
+      const decoded = this.ws?.getDecodedData() ?? null;
+      this.originalBuffer = decoded;
+      this.workingBuffer = decoded;
+    }
   }
 
   displayUrl(asset: GeneratedMediaAssetDto): string {

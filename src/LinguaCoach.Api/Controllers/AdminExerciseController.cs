@@ -27,6 +27,7 @@ public sealed class AdminExerciseController : ControllerBase
     private readonly IAdminExerciseListQuery _listQuery;
     private readonly IAdminExerciseGetQuery _getQuery;
     private readonly IAdminCreateExerciseHandler _createHandler;
+    private readonly IAdminImportExerciseHandler _importHandler;
     private readonly IAdminUpdateExerciseHandler _updateHandler;
     private readonly IAdminApproveExerciseHandler _approveHandler;
     private readonly IAdminRejectExerciseHandler _rejectHandler;
@@ -43,6 +44,7 @@ public sealed class AdminExerciseController : ControllerBase
         IAdminExerciseListQuery listQuery,
         IAdminExerciseGetQuery getQuery,
         IAdminCreateExerciseHandler createHandler,
+        IAdminImportExerciseHandler importHandler,
         IAdminUpdateExerciseHandler updateHandler,
         IAdminApproveExerciseHandler approveHandler,
         IAdminRejectExerciseHandler rejectHandler,
@@ -58,6 +60,7 @@ public sealed class AdminExerciseController : ControllerBase
         _listQuery = listQuery;
         _getQuery = getQuery;
         _createHandler = createHandler;
+        _importHandler = importHandler;
         _updateHandler = updateHandler;
         _approveHandler = approveHandler;
         _rejectHandler = rejectHandler;
@@ -111,6 +114,32 @@ public sealed class AdminExerciseController : ControllerBase
             return Ok(result);
         }
         catch (ExerciseValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/exercises/import  — 2026-08-25 "Import Exercise from JSON" at the Lesson's
+    // Linked Exercises level: creates a brand-new Exercise from a previously-exported
+    // ExerciseExportJson file and auto-links it into this Lesson's Module, same as "Generate
+    // Exercises" does — see IAdminImportExerciseHandler's doc comment.
+    [HttpPost("import")]
+    public async Task<IActionResult> Import([FromBody] ImportExerciseRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _importHandler.HandleAsync(new ImportExerciseCommand(
+                body.LessonId, body.Title, body.ActivityType, body.RendererType, body.Description,
+                body.AuthoringSchemaJson, body.CefrLevel, body.Skill, body.Subskill,
+                body.ContextTags, body.FocusTags, body.DifficultyBand, body.EstimatedMinutes,
+                GetCurrentUserId()), ct);
+            return Ok(result);
+        }
+        catch (ExerciseValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (ModuleValidationException ex)
         {
             return BadRequest(new { error = ex.Message });
         }
@@ -507,6 +536,15 @@ public sealed class AdminExerciseController : ControllerBase
         IReadOnlyList<string>? ContextTags = null, IReadOnlyList<string>? FocusTags = null,
         int? DifficultyBand = null, int? EstimatedMinutes = null,
         IReadOnlyList<ExerciseResourceLinkInput>? Links = null
+    );
+
+    // 2026-08-25 — "Import Exercise from JSON" (Linked Exercises level). AuthoringSchemaJson is
+    // required (never a raw FormSchemaJson/ScoringRulesJson pair) — see ImportExerciseCommand.
+    public sealed record ImportExerciseRequestBody(
+        Guid LessonId, string Title, string ActivityType, string RendererType, string AuthoringSchemaJson,
+        string? Description = null, string? CefrLevel = null, string? Skill = null, string? Subskill = null,
+        IReadOnlyList<string>? ContextTags = null, IReadOnlyList<string>? FocusTags = null,
+        int? DifficultyBand = null, int? EstimatedMinutes = null
     );
 
     public sealed record GenerateActivityFromLessonRequestBody(

@@ -1,12 +1,13 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
-import { ExerciseDto } from '../../../core/models/admin-exercise.models';
+import { ExerciseDto, ExerciseExportJson } from '../../../core/models/admin-exercise.models';
 import { FormioBuilderComponent } from '../../../shared/formio/formio-builder.component';
 import { FormioRendererComponent } from '../../../shared/formio/formio-renderer.component';
 import { countScoredComponents, finalizeQuizAnnotations } from '../../../shared/formio/quiz-scoring-rule.model';
+import { downloadJsonFile, readFileAsText, slugifyForFilename } from '../../../shared/utils/file-download.util';
 import {
   SpAdminAlertComponent,
   SpAdminButtonComponent,
@@ -93,6 +94,12 @@ export class AdminExerciseEditComponent implements OnInit {
 
   formSchema: any = null;
 
+  // 2026-08-25 — the builder only seeds itself once (see FormioBuilderComponent.ngOnChanges's own
+  // doc comment: re-pushing its `schema` input after the first build is a deliberate no-op, so it
+  // doesn't fight an admin mid-edit). Imports need to land in the live canvas, so they go through
+  // this builder's own rebuild() — a full teardown+recreate — same path "Edit as JSON" uses.
+  @ViewChild(FormioBuilderComponent) private builder?: FormioBuilderComponent;
+
   // ── Preview as Student (2026-08-12) — same read-only formio-renderer the detail page's own
   // preview uses, but against this form's in-progress `formSchema` rather than a saved Exercise.
   // No scoring/submit here — there's no saved answer key to score an unsaved draft against; it's
@@ -105,6 +112,86 @@ export class AdminExerciseEditComponent implements OnInit {
     this.previewModalOpen.set(true);
   }
   closePreview(): void { this.previewModalOpen.set(false); }
+
+  // ── Export/Import as JSON (2026-08-25) — mirrors admin-lesson-edit's own pair. Round-trips this
+  // Exercise's editable content (title/description/classification/tags/Form schema) through an
+  // external tool without touching review/generation audit metadata, which stays server-managed.
+  // Import only populates this form's fields (including the live Form.io builder) — it does not
+  // save on its own, so the admin reviews the result and clicks Save when happy. activityType/
+  // rendererType are exported (informational — this page can't edit either) but ignored on
+  // import here; they only matter to the Lesson detail page's separate "Import Exercise", which
+  // creates a brand-new Exercise rather than patching this one.
+  @ViewChild('importFileInput') private importFileInput?: ElementRef<HTMLInputElement>;
+  importError = signal('');
+  importedAt = signal<string | null>(null);
+
+  exportJson(): void {
+    if (!this.item) return;
+    const payload: ExerciseExportJson = {
+      formatVersion: 1,
+      exerciseId: this.item.id,
+      exportedAtUtc: new Date().toISOString(),
+      title: this.title,
+      description: this.description,
+      activityType: this.item.activityType,
+      rendererType: this.item.rendererType,
+      authoringSchemaJson: JSON.stringify(finalizeQuizAnnotations(this.formSchema)),
+      cefrLevel: this.cefrLevel,
+      skill: this.skill,
+      subskill: this.subskill,
+      contextTags: this.parseTags(this.contextTagsDraft),
+      focusTags: this.parseTags(this.focusTagsDraft),
+      difficultyBand: this.difficultyBand,
+      estimatedMinutes: this.estimatedMinutes,
+    };
+    const slug = slugifyForFilename(this.title || 'exercise');
+    downloadJsonFile(`exercise-${slug}.json`, payload);
+  }
+
+  triggerImportJson(): void {
+    this.importError.set('');
+    this.importedAt.set(null);
+    this.importFileInput?.nativeElement.click();
+  }
+
+  async onImportFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) return;
+
+    this.importError.set('');
+    try {
+      const text = await readFileAsText(file);
+      const parsed = JSON.parse(text) as Partial<ExerciseExportJson>;
+      if (typeof parsed.title !== 'string' || typeof parsed.authoringSchemaJson !== 'string') {
+        this.importError.set('This file is missing "title" or "authoringSchemaJson" — is it an Exercise export?');
+        return;
+      }
+      const asStringArray = (v: unknown): string[] => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
+
+      try {
+        this.formSchema = JSON.parse(parsed.authoringSchemaJson);
+      } catch {
+        this.importError.set('Could not parse "authoringSchemaJson" as JSON.');
+        return;
+      }
+      this.builder?.rebuild(this.formSchema);
+      this.title = parsed.title;
+      this.description = typeof parsed.description === 'string' ? parsed.description : '';
+      this.cefrLevel = typeof parsed.cefrLevel === 'string' ? parsed.cefrLevel : '';
+      this.skill = typeof parsed.skill === 'string' ? parsed.skill : '';
+      this.subskill = typeof parsed.subskill === 'string' ? parsed.subskill : '';
+      this.contextTagsDraft = asStringArray(parsed.contextTags).join(', ');
+      this.focusTagsDraft = asStringArray(parsed.focusTags).join(', ');
+      this.difficultyBand = typeof parsed.difficultyBand === 'number' ? parsed.difficultyBand : null;
+      this.estimatedMinutes = typeof parsed.estimatedMinutes === 'number' ? parsed.estimatedMinutes : null;
+
+      this.importedAt.set(new Date().toLocaleTimeString());
+    } catch {
+      this.importError.set('Could not parse this file as JSON.');
+    }
+  }
 
   constructor(
     private exerciseSvc: AdminExerciseService,

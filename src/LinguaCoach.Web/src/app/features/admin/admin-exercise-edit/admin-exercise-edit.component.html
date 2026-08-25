@@ -6,12 +6,19 @@
     <sp-admin-button variant="neutral" appearance="outline" [disabled]="!formSchema" (clicked)="openPreview()">
       Preview as Student
     </sp-admin-button>
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="exportJson()">⬇ Export JSON</sp-admin-button>
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="triggerImportJson()">⬆ Import JSON</sp-admin-button>
+    <input #importFileInput type="file" accept="application/json" style="display:none" (change)="onImportFileSelected($event)" />
   }
 </sp-admin-page-header>
 
 <sp-admin-page-body>
 
   @if (error() && !item) { <sp-admin-error-state title="Could not load this Exercise" [message]="error()" /> }
+  @if (importError()) { <sp-admin-alert variant="error">{{ importError() }}</sp-admin-alert> }
+  @if (importedAt() && !importError()) {
+    <sp-admin-alert variant="success">Imported at {{ importedAt() }} — review the fields below, then click Save to persist.</sp-admin-alert>
+  }
 
   @if (loading()) {
     <sp-admin-loading-state message="Loading Exercise for editing" />
@@ -64,7 +71,7 @@
 
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Form"
-        description="Drag components onto the canvas to edit what the student sees and fills in — including the Instructions content block near the top, which is the only place instructions text lives now. Click a component's gear icon and open its Quiz tab to set the correct answer — that's what's actually scored, no raw JSON to edit." />
+        description="Drag components onto the canvas to edit what the student sees and fills in — including the Instructions content block near the top, which is the only place instructions text lives now. Click a component's gear icon and open its Quiz tab to set the correct answer — that's what's actually scored. Use 'Edit as JSON' above the canvas to edit the whole form schema at once." />
       <div style="padding: 20px;" class="sp-admin-form-stack">
         @if (scoredSummary().total > 0) {
           <p class="sp-admin-hint" style="margin:0;">

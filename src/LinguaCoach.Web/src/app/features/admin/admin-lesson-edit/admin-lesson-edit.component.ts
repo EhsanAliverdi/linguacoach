@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -6,7 +6,8 @@ import { Observable } from 'rxjs';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { AdminGeneratedMediaService } from '../../../core/services/admin-generated-media.service';
 import { SpAdminRichTextMediaMeta } from '../../../core/models/generated-media.models';
-import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal, TargetSoundDto, LessonPronunciationVideoDto } from '../../../core/models/admin-lesson.models';
+import { LessonDto, LessonExportJson, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal, TargetSoundDto, LessonPronunciationVideoDto } from '../../../core/models/admin-lesson.models';
+import { downloadJsonFile, readFileAsText, slugifyForFilename } from '../../../shared/utils/file-download.util';
 import {
   SpAdminAlertComponent,
   SpAdminAudioEditorComponent,
@@ -395,6 +396,83 @@ export class AdminLessonEditComponent implements OnInit {
 
   aiReviewSeverityTone(severity: string): 'danger' | 'warning' | 'neutral' {
     return severity === 'Critical' ? 'danger' : severity === 'Warning' ? 'warning' : 'neutral';
+  }
+
+  // ── Export/Import as JSON (2026-08-25) — lets an admin round-trip this Lesson's editable
+  // content (title/body/examples/mistakes/remember/usage notes/classification) through an
+  // external tool (e.g. paste into ChatGPT for a rewrite pass) without touching review/generation
+  // audit metadata, which stays server-managed. Import only populates this form's fields — it
+  // does not save on its own, so the admin reviews the result (rich text renders live, "View as
+  // Student" still works) and clicks the existing Save button when happy, same as an AI-proposed
+  // fix above.
+  @ViewChild('importFileInput') private importFileInput?: ElementRef<HTMLInputElement>;
+  importError = signal('');
+  importedAt = signal<string | null>(null);
+
+  exportJson(): void {
+    if (!this.item) return;
+    const payload: LessonExportJson = {
+      formatVersion: 1,
+      lessonId: this.item.id,
+      exportedAtUtc: new Date().toISOString(),
+      title: this.title,
+      body: this.body,
+      examples: this.examples,
+      commonMistakes: this.commonMistakes,
+      remember: this.remember,
+      usageNotes: this.usageNotes,
+      cefrLevel: this.cefrLevel,
+      skill: this.skill,
+      subskill: this.subskill,
+      contextTags: this.parseTags(this.contextTagsDraft),
+      focusTags: this.parseTags(this.focusTagsDraft),
+      difficultyBand: this.difficultyBand,
+      estimatedMinutes: this.estimatedMinutes,
+    };
+    const slug = slugifyForFilename(this.title || 'lesson');
+    downloadJsonFile(`lesson-${slug}.json`, payload);
+  }
+
+  triggerImportJson(): void {
+    this.importError.set('');
+    this.importedAt.set(null);
+    this.importFileInput?.nativeElement.click();
+  }
+
+  async onImportFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) return;
+
+    this.importError.set('');
+    try {
+      const text = await readFileAsText(file);
+      const parsed = JSON.parse(text) as Partial<LessonExportJson>;
+      if (typeof parsed.title !== 'string' || typeof parsed.body !== 'string') {
+        this.importError.set('This file is missing "title" or "body" — is it a Lesson export?');
+        return;
+      }
+      const asStringArray = (v: unknown): string[] => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
+
+      this.title = parsed.title;
+      this.body = parsed.body;
+      this.examples = asStringArray(parsed.examples);
+      this.commonMistakes = asStringArray(parsed.commonMistakes);
+      this.remember = asStringArray(parsed.remember);
+      this.usageNotes = typeof parsed.usageNotes === 'string' ? parsed.usageNotes : '';
+      this.cefrLevel = typeof parsed.cefrLevel === 'string' ? parsed.cefrLevel : '';
+      this.skill = typeof parsed.skill === 'string' ? parsed.skill : '';
+      this.subskill = typeof parsed.subskill === 'string' ? parsed.subskill : '';
+      this.contextTagsDraft = asStringArray(parsed.contextTags).join(', ');
+      this.focusTagsDraft = asStringArray(parsed.focusTags).join(', ');
+      this.difficultyBand = typeof parsed.difficultyBand === 'number' ? parsed.difficultyBand : null;
+      this.estimatedMinutes = typeof parsed.estimatedMinutes === 'number' ? parsed.estimatedMinutes : null;
+
+      this.importedAt.set(new Date().toLocaleTimeString());
+    } catch {
+      this.importError.set('Could not parse this file as JSON.');
+    }
   }
 
   constructor(

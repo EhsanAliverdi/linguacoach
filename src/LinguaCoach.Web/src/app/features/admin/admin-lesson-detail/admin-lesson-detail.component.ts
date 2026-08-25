@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -8,8 +8,10 @@ import { LessonPdfExportService } from '../../../core/services/lesson-pdf-export
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal, LessonLinkedExerciseDto, LessonPronunciationVideoDto } from '../../../core/models/admin-lesson.models';
+import { ExerciseDto, ExerciseExportJson } from '../../../core/models/admin-exercise.models';
 import { ExerciseTypeDefinition } from '../../../core/models/admin.models';
 import { DiagnosticIssue } from '../../../core/models/admin-repair.models';
+import { readFileAsText } from '../../../shared/utils/file-download.util';
 import { SpLessonStudentPreviewComponent } from './lesson-student-preview/sp-lesson-student-preview.component';
 import { SpAdminSkillGraphNodeDetailsModalComponent } from '../admin-skill-graph/node-details-modal/sp-admin-skill-graph-node-details-modal.component';
 import { FormioRendererComponent } from '../../../shared/formio/formio-renderer.component';
@@ -674,6 +676,83 @@ export class AdminLessonDetailComponent implements OnInit {
         this.generateError.set(err.error?.error ?? 'Could not generate Exercises.');
       },
     });
+  }
+
+  // ── 2026-08-25 — "Import Exercise" (Linked Exercises level): creates a brand-new Exercise from
+  // a previously-exported ExerciseExportJson file (see admin-exercise-edit's own Export/Import)
+  // and auto-links it into this Lesson's Module in one call — same end state as "Generate
+  // Exercises" above, just with admin-supplied content instead of generated content. ────────────
+  @ViewChild('importExerciseFileInput') private importExerciseFileInput?: ElementRef<HTMLInputElement>;
+  importingExercise = signal(false);
+  importExerciseError = signal('');
+
+  triggerImportExercise(): void {
+    this.importExerciseError.set('');
+    this.importExerciseFileInput?.nativeElement.click();
+  }
+
+  async onImportExerciseFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    if (!file) return;
+
+    const item = this.item();
+    if (!item) return;
+
+    this.importExerciseError.set('');
+    let parsed: Partial<ExerciseExportJson>;
+    try {
+      const text = await readFileAsText(file);
+      parsed = JSON.parse(text) as Partial<ExerciseExportJson>;
+    } catch {
+      this.importExerciseError.set('Could not parse this file as JSON.');
+      return;
+    }
+    if (typeof parsed.title !== 'string' || typeof parsed.authoringSchemaJson !== 'string'
+      || typeof parsed.activityType !== 'string' || typeof parsed.rendererType !== 'string') {
+      this.importExerciseError.set(
+        'This file is missing "title", "activityType", "rendererType", or "authoringSchemaJson" — is it an Exercise export?');
+      return;
+    }
+    const asStringArray = (v: unknown): string[] => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
+
+    this.importingExercise.set(true);
+    this.exerciseSvc.importExercise({
+      lessonId: item.id,
+      title: parsed.title,
+      activityType: parsed.activityType,
+      rendererType: parsed.rendererType,
+      authoringSchemaJson: parsed.authoringSchemaJson,
+      description: typeof parsed.description === 'string' ? parsed.description : null,
+      cefrLevel: typeof parsed.cefrLevel === 'string' ? parsed.cefrLevel : null,
+      skill: typeof parsed.skill === 'string' ? parsed.skill : null,
+      subskill: typeof parsed.subskill === 'string' ? parsed.subskill : null,
+      contextTags: asStringArray(parsed.contextTags),
+      focusTags: asStringArray(parsed.focusTags),
+      difficultyBand: typeof parsed.difficultyBand === 'number' ? parsed.difficultyBand : null,
+      estimatedMinutes: typeof parsed.estimatedMinutes === 'number' ? parsed.estimatedMinutes : null,
+    }).subscribe({
+      next: result => {
+        this.importingExercise.set(false);
+        this.linkedExercises.update(list => [...list, this.toLinkedExerciseDto(result.exercise)]);
+        this.moduleReviewRoute.set(result.moduleReviewRoute);
+        this.actionSuccess.set(
+          `"${result.exercise.title}" imported — pending review. A Module linking this Lesson to its Exercises was created/updated automatically.`);
+      },
+      error: err => {
+        this.importingExercise.set(false);
+        this.importExerciseError.set(err.error?.error ?? 'Could not import this Exercise.');
+      },
+    });
+  }
+
+  private toLinkedExerciseDto(ex: ExerciseDto): LessonLinkedExerciseDto {
+    return {
+      id: ex.id, title: ex.title, activityType: ex.activityType, reviewStatus: ex.reviewStatus,
+      isArchived: ex.isArchived, description: ex.description, instructions: ex.instructions,
+      formSchemaJson: ex.formSchemaJson, manuallyReviewed: ex.manuallyReviewed,
+    };
   }
 
   goToEdit(): void {

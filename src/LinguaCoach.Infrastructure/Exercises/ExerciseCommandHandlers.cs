@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LinguaCoach.Application.Exercises;
 using LinguaCoach.Application.FormIo;
+using LinguaCoach.Application.Modules;
 using LinguaCoach.Application.Onboarding;
 using LinguaCoach.Application.Placement;
 using LinguaCoach.Domain.Entities;
@@ -49,6 +50,86 @@ public sealed class AdminCreateExerciseHandler : IAdminCreateExerciseHandler
             await _db.SaveChangesAsync(ct);
 
         return ExerciseMappers.ToDto(item, links);
+    }
+
+    private static string ToJsonArray(IReadOnlyList<string>? values) =>
+        values is { Count: > 0 } ? JsonSerializer.Serialize(values) : "[]";
+}
+
+/// <summary>2026-08-25 — see <see cref="IAdminImportExerciseHandler"/>'s doc comment. Deliberately
+/// its own handler rather than reusing <see cref="AdminCreateExerciseHandler"/>: Create takes a
+/// raw FormSchemaJson (no Quiz-tab annotations, no Module linking), while Import always carries an
+/// AuthoringSchemaJson round-tripped from a previous Exercise export and must end up Module-linked
+/// exactly like a generated Exercise does.</summary>
+public sealed class AdminImportExerciseHandler : IAdminImportExerciseHandler
+{
+    private readonly LinguaCoachDbContext _db;
+    private readonly IFormIoQuizSchemaSplitter _splitter;
+    private readonly IFormIoSchemaValidationService _validator;
+    private readonly IModuleAutoLinkService _moduleAutoLink;
+
+    public AdminImportExerciseHandler(
+        LinguaCoachDbContext db, IFormIoQuizSchemaSplitter splitter, IFormIoSchemaValidationService validator,
+        IModuleAutoLinkService moduleAutoLink)
+    {
+        _db = db;
+        _splitter = splitter;
+        _validator = validator;
+        _moduleAutoLink = moduleAutoLink;
+    }
+
+    public async Task<ImportExerciseResult> HandleAsync(ImportExerciseCommand command, CancellationToken ct = default)
+    {
+        if (!Enum.TryParse<ExerciseRendererType>(command.RendererType, ignoreCase: true, out var rendererType))
+            throw new ExerciseValidationException($"Unsupported renderer type '{command.RendererType}'.");
+
+        if (!await _db.Lessons.AnyAsync(l => l.Id == command.LessonId, ct))
+            throw new ExerciseValidationException($"Lesson '{command.LessonId}' was not found.");
+
+        if (string.IsNullOrWhiteSpace(command.AuthoringSchemaJson))
+            throw new ExerciseValidationException("This file has no Form schema — is it an Exercise export?");
+
+        var split = _splitter.Split(command.AuthoringSchemaJson);
+        var schemaResult = _validator.ValidateSchema(split.StudentSchemaJson);
+        if (!schemaResult.IsValid)
+            throw new ExerciseValidationException(schemaResult.Error ?? "Invalid Form.io schema.");
+
+        var rules = FormIoQuizAnnotationCodec.ParseScoringRules(split.ScoringRulesJson);
+        var answerKeyJson = ExerciseScoringDerivation.DeriveAnswerKeyJson(rules);
+        var feedbackPlanJson = ExerciseScoringDerivation.DeriveFeedbackPlanJson(rules);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+        Exercise item;
+        try
+        {
+            // Instructions text is embedded in the schema itself (see Exercise's own doc comment on
+            // EnsureInstructionsEmbedded) — an imported schema already has that content component,
+            // so this is only a non-empty placeholder to satisfy the constructor's validation.
+            item = new Exercise(
+                command.Title, command.Title, command.ActivityType, rendererType, ExerciseSourceMode.Imported,
+                command.Description, patternKey: null, split.StudentSchemaJson, answerKeyJson,
+                split.ScoringRulesJson, feedbackPlanJson, command.CefrLevel, command.Skill, command.Subskill,
+                ToJsonArray(command.ContextTags), ToJsonArray(command.FocusTags),
+                command.DifficultyBand, command.EstimatedMinutes, command.LessonId,
+                generationProvider: null, generationModel: null, createdByUserId: command.CreatedByUserId);
+            item.SetAuthoringSchema(command.AuthoringSchemaJson);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new ExerciseValidationException(ex.Message);
+        }
+
+        _db.Exercises.Add(item);
+        await _db.SaveChangesAsync(ct);
+
+        var moduleId = await _moduleAutoLink.EnsureLinkedAsync(
+            command.LessonId, new[] { item.Id }, command.CreatedByUserId, ct);
+
+        await transaction.CommitAsync(ct);
+
+        return new ImportExerciseResult(ExerciseMappers.ToDto(item, links: Array.Empty<ExerciseResourceLink>()),
+            moduleId, $"/admin/modules/{moduleId}");
     }
 
     private static string ToJsonArray(IReadOnlyList<string>? values) =>

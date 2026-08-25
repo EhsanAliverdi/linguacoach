@@ -4,6 +4,9 @@
   </sp-admin-button>
   @if (item) {
     <sp-admin-button variant="neutral" appearance="outline" (clicked)="openStudentPreview()">View as Student</sp-admin-button>
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="exportJson()">⬇ Export JSON</sp-admin-button>
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="triggerImportJson()">⬆ Import JSON</sp-admin-button>
+    <input #importFileInput type="file" accept="application/json" style="display:none" (change)="onImportFileSelected($event)" />
     <sp-admin-button variant="primary" appearance="outline" [disabled]="aiReviewing()" (clicked)="runAiReview()">
       {{ aiReviewing() ? 'Reviewing…' : '🤖 Review with AI' }}
     </sp-admin-button>
@@ -19,6 +22,10 @@
 
   @if (error() && !item) { <sp-admin-error-state title="Could not load this Lesson" [message]="error()" /> }
   @if (aiReviewError()) { <sp-admin-alert variant="error">{{ aiReviewError() }}</sp-admin-alert> }
+  @if (importError()) { <sp-admin-alert variant="error">{{ importError() }}</sp-admin-alert> }
+  @if (importedAt() && !importError()) {
+    <sp-admin-alert variant="success">Imported at {{ importedAt() }} — review the fields below, then click Save to persist.</sp-admin-alert>
+  }
 
   @if (loading()) {
     <sp-admin-loading-state message="Loading Lesson for editing" />

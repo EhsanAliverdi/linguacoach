@@ -643,6 +643,11 @@ public static class DependencyInjection
             LinguaCoach.Infrastructure.Exercises.AdminExerciseGetQueryHandler>();
         services.AddScoped<LinguaCoach.Application.Exercises.IAdminCreateExerciseHandler,
             LinguaCoach.Infrastructure.Exercises.AdminCreateExerciseHandler>();
+        // 2026-08-25 — "Import Exercise from JSON" (Linked Exercises level) — creates+Module-links
+        // in one call, unlike the plain Create above. Depends on IModuleAutoLinkService, registered
+        // further below in this same method; DI resolves lazily so registration order is fine.
+        services.AddScoped<LinguaCoach.Application.Exercises.IAdminImportExerciseHandler,
+            LinguaCoach.Infrastructure.Exercises.AdminImportExerciseHandler>();
         services.AddScoped<LinguaCoach.Application.Exercises.IAdminUpdateExerciseHandler,
             LinguaCoach.Infrastructure.Exercises.AdminUpdateExerciseHandler>();
         services.AddScoped<LinguaCoach.Application.Exercises.IAdminApproveExerciseHandler,
