@@ -229,6 +229,54 @@ export interface ImportExerciseResult {
   moduleReviewRoute: string;
 }
 
+// ── 2026-08-26 — "Export/Import Exercises" batch (Linked Exercises level) ──────────────────────
+// Export returns every non-archived Exercise linked to a Lesson; import takes that same shape
+// back and, per item, updates the matching Exercise (by exerciseId) if it still exists, or creates
+// a brand-new one (auto-linked into the target Lesson's Module) otherwise. The admin always sees a
+// before/after confirmation modal before the import call is made — see admin-lesson-detail's
+// buildImportPreview()/onImportExercisesFileSelected().
+
+export interface LessonExercisesExportJson {
+  formatVersion: 1;
+  lessonId: string;
+  exportedAtUtc: string;
+  exercises: ExerciseExportJson[];
+}
+
+export interface ImportExerciseBatchItem {
+  exerciseId?: string | null;
+  title: string;
+  activityType: string;
+  rendererType: string;
+  authoringSchemaJson: string;
+  description?: string | null;
+  cefrLevel?: string | null;
+  skill?: string | null;
+  subskill?: string | null;
+  contextTags?: string[] | null;
+  focusTags?: string[] | null;
+  difficultyBand?: number | null;
+  estimatedMinutes?: number | null;
+}
+
+export interface ImportExercisesBatchRequestBody {
+  lessonId: string;
+  items: ImportExerciseBatchItem[];
+}
+
+export interface ImportExerciseBatchItemResult {
+  exerciseId: string;
+  title: string;
+  action: 'Created' | 'Updated';
+  exercise: ExerciseDto;
+}
+
+export interface ImportExercisesBatchResult {
+  moduleId: string;
+  moduleReviewRoute: string;
+  items: ImportExerciseBatchItemResult[];
+}
+
 // ── Phase K5 — admin edit ────────────────────────────────────────────────────
 
 export interface UpdateExerciseRequestBody {

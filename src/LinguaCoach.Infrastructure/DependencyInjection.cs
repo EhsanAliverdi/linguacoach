@@ -648,6 +648,12 @@ public static class DependencyInjection
         // further below in this same method; DI resolves lazily so registration order is fine.
         services.AddScoped<LinguaCoach.Application.Exercises.IAdminImportExerciseHandler,
             LinguaCoach.Infrastructure.Exercises.AdminImportExerciseHandler>();
+        // 2026-08-26 — "Export/Import Exercises" batch (Linked Exercises level) — see
+        // IAdminExportLessonExercisesQuery/IAdminImportExercisesBatchHandler doc comments.
+        services.AddScoped<LinguaCoach.Application.Exercises.IAdminExportLessonExercisesQuery,
+            LinguaCoach.Infrastructure.Exercises.AdminExportLessonExercisesQueryHandler>();
+        services.AddScoped<LinguaCoach.Application.Exercises.IAdminImportExercisesBatchHandler,
+            LinguaCoach.Infrastructure.Exercises.AdminImportExercisesBatchHandler>();
         services.AddScoped<LinguaCoach.Application.Exercises.IAdminUpdateExerciseHandler,
             LinguaCoach.Infrastructure.Exercises.AdminUpdateExerciseHandler>();
         services.AddScoped<LinguaCoach.Application.Exercises.IAdminApproveExerciseHandler,

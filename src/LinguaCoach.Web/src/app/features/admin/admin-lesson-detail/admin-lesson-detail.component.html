@@ -287,20 +287,39 @@
     <sp-admin-card padding="none" variant="bordered" [hasHeader]="true" [headerDivider]="true">
       <sp-admin-section-header slot="header" title="Linked Exercises"
         description="Every Exercise generated from (mandatorily linked to) this Lesson.">
-        <sp-admin-button slot="actions" size="sm" variant="neutral" appearance="outline"
-          [disabled]="importingExercise()" (clicked)="triggerImportExercise()">
-          {{ importingExercise() ? 'Importing…' : '⬆ Import Exercise' }}
-        </sp-admin-button>
-        <input #importExerciseFileInput type="file" accept="application/json" style="display:none"
+        <div slot="actions" class="sp-admin-attached-group">
+          <sp-admin-button size="sm" variant="neutral" appearance="outline" groupPosition="start"
+            [disabled]="exportingExercises() || linkedExercises().length === 0" (clicked)="exportExercises()">
+            {{ exportingExercises() ? 'Exporting…' : '⬇ Export Exercises' }}
+          </sp-admin-button>
+          <sp-admin-help-icon attached variant="neutral" appearance="outline" size="sm"
+            key="admin.lesson.exercises.export" title="Export Exercises" />
+        </div>
+        <div slot="actions" class="sp-admin-attached-group">
+          <sp-admin-button size="sm" variant="neutral" appearance="outline" groupPosition="start"
+            (clicked)="triggerImportExercise()">
+            ⬆ Import Exercises
+          </sp-admin-button>
+          <sp-admin-help-icon attached variant="neutral" appearance="outline" size="sm"
+            key="admin.lesson.exercises.import" title="Import Exercises" />
+        </div>
+        <input slot="actions" #importExerciseFileInput type="file" accept="application/json" style="display:none"
           (change)="onImportExerciseFileSelected($event)" />
-        <sp-admin-button slot="actions" size="sm" variant="primary" appearance="outline" (clicked)="openGenerate()">
-          Generate Exercises
-        </sp-admin-button>
+        <div slot="actions" class="sp-admin-attached-group">
+          <sp-admin-button size="sm" variant="primary" appearance="outline" groupPosition="start" (clicked)="openGenerate()">
+            Generate Exercises
+          </sp-admin-button>
+          <sp-admin-help-icon attached variant="primary" appearance="outline" size="sm"
+            key="admin.lesson.exercises.generate" title="Generate Exercises" />
+        </div>
       </sp-admin-section-header>
       <div style="padding: 16px 18px 0;">
         <p class="sp-admin-hint" style="margin:0;">
           A Module linking this Lesson to its Exercises is created (or extended) automatically every
           time you generate or import Exercises — there is no separate "Generate Module" step.
+          "Export Exercises" downloads every Exercise below (excluding archived ones) as one file;
+          "Import Exercises" accepts that same file back — matching Exercises are updated, new ones
+          are created — after you confirm a before/after preview.
         </p>
         @if (importExerciseError()) { <sp-admin-alert variant="error">{{ importExerciseError() }}</sp-admin-alert> }
       </div>
@@ -397,6 +416,123 @@
     <sp-admin-button variant="neutral" appearance="outline" (clicked)="closeGenerate()">Cancel</sp-admin-button>
     <sp-admin-button variant="primary" [disabled]="generateSubmitting() || typeCountsLoading()" (clicked)="submitGenerate()">
       {{ generateSubmitting() ? 'Generating…' : 'Generate' }}
+    </sp-admin-button>
+  </div>
+
+</sp-admin-modal>
+
+<!-- ── 2026-08-27 — "Import Exercises" confirmation: shows exactly what will change before any
+     write happens, and lets the admin accept/reject each Exercise individually (not all-or-
+     nothing). Every row is either "New" (created + Module-linked) or "Update" (an existing
+     Exercise's fields are replaced) — nothing here is applied until "Confirm Import" is
+     clicked, and only checked rows are sent. ──────────────────────────────────────────────── -->
+<sp-admin-modal [open]="importPreviewOpen()" title="Import Exercises — review before applying"
+  subtitle="Nothing is saved until you confirm." size="2xl" (closed)="closeImportPreview()">
+
+  @if (importPreviewLoading()) {
+    <sp-admin-loading-state message="Checking which Exercises already exist…" />
+  } @else {
+    <div class="sp-admin-form-stack">
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <p class="sp-admin-hint" style="margin:0;">
+          <strong>{{ importPreviewSelectedCount }}</strong> of {{ importPreviewItems().length }} selected —
+          {{ importPreviewCreateCount }} new, {{ importPreviewUpdateCount }} update(s) available.
+        </p>
+        <div style="display:flex; gap:8px;">
+          <sp-admin-button size="sm" variant="neutral" appearance="ghost" (clicked)="selectAllImportItems()">Select all</sp-admin-button>
+          <sp-admin-button size="sm" variant="neutral" appearance="ghost" (clicked)="selectNoneImportItems()">Select none</sp-admin-button>
+        </div>
+      </div>
+
+      @for (row of importPreviewItems(); track row.key) {
+        <div class="sp-admin-card" style="border:1px solid var(--sp-admin-border-color, #e5e7eb); border-radius:8px; padding:12px 14px;"
+          [style.opacity]="row.selected ? 1 : 0.55">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <input type="checkbox" [checked]="row.selected" (change)="toggleImportItemSelected(row.key)"
+              [attr.aria-label]="'Include ' + row.title" />
+            @if (row.action === 'create') {
+              <sp-admin-badge tone="success" appearance="soft">New</sp-admin-badge>
+            } @else {
+              <sp-admin-badge tone="warning" appearance="soft">Update</sp-admin-badge>
+            }
+            <strong>{{ row.title }}</strong>
+            <sp-admin-button size="sm" variant="neutral" appearance="ghost" style="margin-left:auto;"
+              (clicked)="toggleImportFormPreview(row.key)">
+              {{ isImportPreviewExpanded(row.key) ? 'Hide Exercise preview' : 'Show Exercise preview' }}
+            </sp-admin-button>
+          </div>
+
+          @if (row.requestedButMissing) {
+            <p class="sp-admin-hint" style="margin:6px 0 0;">
+              This file names an Exercise that no longer exists — it will be created as new instead.
+            </p>
+          }
+
+          @if (row.action === 'update' && row.schemaChanged) {
+            <p class="sp-admin-hint" style="margin:6px 0 0;">This Exercise's Form content will be replaced.</p>
+          }
+
+          @if (row.fields.length > 0) {
+            <div style="overflow-x:auto; margin-top:8px;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.875rem;">
+                <thead>
+                  <tr>
+                    <th style="text-align:left; padding:4px 8px 4px 0; color:var(--sp-admin-text-muted, #6b7280);">Field</th>
+                    <th style="text-align:left; padding:4px 8px; color:var(--sp-admin-text-muted, #6b7280);">Before</th>
+                    <th style="text-align:left; padding:4px 0; color:var(--sp-admin-text-muted, #6b7280);">After</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (f of row.fields; track f.label) {
+                    <tr>
+                      <td style="padding:2px 8px 2px 0; white-space:nowrap;">{{ f.label }}</td>
+                      <td style="padding:2px 8px; color:var(--sp-admin-text-muted, #6b7280);">{{ f.before }}</td>
+                      <td style="padding:2px 0;">{{ f.after }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (row.action === 'update') {
+            <p class="sp-admin-hint" style="margin:6px 0 0;">No field changes besides the Form content above.</p>
+          }
+
+          @if (isImportPreviewExpanded(row.key)) {
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
+              <div>
+                <p class="sp-admin-hint" style="margin:0 0 6px; font-weight:600;">Before</p>
+                @if (row.beforeSchema) {
+                  <div class="sp-admin-formio-preview" style="max-height:400px; overflow-y:auto; border:1px solid var(--sp-admin-border-color, #e5e7eb); border-radius:6px; padding:8px;">
+                    <app-formio-renderer [schema]="row.beforeSchema" [disabled]="true" />
+                  </div>
+                } @else {
+                  <p class="sp-admin-hint" style="margin:0;">This Exercise does not exist yet — there is nothing to show.</p>
+                }
+              </div>
+              <div>
+                <p class="sp-admin-hint" style="margin:0 0 6px; font-weight:600;">After</p>
+                @if (row.afterSchema) {
+                  <div class="sp-admin-formio-preview" style="max-height:400px; overflow-y:auto; border:1px solid var(--sp-admin-border-color, #e5e7eb); border-radius:6px; padding:8px;">
+                    <app-formio-renderer [schema]="row.afterSchema" [disabled]="true" />
+                  </div>
+                } @else {
+                  <p class="sp-admin-hint" style="margin:0;">This file's Form content could not be parsed for preview.</p>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (importExerciseError()) { <sp-admin-alert variant="error">{{ importExerciseError() }}</sp-admin-alert> }
+
+  <div slot="footer">
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="closeImportPreview()">Cancel</sp-admin-button>
+    <sp-admin-button variant="primary" [disabled]="importPreviewLoading() || importBatchSubmitting() || importPreviewSelectedCount === 0"
+      (clicked)="confirmImportBatch()">
+      {{ importBatchSubmitting() ? 'Importing…' : 'Confirm Import (' + importPreviewSelectedCount + ')' }}
     </sp-admin-button>
   </div>
 

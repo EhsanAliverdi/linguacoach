@@ -136,6 +136,164 @@ public sealed class AdminImportExerciseHandler : IAdminImportExerciseHandler
         values is { Count: > 0 } ? JsonSerializer.Serialize(values) : "[]";
 }
 
+/// <summary>2026-08-26 — see <see cref="IAdminExportLessonExercisesQuery"/>'s doc comment. Read-only;
+/// AuthoringSchemaJson falls back to FormSchemaJson for Exercises authored before that field
+/// existed, same fallback the admin edit page's own single-Exercise export uses.</summary>
+public sealed class AdminExportLessonExercisesQueryHandler : IAdminExportLessonExercisesQuery
+{
+    private readonly LinguaCoachDbContext _db;
+
+    public AdminExportLessonExercisesQueryHandler(LinguaCoachDbContext db) => _db = db;
+
+    public async Task<LessonExercisesExportResult> HandleAsync(ExportLessonExercisesQuery query, CancellationToken ct = default)
+    {
+        var items = await _db.Exercises
+            .Where(e => e.LessonId == query.LessonId && !e.IsArchived)
+            .OrderBy(e => e.Title)
+            .ToListAsync(ct);
+
+        var dtos = items.Select(e => new ExerciseExportItemDto(
+            e.Id, e.Title, e.Description, e.ActivityType, e.RendererType.ToString(),
+            e.AuthoringSchemaJson ?? e.FormSchemaJson ?? "{\"display\":\"form\",\"components\":[]}",
+            e.CefrLevel, e.Skill, e.Subskill, DeserializeTags(e.ContextTagsJson), DeserializeTags(e.FocusTagsJson),
+            e.DifficultyBand, e.EstimatedMinutes)).ToList();
+
+        return new LessonExercisesExportResult(query.LessonId, dtos);
+    }
+
+    private static IReadOnlyList<string> DeserializeTags(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+        }
+        catch (JsonException)
+        {
+            return Array.Empty<string>();
+        }
+    }
+}
+
+/// <summary>2026-08-26 — see <see cref="IAdminImportExercisesBatchHandler"/>'s doc comment. Each
+/// item independently takes either the create path (mirrors <see cref="AdminImportExerciseHandler"/>)
+/// or the update path (mirrors <see cref="AdminUpdateExerciseHandler"/>) depending on whether its
+/// ExerciseId resolves to a real row — one transaction for the whole batch, so a mid-batch failure
+/// leaves nothing partially applied.</summary>
+public sealed class AdminImportExercisesBatchHandler : IAdminImportExercisesBatchHandler
+{
+    private readonly LinguaCoachDbContext _db;
+    private readonly IFormIoQuizSchemaSplitter _splitter;
+    private readonly IFormIoSchemaValidationService _validator;
+    private readonly IModuleAutoLinkService _moduleAutoLink;
+
+    public AdminImportExercisesBatchHandler(
+        LinguaCoachDbContext db, IFormIoQuizSchemaSplitter splitter, IFormIoSchemaValidationService validator,
+        IModuleAutoLinkService moduleAutoLink)
+    {
+        _db = db;
+        _splitter = splitter;
+        _validator = validator;
+        _moduleAutoLink = moduleAutoLink;
+    }
+
+    public async Task<ImportExercisesBatchResult> HandleAsync(ImportExercisesBatchCommand command, CancellationToken ct = default)
+    {
+        if (!await _db.Lessons.AnyAsync(l => l.Id == command.LessonId, ct))
+            throw new ExerciseValidationException($"Lesson '{command.LessonId}' was not found.");
+
+        if (command.Items.Count == 0)
+            throw new ExerciseValidationException("No Exercises to import.");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+        var results = new List<ImportExerciseBatchItemResult>();
+        var createdIds = new List<Guid>();
+
+        foreach (var reqItem in command.Items)
+        {
+            if (!Enum.TryParse<ExerciseRendererType>(reqItem.RendererType, ignoreCase: true, out var rendererType))
+                throw new ExerciseValidationException($"Unsupported renderer type '{reqItem.RendererType}' on '{reqItem.Title}'.");
+
+            if (string.IsNullOrWhiteSpace(reqItem.AuthoringSchemaJson))
+                throw new ExerciseValidationException($"'{reqItem.Title}' has no Form schema — is it an Exercise export?");
+
+            var split = _splitter.Split(reqItem.AuthoringSchemaJson);
+            var schemaResult = _validator.ValidateSchema(split.StudentSchemaJson);
+            if (!schemaResult.IsValid)
+                throw new ExerciseValidationException($"'{reqItem.Title}': {schemaResult.Error ?? "Invalid Form.io schema."}");
+
+            var rules = FormIoQuizAnnotationCodec.ParseScoringRules(split.ScoringRulesJson);
+            var answerKeyJson = ExerciseScoringDerivation.DeriveAnswerKeyJson(rules);
+            var feedbackPlanJson = ExerciseScoringDerivation.DeriveFeedbackPlanJson(rules);
+
+            var existing = reqItem.ExerciseId is { } id ? await _db.Exercises.FirstOrDefaultAsync(e => e.Id == id, ct) : null;
+
+            if (existing is not null)
+            {
+                try
+                {
+                    existing.UpdateDraft(
+                        reqItem.Title, reqItem.Description, split.StudentSchemaJson, answerKeyJson,
+                        split.ScoringRulesJson, feedbackPlanJson, reqItem.CefrLevel, reqItem.Skill, reqItem.Subskill,
+                        ToJsonArray(reqItem.ContextTags), ToJsonArray(reqItem.FocusTags),
+                        reqItem.DifficultyBand, reqItem.EstimatedMinutes);
+                    existing.SetAuthoringSchema(reqItem.AuthoringSchemaJson);
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+                {
+                    throw new ExerciseValidationException($"'{reqItem.Title}': {ex.Message}");
+                }
+
+                var links = await _db.ExerciseResourceLinks.Where(l => l.ExerciseId == existing.Id).ToListAsync(ct);
+                results.Add(new ImportExerciseBatchItemResult(existing.Id, existing.Title, "Updated", ExerciseMappers.ToDto(existing, links)));
+            }
+            else
+            {
+                Exercise created;
+                try
+                {
+                    // Instructions text is embedded in the schema itself — see AdminImportExerciseHandler.
+                    created = new Exercise(
+                        reqItem.Title, reqItem.Title, reqItem.ActivityType, rendererType, ExerciseSourceMode.Imported,
+                        reqItem.Description, patternKey: null, split.StudentSchemaJson, answerKeyJson,
+                        split.ScoringRulesJson, feedbackPlanJson, reqItem.CefrLevel, reqItem.Skill, reqItem.Subskill,
+                        ToJsonArray(reqItem.ContextTags), ToJsonArray(reqItem.FocusTags),
+                        reqItem.DifficultyBand, reqItem.EstimatedMinutes, command.LessonId,
+                        generationProvider: null, generationModel: null, createdByUserId: command.CreatedByUserId);
+                    created.SetAuthoringSchema(reqItem.AuthoringSchemaJson);
+                }
+                catch (ArgumentException ex)
+                {
+                    throw new ExerciseValidationException($"'{reqItem.Title}': {ex.Message}");
+                }
+
+                _db.Exercises.Add(created);
+                createdIds.Add(created.Id);
+                results.Add(new ImportExerciseBatchItemResult(created.Id, created.Title, "Created",
+                    ExerciseMappers.ToDto(created, links: Array.Empty<ExerciseResourceLink>())));
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
+
+        // EnsureLinkedAsync requires at least one Exercise id and throws otherwise — a batch made
+        // entirely of updates (no newly created rows) has nothing new to link, so fall back to
+        // whatever Module already links this Lesson (if any) instead of calling it.
+        Guid? moduleId = createdIds.Count > 0
+            ? await _moduleAutoLink.EnsureLinkedAsync(command.LessonId, createdIds, command.CreatedByUserId, ct)
+            : await _db.ModuleLessonLinks.Where(l => l.LessonId == command.LessonId)
+                .Select(l => (Guid?)l.ModuleId).FirstOrDefaultAsync(ct);
+
+        await transaction.CommitAsync(ct);
+
+        var moduleReviewRoute = moduleId is { } id2 ? $"/admin/modules/{id2}" : $"/admin/lesson-library/{command.LessonId}";
+        return new ImportExercisesBatchResult(moduleId ?? Guid.Empty, moduleReviewRoute, results);
+    }
+
+    private static string ToJsonArray(IReadOnlyList<string>? values) =>
+        values is { Count: > 0 } ? JsonSerializer.Serialize(values) : "[]";
+}
+
 public sealed class AdminUpdateExerciseHandler : IAdminUpdateExerciseHandler
 {
     private readonly LinguaCoachDbContext _db;

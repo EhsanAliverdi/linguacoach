@@ -175,6 +175,79 @@ public interface IAdminImportExerciseHandler
     Task<ImportExerciseResult> HandleAsync(ImportExerciseCommand command, CancellationToken ct = default);
 }
 
+// ── 2026-08-26 — "Export/Import Exercises" batch, at the Lesson's Linked Exercises level.
+// Export returns every non-archived Exercise linked to a Lesson in the same round-trippable shape
+// as the single-Exercise export (see ExerciseExportJson in admin-exercise.models.ts). Import takes
+// that same shape back: an item carrying an ExerciseId that still exists is updated in place
+// (same field set/derivation as IAdminUpdateExerciseHandler); an item with no ExerciseId, or one
+// that no longer resolves to a real Exercise, is created fresh and Module-linked, exactly like
+// IAdminImportExerciseHandler. The frontend shows an admin-confirmed before/after preview before
+// calling this — nothing here is a "preview", every call here persists. ──────────────────────────
+
+public sealed record ExerciseExportItemDto(
+    Guid ExerciseId,
+    string Title,
+    string? Description,
+    string ActivityType,
+    string RendererType,
+    string AuthoringSchemaJson,
+    string? CefrLevel,
+    string? Skill,
+    string? Subskill,
+    IReadOnlyList<string> ContextTags,
+    IReadOnlyList<string> FocusTags,
+    int? DifficultyBand,
+    int? EstimatedMinutes
+);
+
+public sealed record ExportLessonExercisesQuery(Guid LessonId);
+
+public sealed record LessonExercisesExportResult(Guid LessonId, IReadOnlyList<ExerciseExportItemDto> Exercises);
+
+public interface IAdminExportLessonExercisesQuery
+{
+    Task<LessonExercisesExportResult> HandleAsync(ExportLessonExercisesQuery query, CancellationToken ct = default);
+}
+
+/// <summary>One batch-import row. <see cref="ExerciseId"/> null/not-found ⇒ create; found ⇒ update
+/// that Exercise in place (its existing LessonId/Module links are left untouched — only newly
+/// created rows get auto-linked into <see cref="ImportExercisesBatchCommand.LessonId"/>'s
+/// Module).</summary>
+public sealed record ImportExerciseBatchItemCommand(
+    Guid? ExerciseId,
+    string Title,
+    string ActivityType,
+    string RendererType,
+    string? Description,
+    string AuthoringSchemaJson,
+    string? CefrLevel,
+    string? Skill,
+    string? Subskill,
+    IReadOnlyList<string>? ContextTags,
+    IReadOnlyList<string>? FocusTags,
+    int? DifficultyBand,
+    int? EstimatedMinutes
+);
+
+public sealed record ImportExercisesBatchCommand(
+    Guid LessonId,
+    IReadOnlyList<ImportExerciseBatchItemCommand> Items,
+    Guid? CreatedByUserId
+);
+
+public sealed record ImportExerciseBatchItemResult(Guid ExerciseId, string Title, string Action, ExerciseDto Exercise);
+
+public sealed record ImportExercisesBatchResult(
+    Guid ModuleId,
+    string ModuleReviewRoute,
+    IReadOnlyList<ImportExerciseBatchItemResult> Items
+);
+
+public interface IAdminImportExercisesBatchHandler
+{
+    Task<ImportExercisesBatchResult> HandleAsync(ImportExercisesBatchCommand command, CancellationToken ct = default);
+}
+
 public sealed record UpdateExerciseCommand(
     Guid Id,
     string Title,

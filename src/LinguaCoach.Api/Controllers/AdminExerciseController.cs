@@ -28,6 +28,8 @@ public sealed class AdminExerciseController : ControllerBase
     private readonly IAdminExerciseGetQuery _getQuery;
     private readonly IAdminCreateExerciseHandler _createHandler;
     private readonly IAdminImportExerciseHandler _importHandler;
+    private readonly IAdminExportLessonExercisesQuery _exportLessonExercisesQuery;
+    private readonly IAdminImportExercisesBatchHandler _importBatchHandler;
     private readonly IAdminUpdateExerciseHandler _updateHandler;
     private readonly IAdminApproveExerciseHandler _approveHandler;
     private readonly IAdminRejectExerciseHandler _rejectHandler;
@@ -45,6 +47,8 @@ public sealed class AdminExerciseController : ControllerBase
         IAdminExerciseGetQuery getQuery,
         IAdminCreateExerciseHandler createHandler,
         IAdminImportExerciseHandler importHandler,
+        IAdminExportLessonExercisesQuery exportLessonExercisesQuery,
+        IAdminImportExercisesBatchHandler importBatchHandler,
         IAdminUpdateExerciseHandler updateHandler,
         IAdminApproveExerciseHandler approveHandler,
         IAdminRejectExerciseHandler rejectHandler,
@@ -61,6 +65,8 @@ public sealed class AdminExerciseController : ControllerBase
         _getQuery = getQuery;
         _createHandler = createHandler;
         _importHandler = importHandler;
+        _exportLessonExercisesQuery = exportLessonExercisesQuery;
+        _importBatchHandler = importBatchHandler;
         _updateHandler = updateHandler;
         _approveHandler = approveHandler;
         _rejectHandler = rejectHandler;
@@ -132,6 +138,42 @@ public sealed class AdminExerciseController : ControllerBase
                 body.LessonId, body.Title, body.ActivityType, body.RendererType, body.Description,
                 body.AuthoringSchemaJson, body.CefrLevel, body.Skill, body.Subskill,
                 body.ContextTags, body.FocusTags, body.DifficultyBand, body.EstimatedMinutes,
+                GetCurrentUserId()), ct);
+            return Ok(result);
+        }
+        catch (ExerciseValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (ModuleValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // GET api/admin/exercises/export?lessonId=  — 2026-08-26 every non-archived Exercise linked to
+    // this Lesson, in the same round-trippable shape as the single-Exercise export.
+    [HttpGet("export")]
+    public async Task<IActionResult> ExportLessonExercises([FromQuery] Guid lessonId, CancellationToken ct)
+    {
+        var result = await _exportLessonExercisesQuery.HandleAsync(new ExportLessonExercisesQuery(lessonId), ct);
+        return Ok(result);
+    }
+
+    // POST api/admin/exercises/import-batch  — 2026-08-26 batch counterpart to POST .../import: an
+    // item whose ExerciseId still resolves to a real Exercise is updated in place; every other item
+    // is created fresh and auto-linked into this Lesson's Module. The frontend confirms a before/
+    // after preview with the admin before ever calling this — everything here persists immediately.
+    [HttpPost("import-batch")]
+    public async Task<IActionResult> ImportExercisesBatch([FromBody] ImportExercisesBatchRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _importBatchHandler.HandleAsync(new ImportExercisesBatchCommand(
+                body.LessonId,
+                body.Items.Select(i => new ImportExerciseBatchItemCommand(
+                    i.ExerciseId, i.Title, i.ActivityType, i.RendererType, i.Description, i.AuthoringSchemaJson,
+                    i.CefrLevel, i.Skill, i.Subskill, i.ContextTags, i.FocusTags, i.DifficultyBand, i.EstimatedMinutes)).ToList(),
                 GetCurrentUserId()), ct);
             return Ok(result);
         }
@@ -545,6 +587,20 @@ public sealed class AdminExerciseController : ControllerBase
         string? Description = null, string? CefrLevel = null, string? Skill = null, string? Subskill = null,
         IReadOnlyList<string>? ContextTags = null, IReadOnlyList<string>? FocusTags = null,
         int? DifficultyBand = null, int? EstimatedMinutes = null
+    );
+
+    // 2026-08-26 — "Export/Import Exercises" batch (Linked Exercises level). One item per Exercise
+    // in the uploaded file; ExerciseId null/not-found ⇒ create, found ⇒ update in place.
+    public sealed record ImportExerciseBatchItemRequestBody(
+        string Title, string ActivityType, string RendererType, string AuthoringSchemaJson,
+        Guid? ExerciseId = null, string? Description = null, string? CefrLevel = null,
+        string? Skill = null, string? Subskill = null,
+        IReadOnlyList<string>? ContextTags = null, IReadOnlyList<string>? FocusTags = null,
+        int? DifficultyBand = null, int? EstimatedMinutes = null
+    );
+
+    public sealed record ImportExercisesBatchRequestBody(
+        Guid LessonId, IReadOnlyList<ImportExerciseBatchItemRequestBody> Items
     );
 
     public sealed record GenerateActivityFromLessonRequestBody(

@@ -20,6 +20,9 @@ import {
   ExerciseFullFixProposal,
   ImportExerciseRequestBody,
   ImportExerciseResult,
+  LessonExercisesExportJson,
+  ImportExercisesBatchRequestBody,
+  ImportExercisesBatchResult,
 } from '../models/admin-exercise.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
 import { AiReviewFinding, AiReviewResult } from '../models/ai-review.models';
@@ -64,6 +67,18 @@ export class AdminExerciseService {
    *  target Lesson's Module, same end state as generateActivitiesFromLesson. */
   importExercise(body: ImportExerciseRequestBody): Observable<ImportExerciseResult> {
     return this.http.post<ImportExerciseResult>(`${this.base}/import`, body);
+  }
+
+  /** 2026-08-26 — "Export Exercises" (Linked Exercises level): every non-archived Exercise linked
+   *  to this Lesson, in the same round-trippable shape as the single-Exercise export. */
+  exportLessonExercises(lessonId: string): Observable<LessonExercisesExportJson> {
+    return this.http.get<LessonExercisesExportJson>(`${this.base}/export`, { params: { lessonId } });
+  }
+
+  /** 2026-08-26 — "Import Exercises" batch counterpart to importExercise() above: updates any item
+   *  whose exerciseId still resolves to a real Exercise, creates+Module-links every other item. */
+  importExercisesBatch(body: ImportExercisesBatchRequestBody): Observable<ImportExercisesBatchResult> {
+    return this.http.post<ImportExercisesBatchResult>(`${this.base}/import-batch`, body);
   }
 
   /** Phase K5 — admin picks a count per Exercise type (e.g. 5 gap_fill + 5 multiple_choice_single).

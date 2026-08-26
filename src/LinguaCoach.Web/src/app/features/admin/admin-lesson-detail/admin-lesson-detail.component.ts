@@ -3,15 +3,17 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { AdminLessonService } from '../../../core/services/admin-lesson.service';
 import { LessonPdfExportService } from '../../../core/services/lesson-pdf-export.service';
 import { AdminExerciseService } from '../../../core/services/admin-exercise.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { LessonDto, LessonAiReviewResult, LessonAiReviewFinding, LessonAiFixProposal, LessonLinkedExerciseDto, LessonPronunciationVideoDto } from '../../../core/models/admin-lesson.models';
-import { ExerciseDto, ExerciseExportJson } from '../../../core/models/admin-exercise.models';
+import { ExerciseDto, ExerciseExportJson, LessonExercisesExportJson, ImportExerciseBatchItem } from '../../../core/models/admin-exercise.models';
 import { ExerciseTypeDefinition } from '../../../core/models/admin.models';
 import { DiagnosticIssue } from '../../../core/models/admin-repair.models';
-import { readFileAsText } from '../../../shared/utils/file-download.util';
+import { readFileAsText, downloadJsonFile, slugifyForFilename } from '../../../shared/utils/file-download.util';
 import { SpLessonStudentPreviewComponent } from './lesson-student-preview/sp-lesson-student-preview.component';
 import { SpAdminSkillGraphNodeDetailsModalComponent } from '../admin-skill-graph/node-details-modal/sp-admin-skill-graph-node-details-modal.component';
 import { FormioRendererComponent } from '../../../shared/formio/formio-renderer.component';
@@ -70,6 +72,45 @@ interface ExerciseTypeCount {
   activityType: string;
   displayName: string;
   count: number;
+}
+
+/** 2026-08-26 — one changed field in an "Import Exercises" preview row (see
+ *  AdminLessonDetailComponent.buildImportPreviewItem). Only fields that actually differ are
+ *  included — the modal shows nothing for a field the import leaves untouched. */
+interface ImportPreviewField {
+  label: string;
+  before: string;
+  after: string;
+}
+
+/** 2026-08-27 — one row of the "Import Exercises" confirmation modal. Each row is individually
+ *  accepted/rejected via `selected` — only checked rows are sent to importExercisesBatch() on
+ *  confirm (see confirmImportBatch()). */
+interface ImportPreviewItem {
+  key: string;
+  action: 'create' | 'update';
+  title: string;
+  /** Whether this row is included when "Confirm Import" is clicked — defaults true, toggled per
+   *  row (or via "Select all"/"Select none") before confirming. */
+  selected: boolean;
+  /** The exerciseId as given in the uploaded file, if any (informational only). */
+  requestedExerciseId: string | null;
+  /** The existing Exercise's id this will update, when action === 'update'. */
+  matchedExerciseId: string | null;
+  /** True when the file named an exerciseId that no longer resolves to a real Exercise — this
+   *  item falls back to "create" and the modal calls that out explicitly. */
+  requestedButMissing: boolean;
+  fields: ImportPreviewField[];
+  schemaChanged: boolean;
+  /** The existing Exercise's own current Form.io schema (authoringSchemaJson, falling back to
+   *  formSchemaJson), parsed — for rendering the actual "before" Exercise, not just its field
+   *  values. Null for a "create" row (nothing exists yet). */
+  beforeSchema: unknown | null;
+  /** The uploaded file's Form.io schema, parsed — for rendering the actual "after" Exercise. */
+  afterSchema: unknown | null;
+  /** The exact payload sent to importExercisesBatch() on confirm — exerciseId is null unless a
+   *  live match was found, so a stale/missing id never gets sent through as an update target. */
+  item: ImportExerciseBatchItem;
 }
 
 /**
@@ -678,13 +719,65 @@ export class AdminLessonDetailComponent implements OnInit {
     });
   }
 
-  // ── 2026-08-25 — "Import Exercise" (Linked Exercises level): creates a brand-new Exercise from
-  // a previously-exported ExerciseExportJson file (see admin-exercise-edit's own Export/Import)
-  // and auto-links it into this Lesson's Module in one call — same end state as "Generate
-  // Exercises" above, just with admin-supplied content instead of generated content. ────────────
+  // ── 2026-08-26 — "Export Exercises" (Linked Exercises level): downloads every non-archived
+  // Exercise linked to this Lesson as one batch JSON file, in the same round-trippable shape as
+  // the single-Exercise export (see admin-exercise-edit's own Export/Import). Round-trips back
+  // through "Import Exercises" below. ─────────────────────────────────────────────────────────
+  exportingExercises = signal(false);
+
+  exportExercises(): void {
+    const item = this.item();
+    if (!item) return;
+    this.exportingExercises.set(true);
+    this.actionError.set('');
+    this.exerciseSvc.exportLessonExercises(item.id).subscribe({
+      next: result => {
+        this.exportingExercises.set(false);
+        const nowIso = new Date().toISOString();
+        const payload: LessonExercisesExportJson = {
+          formatVersion: 1,
+          lessonId: result.lessonId,
+          exportedAtUtc: nowIso,
+          exercises: result.exercises.map(e => ({
+            formatVersion: 1,
+            exerciseId: e.exerciseId,
+            exportedAtUtc: nowIso,
+            title: e.title,
+            description: e.description ?? '',
+            activityType: e.activityType,
+            rendererType: e.rendererType,
+            authoringSchemaJson: e.authoringSchemaJson,
+            cefrLevel: e.cefrLevel ?? '',
+            skill: e.skill ?? '',
+            subskill: e.subskill ?? '',
+            contextTags: e.contextTags ?? [],
+            focusTags: e.focusTags ?? [],
+            difficultyBand: e.difficultyBand ?? null,
+            estimatedMinutes: e.estimatedMinutes ?? null,
+          })),
+        };
+        const slug = slugifyForFilename(item.title || 'lesson');
+        downloadJsonFile(`lesson-${slug}-exercises.json`, payload);
+      },
+      error: err => {
+        this.exportingExercises.set(false);
+        this.actionError.set(err.error?.error ?? 'Could not export this Lesson\'s Exercises.');
+      },
+    });
+  }
+
+  // ── 2026-08-26 — "Import Exercises" (Linked Exercises level, batch-capable): accepts either a
+  // single-Exercise export (admin-exercise-edit's own "Export JSON") or the batch shape from
+  // exportExercises() above. Never writes anything on file-select — first fetches each item's
+  // "before" state (when its exerciseId still resolves to a real Exercise) and shows a before/
+  // after confirmation modal; the actual create/update call only fires once the admin clicks
+  // "Confirm Import" in that modal. ───────────────────────────────────────────────────────────
   @ViewChild('importExerciseFileInput') private importExerciseFileInput?: ElementRef<HTMLInputElement>;
-  importingExercise = signal(false);
   importExerciseError = signal('');
+  importPreviewOpen = signal(false);
+  importPreviewLoading = signal(false);
+  importPreviewItems = signal<ImportPreviewItem[]>([]);
+  importBatchSubmitting = signal(false);
 
   triggerImportExercise(): void {
     this.importExerciseError.set('');
@@ -697,62 +790,202 @@ export class AdminLessonDetailComponent implements OnInit {
     input.value = '';
     if (!file) return;
 
-    const item = this.item();
-    if (!item) return;
+    const lesson = this.item();
+    if (!lesson) return;
 
     this.importExerciseError.set('');
-    let parsed: Partial<ExerciseExportJson>;
+    let text: string;
     try {
-      const text = await readFileAsText(file);
-      parsed = JSON.parse(text) as Partial<ExerciseExportJson>;
+      text = await readFileAsText(file);
+    } catch {
+      this.importExerciseError.set('Could not read this file.');
+      return;
+    }
+
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
     } catch {
       this.importExerciseError.set('Could not parse this file as JSON.');
       return;
     }
-    if (typeof parsed.title !== 'string' || typeof parsed.authoringSchemaJson !== 'string'
-      || typeof parsed.activityType !== 'string' || typeof parsed.rendererType !== 'string') {
-      this.importExerciseError.set(
-        'This file is missing "title", "activityType", "rendererType", or "authoringSchemaJson" — is it an Exercise export?');
+
+    // Accepts a batch export ({ exercises: [...] }) or a single Exercise export (the raw object
+    // itself) — the same file produced by either "Export Exercises" here or "Export JSON" on the
+    // Exercise edit page.
+    const rawList: unknown[] = Array.isArray((raw as { exercises?: unknown[] })?.exercises)
+      ? (raw as { exercises: unknown[] }).exercises
+      : [raw];
+
+    const asStringArray = (v: unknown): string[] => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
+    const parsedItems: ImportExerciseBatchItem[] = [];
+    for (const entry of rawList) {
+      const parsed = entry as Partial<ExerciseExportJson>;
+      if (typeof parsed.title !== 'string' || typeof parsed.authoringSchemaJson !== 'string'
+        || typeof parsed.activityType !== 'string' || typeof parsed.rendererType !== 'string') {
+        this.importExerciseError.set(
+          'This file has an entry missing "title", "activityType", "rendererType", or "authoringSchemaJson" — is it an Exercise export?');
+        return;
+      }
+      parsedItems.push({
+        exerciseId: typeof parsed.exerciseId === 'string' ? parsed.exerciseId : null,
+        title: parsed.title,
+        activityType: parsed.activityType,
+        rendererType: parsed.rendererType,
+        authoringSchemaJson: parsed.authoringSchemaJson,
+        description: typeof parsed.description === 'string' ? parsed.description : null,
+        cefrLevel: typeof parsed.cefrLevel === 'string' ? parsed.cefrLevel : null,
+        skill: typeof parsed.skill === 'string' ? parsed.skill : null,
+        subskill: typeof parsed.subskill === 'string' ? parsed.subskill : null,
+        contextTags: asStringArray(parsed.contextTags),
+        focusTags: asStringArray(parsed.focusTags),
+        difficultyBand: typeof parsed.difficultyBand === 'number' ? parsed.difficultyBand : null,
+        estimatedMinutes: typeof parsed.estimatedMinutes === 'number' ? parsed.estimatedMinutes : null,
+      });
+    }
+    if (parsedItems.length === 0) {
+      this.importExerciseError.set('This file has no Exercises to import.');
       return;
     }
-    const asStringArray = (v: unknown): string[] => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
 
-    this.importingExercise.set(true);
-    this.exerciseSvc.importExercise({
-      lessonId: item.id,
-      title: parsed.title,
-      activityType: parsed.activityType,
-      rendererType: parsed.rendererType,
-      authoringSchemaJson: parsed.authoringSchemaJson,
-      description: typeof parsed.description === 'string' ? parsed.description : null,
-      cefrLevel: typeof parsed.cefrLevel === 'string' ? parsed.cefrLevel : null,
-      skill: typeof parsed.skill === 'string' ? parsed.skill : null,
-      subskill: typeof parsed.subskill === 'string' ? parsed.subskill : null,
-      contextTags: asStringArray(parsed.contextTags),
-      focusTags: asStringArray(parsed.focusTags),
-      difficultyBand: typeof parsed.difficultyBand === 'number' ? parsed.difficultyBand : null,
-      estimatedMinutes: typeof parsed.estimatedMinutes === 'number' ? parsed.estimatedMinutes : null,
-    }).subscribe({
-      next: result => {
-        this.importingExercise.set(false);
-        this.linkedExercises.update(list => [...list, this.toLinkedExerciseDto(result.exercise)]);
-        this.moduleReviewRoute.set(result.moduleReviewRoute);
-        this.actionSuccess.set(
-          `"${result.exercise.title}" imported — pending review. A Module linking this Lesson to its Exercises was created/updated automatically.`);
-      },
-      error: err => {
-        this.importingExercise.set(false);
-        this.importExerciseError.set(err.error?.error ?? 'Could not import this Exercise.');
-      },
+    this.importPreviewOpen.set(true);
+    this.importPreviewLoading.set(true);
+    this.importPreviewItems.set([]);
+
+    const lookups = parsedItems.map(pi =>
+      pi.exerciseId
+        ? this.exerciseSvc.get(pi.exerciseId).pipe(catchError(() => of(null)))
+        : of(null));
+
+    forkJoin(lookups).subscribe(existingList => {
+      this.importPreviewLoading.set(false);
+      this.importPreviewItems.set(parsedItems.map((pi, i) => this.buildImportPreviewItem(pi, existingList[i])));
     });
   }
 
-  private toLinkedExerciseDto(ex: ExerciseDto): LessonLinkedExerciseDto {
-    return {
-      id: ex.id, title: ex.title, activityType: ex.activityType, reviewStatus: ex.reviewStatus,
-      isArchived: ex.isArchived, description: ex.description, instructions: ex.instructions,
-      formSchemaJson: ex.formSchemaJson, manuallyReviewed: ex.manuallyReviewed,
+  private buildImportPreviewItem(item: ImportExerciseBatchItem, existing: ExerciseDto | null): ImportPreviewItem {
+    const requestedFoundButMissing = !!item.exerciseId && !existing;
+    const tagsStr = (t?: string[] | null) => (t && t.length ? t.join(', ') : '—');
+    const fields: ImportPreviewField[] = [];
+    const push = (label: string, before: string, after: string) => {
+      if (before !== after) fields.push({ label, before, after });
     };
+    push('Title', existing?.title ?? '—', item.title);
+    push('Description', existing?.description ?? '—', item.description ?? '—');
+    push('CEFR level', existing?.cefrLevel ?? '—', item.cefrLevel ?? '—');
+    push('Skill', existing?.skill ?? '—', item.skill ?? '—');
+    push('Subskill', existing?.subskill ?? '—', item.subskill ?? '—');
+    push('Context tags', tagsStr(existing ? parseJsonArray(existing.contextTagsJson) : null), tagsStr(item.contextTags));
+    push('Focus tags', tagsStr(existing ? parseJsonArray(existing.focusTagsJson) : null), tagsStr(item.focusTags));
+    push('Difficulty band', existing?.difficultyBand != null ? String(existing.difficultyBand) : '—',
+      item.difficultyBand != null ? String(item.difficultyBand) : '—');
+    push('Estimated minutes', existing?.estimatedMinutes != null ? String(existing.estimatedMinutes) : '—',
+      item.estimatedMinutes != null ? String(item.estimatedMinutes) : '—');
+
+    const normalizeSchema = (json: string | null | undefined): string => {
+      if (!json) return '';
+      try { return JSON.stringify(JSON.parse(json)); } catch { return json; }
+    };
+    const schemaChanged = !existing
+      || normalizeSchema(existing.authoringSchemaJson ?? existing.formSchemaJson) !== normalizeSchema(item.authoringSchemaJson);
+
+    const parseSchema = (json: string | null | undefined): unknown | null => {
+      if (!json) return null;
+      try { return JSON.parse(json); } catch { return null; }
+    };
+
+    return {
+      key: item.exerciseId ?? `new-${Math.random().toString(36).slice(2)}`,
+      action: existing ? 'update' : 'create',
+      title: item.title,
+      selected: true,
+      requestedExerciseId: item.exerciseId ?? null,
+      matchedExerciseId: existing?.id ?? null,
+      requestedButMissing: requestedFoundButMissing,
+      fields,
+      schemaChanged,
+      beforeSchema: existing ? parseSchema(existing.authoringSchemaJson ?? existing.formSchemaJson) : null,
+      afterSchema: parseSchema(item.authoringSchemaJson),
+      item: { ...item, exerciseId: existing?.id ?? null },
+    };
+  }
+
+  closeImportPreview(): void {
+    this.importPreviewOpen.set(false);
+    this.importPreviewItems.set([]);
+    this.importPreviewLoading.set(false);
+    this.importPreviewExpandedKeys.set(new Set());
+  }
+
+  get importPreviewCreateCount(): number {
+    return this.importPreviewItems().filter(i => i.action === 'create').length;
+  }
+  get importPreviewUpdateCount(): number {
+    return this.importPreviewItems().filter(i => i.action === 'update').length;
+  }
+  get importPreviewSelectedCount(): number {
+    return this.importPreviewItems().filter(i => i.selected).length;
+  }
+
+  // ── 2026-08-27 — per-row accept/reject: the admin picks exactly which Exercises get imported,
+  // not an all-or-nothing batch. Immutable updates (new array/objects) so the @for track picks up
+  // the change. ────────────────────────────────────────────────────────────────────────────────
+  toggleImportItemSelected(key: string): void {
+    this.importPreviewItems.update(list => list.map(i => i.key === key ? { ...i, selected: !i.selected } : i));
+  }
+
+  selectAllImportItems(): void {
+    this.importPreviewItems.update(list => list.map(i => ({ ...i, selected: true })));
+  }
+
+  selectNoneImportItems(): void {
+    this.importPreviewItems.update(list => list.map(i => ({ ...i, selected: false })));
+  }
+
+  // ── 2026-08-27 — "show the actual Exercise" toggle: renders the real before/after Form.io
+  // content per row (not just its metadata fields) via the same read-only renderer the Exercise
+  // edit page's own preview and "View as Student" use. Collapsed by default since most imports
+  // don't need this — the field diff above already covers the common case. ───────────────────────
+  importPreviewExpandedKeys = signal<Set<string>>(new Set());
+
+  isImportPreviewExpanded(key: string): boolean {
+    return this.importPreviewExpandedKeys().has(key);
+  }
+
+  toggleImportFormPreview(key: string): void {
+    this.importPreviewExpandedKeys.update(set => {
+      const next = new Set(set);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  }
+
+  confirmImportBatch(): void {
+    const lesson = this.item();
+    const selected = this.importPreviewItems().filter(i => i.selected);
+    if (!lesson || selected.length === 0) return;
+
+    this.importBatchSubmitting.set(true);
+    this.importExerciseError.set('');
+    this.exerciseSvc.importExercisesBatch({
+      lessonId: lesson.id,
+      items: selected.map(i => i.item),
+    }).subscribe({
+      next: result => {
+        this.importBatchSubmitting.set(false);
+        this.closeImportPreview();
+        this.moduleReviewRoute.set(result.moduleReviewRoute);
+        const created = result.items.filter(i => i.action === 'Created').length;
+        const updated = result.items.filter(i => i.action === 'Updated').length;
+        this.actionSuccess.set(
+          `Import complete — ${created} Exercise(s) created, ${updated} updated. A Module linking this Lesson to its Exercises was created/updated automatically.`);
+        this.load();
+      },
+      error: err => {
+        this.importBatchSubmitting.set(false);
+        this.importExerciseError.set(err.error?.error ?? 'Could not import these Exercises.');
+      },
+    });
   }
 
   goToEdit(): void {
