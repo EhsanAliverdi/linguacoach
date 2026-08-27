@@ -108,9 +108,13 @@ public sealed class LessonLinkedExercisesQueryHandler : ILessonLinkedExercisesQu
 
     public async Task<IReadOnlyList<LessonLinkedExerciseDto>> HandleAsync(Guid lessonId, CancellationToken ct = default)
     {
+        // 2026-08-27 — archived (soft-deleted) Exercises are hidden here by default, matching the
+        // main Exercise/Lesson list pages (both already `!IsArchived`-filtered) — this table used
+        // to be the one place an archived Exercise still showed up (with just an "Archived" badge).
+        // Also fixes the Lesson PDF export (LessonPdfExportService), which renders this same list.
         var rows = await _db.Exercises
-            .Where(e => e.LessonId == lessonId)
-            .OrderBy(e => e.IsArchived).ThenByDescending(e => e.CreatedAt)
+            .Where(e => e.LessonId == lessonId && !e.IsArchived)
+            .OrderByDescending(e => e.CreatedAt)
             .Select(e => new { e.Id, e.Title, e.ActivityType, e.ReviewStatus, e.IsArchived, e.Description, e.FormSchemaJson, e.ManuallyReviewed })
             .ToListAsync(ct);
 
