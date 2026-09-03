@@ -1,12 +1,569 @@
 ---
 status: current
-lastUpdated: 2026-06-12 13:57
+lastUpdated: 2026-09-04 15:30
 owner: architecture
 supersedes:
 supersededBy:
 ---
 
 # Exercise Pattern Library
+
+## Two systems in this document — read this first
+
+This file covers **two distinct, largely independent systems** that both produce practice
+content. If you're an AI reviewing an exported Lesson to generate or fix its Exercises, you want
+**§A below** — that's the system Lesson-level Exercises (Import Exercise, Export/Import batch,
+Lesson "Generate Exercises") actually use.
+
+- **§A — Exercise / Form.io catalog** (this section): the bank-first `Exercise` entity, its 42
+  `ExerciseTypeDefinition` catalog keys, `AuthoringSchemaJson`, and launch eligibility. This is
+  what a Lesson's Linked Exercises are made of today — what Export/Import, Import Exercise, and
+  Lesson "Generate Exercises" all operate on.
+- **§B — ExercisePattern engine** (the original content of this file, below): the older
+  `ExercisePattern`/`LearningActivity` model that powers Today's Lesson session generation and
+  Practice Gym's pattern-keyed activities. Still live and still the runtime for those two surfaces,
+  but **not** what a Lesson's Exercises are authored as — do not use §B's pattern keys
+  (`teams_chat_simulation`, `listen_and_gap_fill`, …) when generating/fixing a Lesson's Exercises.
+
+---
+
+# §A — Exercise / Form.io Catalog (Lesson-level Exercises)
+
+Reference for an AI reviewing an exported Lesson to generate new Exercises or fix existing ones.
+Every Exercise attached to a Lesson is one of the 42 `ExerciseTypeDefinition` catalog keys, and its
+actual content lives in `AuthoringSchemaJson` — a Form.io schema with inline `quiz` scoring
+annotations. Source of truth: `ExerciseTypeDefinitionSeeder.cs`, `ExerciseLaunchEligibility.cs`,
+`ExerciseGenerationService.cs`, `AiExerciseGenerationService.cs`, `FormIoAiGradedEvaluator.cs`,
+`FormIoQuizAnnotationCodec.cs`, `admin-exercise.models.ts`, as of 2026-09-04.
+
+## A.0 The import envelope (every type uses this)
+
+Single import (`ImportExerciseRequestBody` / `ImportExerciseCommand`):
+
+```json
+{
+  "lessonId": "<guid>",
+  "title": "string, required",
+  "activityType": "one of the 42 keys below — case-insensitive match, no validation against the catalog at import time",
+  "rendererType": "Formio",
+  "authoringSchemaJson": "<see per-type sections below>",
+  "description": "string | null",
+  "cefrLevel": "A1 | A2 | B1 | B2 | C1 | C2 | null",
+  "skill": "string | null",
+  "subskill": "string | null",
+  "contextTags": ["string", "..."],
+  "focusTags": ["string", "..."],
+  "difficultyBand": "1-5 | null",
+  "estimatedMinutes": "int >= 0 | null"
+}
+```
+
+Batch import (`ImportExercisesBatchRequestBody`) is the same per-item shape plus an optional
+`exerciseId` (present + still resolves to a real row → update in place; absent/stale → create +
+auto-link into the Lesson's Module).
+
+**`rendererType` must be `"Formio"`.** `Custom`/`Legacy` exist as enum values but nothing in this
+codebase produces or consumes them — never emit them.
+
+**`activityType` is NOT validated against the catalog at import time.** Any string is accepted and
+creates a Pending-Review Exercise. Whether it can ever reach a student depends entirely on
+`ExerciseLaunchEligibility.SupportedActivityTypes` — see §A.1.
+
+## A.1 Launch status legend — read this before generating anything
+
+**25 of the 42 catalog keys can launch to a real student attempt today** — up from 5 as of
+2026-09-04, when AI-graded scoring was wired into this pipeline (see §A.3). This is a hardcoded
+allowlist (`ExerciseLaunchEligibility.SupportedActivityTypes`), gated on:
+
+1. `activityType` is in the allowlist, AND
+2. `rendererType` is `Formio`, AND
+3. every scored component either has a deterministic rule, or is explicitly `ScoringRuleKinds.AiGraded`
+   (a genuinely-unscored component — no rule at all, or `RequiresManualOrAiEvaluation:true` with any
+   other kind — still blocks launch; missing scoring rules fail closed).
+
+Every type below is tagged with one of:
+
+- **🟢 LAUNCHABLE** — on the allowlist, real scoring path (deterministic or AI-graded). Generate
+  these for anything that must actually be completable by a student.
+- **🟠 OPEN-ENDED, UNSCORED (speaking)** — real composer exists, but the response is spoken and
+  there is no audio→transcript (STT) wiring into this pipeline yet, so it can't be AI-graded here
+  either. Blocked at gate #3.
+- **⚫ NO GENERATION PATH** — a catalog/pattern key with no composer in either generation service.
+  Requesting it via the bank-first generators throws. Only reachable (if at all) through the dead
+  Legacy `ActivityType` enum routing, not through Import Exercise's `AuthoringSchemaJson` model.
+- **⚪ DEAD / PERMANENTLY DISABLED** — pre-bank-first Legacy entries, never re-enabled, do not
+  build new content for these.
+- **⏸ PLANNED / INERT** — seeded `ImplementationStatus="planned"`, inert until an admin flips it.
+
+## A.2 The "quiz" annotation model (how scoring gets authored inside `AuthoringSchemaJson`)
+
+`AuthoringSchemaJson` is a stock Form.io schema (`{ "components": [...] }`) with an extra `"quiz"`
+property inline on each scorable component. The server (`IFormIoQuizSchemaSplitter` /
+`FormIoQuizAnnotationCodec.Split`) strips every `"quiz"` node before anything reaches a student and
+turns it into the backend-only `ScoringRulesJson`.
+
+General shape:
+
+```json
+{
+  "type": "radio", "key": "answer",
+  "quiz": { "enabled": true, "rule": { "kind": "single_choice", "correctAnswer": "opt_0", "points": 1,
+    "correctFeedback": "Correct!", "incorrectFeedback": "Not quite — ..." } }
+}
+```
+
+`kind` per component type:
+
+| Component type | `quiz.rule.kind` | Answer field |
+|---|---|---|
+| `radio`, `select` | `single_choice` | `correctAnswer: "<option value>"` |
+| `selectboxes` | `multiple_choice` | `correctAnswers: ["<option value>", ...]` |
+| `checkbox` | `multiple_choice` | `correctAnswers: ["true"]` or `["false"]` |
+| `textfield`, `textarea`, `spellingDrill` | `text_normalized` (default, case/whitespace-insensitive) or `text_exact` | `correctAnswer: "<expected text>"` |
+| `textfield`, `textarea`, `spellingDrill` | `ai_graded` (2026-09-04) | no `correctAnswer` — see A.3 |
+| `datagrid` with `"reorder": true` | `ordered_sequence` | `correctOrder: ["<itemId>", ...]` (never `correctAnswer`) |
+| `gapFillCloze` | **not via `quiz` at all** — see below | — |
+
+**`gapFillCloze` exception**: each blank in the `blanks` array carries its own answer directly —
+`{ "key": "answer_0", "widthCh": 10, "correctAnswer": "submit", "correctFeedback": "...", "incorrectFeedback": "..." }`
+— never a `component.quiz` wrapper. Each blank becomes its own scored key
+(`ScoringRuleKinds.TextNormalized`), independent of the cloze component's own key.
+
+**`datagrid`/`ordered_sequence` exception**: the interactive Quiz-tab builder UI does not expose
+this (datagrid isn't in the builder's scorable-type set), but the backend splitter reads `"quiz"`
+generically off any component regardless of type — a hand-authored/imported schema with
+`quiz.rule.kind: "ordered_sequence"` on a reorder `datagrid` **is honored on import**, it's just
+not producible by clicking through the builder UI. This is the only way `reorder_words` gets
+scored.
+
+**Never set `letterCount` on `spellingDrill` yourself** — it's derived server-side from
+`correctAnswer.Length` at save time and stripped along with the answer. Omit it (or leave any
+placeholder — it will be recomputed).
+
+**Embed instructions text as a `content` component**, not a separate field — `ImportExerciseCommand`
+has no `instructions` parameter; if the schema's first component isn't `key: "instructions"`, the
+backend silently falls back to repeating the Exercise `Title` as instructions. Always lead with:
+
+```json
+{ "type": "content", "key": "instructions", "html": "<p>Read the definition below and type the missing word.</p>" }
+```
+
+## A.3 AI-graded scoring (`ai_graded`) — 2026-09-04
+
+A `textarea`/`textfield`/`spellingDrill` component authored with `quiz.matchMode: "ai_graded"` (via
+the Quiz tab's third match-mode option, "AI-graded (open-ended, no fixed answer)") has no fixed
+correct answer — it's graded holistically by AI at submission time instead of exact/normalized text
+comparison. Emitted shape:
+
+```json
+{
+  "type": "textarea", "key": "answer", "label": "Your email reply", "input": true,
+  "quiz": { "enabled": true, "rule": {
+    "kind": "ai_graded", "points": 1, "requiresManualOrAiEvaluation": true,
+    "evaluationCriteria": "Optional rubric/goal — e.g. \"Must ask a clarifying question.\""
+  } }
+}
+```
+
+- `requiresManualOrAiEvaluation` **must be `true`** for `ai_graded` — that's what excludes it from
+  deterministic scoring (`ComponentAnswerScorer`); `ExerciseLaunchEligibility` separately treats
+  `ai_graded` as launch-eligible despite that flag (real scoring path exists), so the combination is
+  intentional, not contradictory.
+- `evaluationCriteria` is optional. When set, it's fed to the AI grader alongside the exercise's own
+  instructions/prompt text (every `content`-type component's `html`, stripped of tags). When
+  omitted, the AI infers grading purely from that instructions/prompt text.
+- At runtime: `FormIoAiGradedEvaluator` extracts the instructions text + student's submitted text
+  and delegates to the same `AiStructuredEvaluator`/`activity_evaluate_writing` prompt the legacy
+  ExercisePattern runtime already uses for `email_reply`/`write_essay`/etc. (see §B) — no separate
+  AI prompt exists for this path. `FormIoCompositeEvaluator` merges this result with any
+  deterministic components in the same Exercise (most `ai_graded` Exercises have none — one
+  `textarea` is the whole exercise).
+- If AI grading fails for any reason (provider down, not configured), the submission still
+  completes gracefully with a "temporarily unavailable" result — it never blocks or 500s.
+
+## A.4 🟢 Launchable — deterministic core (5 types, original)
+
+### `gap_fill`
+- **Resource-type analogue**: Vocabulary/Grammar term + definition.
+- **Component**: single `gapFillCloze`, one blank.
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Read the definition below and type the missing word or phrase.</p>" },
+    {
+      "type": "gapFillCloze", "key": "cloze", "input": false, "label": "Fill in the blank",
+      "template": "A person responsible for leading a team and its projects.\nYour answer: {{answer_0}}",
+      "blanks": [
+        { "key": "answer_0", "widthCh": 10, "correctAnswer": "manager",
+          "correctFeedback": "Correct!", "incorrectFeedback": "Not quite — the answer was \"manager\"." }
+      ]
+    }
+  ]
+}
+```
+- Multiple blanks in one passage are allowed (each its own `blanks[]` entry, own key) — this is
+  also the shape used for `reading_fill_in_blanks`/`listening_fill_in_blanks` (§A.5), just with more
+  blanks and (for listening) a leading `audioPlayer` component.
+- `template` must NOT contain the answer term outside its `{{answer_N}}` token.
+
+### `multiple_choice_single`
+- **Resource-type analogue**: Vocabulary/Grammar term + definition + 3 plausible-wrong definitions.
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Choose the correct meaning of \"submit\".</p>" },
+    {
+      "type": "radio", "key": "answer", "label": "Choose the correct meaning of \"submit\".", "input": true,
+      "values": [
+        { "label": "To send or hand in something for consideration or approval", "value": "opt_0" },
+        { "label": "To reject an offer completely", "value": "opt_1" },
+        { "label": "To postpone a task indefinitely", "value": "opt_2" },
+        { "label": "To celebrate finishing a project", "value": "opt_3" }
+      ],
+      "quiz": { "enabled": true, "rule": { "kind": "single_choice", "correctAnswer": "opt_0", "points": 1,
+        "correctFeedback": "Correct!", "incorrectFeedback": "Not quite — the correct meaning was: \"To send or hand in something for consideration or approval\"." } }
+    }
+  ]
+}
+```
+- Exactly 1 correct option (`opt_0` by convention) + exactly 3 distractors. Distractors must be
+  genuinely different meanings, never synonyms/paraphrases of the correct option.
+
+### `short_answer`
+- Despite the catalog description ("requires manual or AI evaluation"), the launch allowlist treats
+  this as **deterministically scored** — author it as a single short, exact/normalized-text expected
+  answer, not an open-ended graded response. (If you actually want AI grading of an open-ended
+  answer, use `ai_graded` per §A.3 instead — do not conflate the two.)
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Read the excerpt and answer the question below.</p>" },
+    { "type": "content", "key": "passage", "html": "<p>The quarterly report was submitted to the finance director on Tuesday, one day ahead of the deadline.</p>" },
+    {
+      "type": "textfield", "key": "answer", "label": "Who received the quarterly report?", "input": true,
+      "quiz": { "enabled": true, "rule": { "kind": "text_normalized", "correctAnswer": "the finance director", "points": 1 } }
+    }
+  ]
+}
+```
+- Keep the expected answer to a short fact/phrase — a full sentence answer will almost never
+  `text_normalized`-match a real student's phrasing.
+
+### `reorder_words`
+- No automatic Lesson-generation composer exists — **Import Exercise is the only way to create
+  this type.** Modeled on the deterministic `reorder_paragraphs` composer, one word/short phrase
+  per row instead of one paragraph.
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Put the words in the correct order to form a sentence.</p>" },
+    {
+      "type": "datagrid", "key": "words", "reorder": true, "disableAddingRemovingRows": true,
+      "defaultValue": [
+        { "itemId": "w2", "text": "you" }, { "itemId": "w0", "text": "Could" },
+        { "itemId": "w4", "text": "the" }, { "itemId": "w1", "text": "please" },
+        { "itemId": "w3", "text": "send" }, { "itemId": "w5", "text": "report?" }
+      ],
+      "components": [
+        { "type": "hidden", "key": "itemId" },
+        { "type": "textfield", "key": "text", "disabled": true }
+      ],
+      "quiz": { "enabled": true, "rule": { "kind": "ordered_sequence",
+        "correctOrder": ["w0", "w1", "w2", "w3", "w4", "w5"], "points": 1 } }
+    }
+  ]
+}
+```
+- `defaultValue` rows MUST be pre-shuffled (not already in correct order). `correctOrder` lists
+  `itemId`s in the actually-correct sentence order. 5–8 words/tokens is a reasonable range.
+
+### `spelling_drill`
+- Also no automatic composer — **Import Exercise only.**
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Spell the word letter by letter.</p>" },
+    {
+      "type": "spellingDrill", "key": "spelling", "input": true,
+      "label": "Spell the word: \"a person who manages a team\"",
+      "quiz": { "enabled": true, "rule": { "kind": "text_normalized", "correctAnswer": "manager", "points": 1 } }
+    }
+  ]
+}
+```
+
+## A.5 🟢 Launchable — deterministic, widened 2026-09-04 (13 types)
+
+### `phrase_match`
+- **Needs**: ≥2 Vocabulary/Grammar terms, each with its own definition (primary + siblings).
+- One `radio` per term; every pulled term's definition is pooled as the shared option set, so each
+  term's own definition is correct for its own question and a distractor for the others.
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Match each term below to its correct meaning.</p>" },
+    { "type": "radio", "key": "answer_0", "label": "What does \"deadline\" mean?", "input": true,
+      "values": [
+        { "label": "A time or date by which something must be completed", "value": "opt_0" },
+        { "label": "A formal written agreement between two parties", "value": "opt_1" },
+        { "label": "A short break during a working day", "value": "opt_2" }
+      ],
+      "quiz": { "enabled": true, "rule": { "kind": "single_choice", "correctAnswer": "opt_0", "points": 1 } } },
+    { "type": "radio", "key": "answer_1", "label": "What does \"contract\" mean?", "input": true,
+      "values": [
+        { "label": "A time or date by which something must be completed", "value": "opt_0" },
+        { "label": "A formal written agreement between two parties", "value": "opt_1" },
+        { "label": "A short break during a working day", "value": "opt_2" }
+      ],
+      "quiz": { "enabled": true, "rule": { "kind": "single_choice", "correctAnswer": "opt_1", "points": 1 } } }
+  ]
+}
+```
+- Fallback if you have &lt;2 usable terms: use `gap_fill` instead.
+
+### `reading_fill_in_blanks` / `listening_fill_in_blanks`
+- Same `gapFillCloze` shape as `gap_fill` but multiple blanks (3–6) over a full passage/transcript,
+  blanking real content words (length ≥5, alphabetic) from the source text.
+- `listening_fill_in_blanks` adds a leading `{ "type": "audioPlayer", "key": "listening_audio" }`
+  component before the cloze.
+- Fallback if source text is too short/has &lt;2 usable content words: use `short_answer` (reading)
+  or note "publish a transcript, or use a different Exercise type" (listening).
+
+### `reading_writing_fill_in_blanks`
+- **Needs**: ReadingReference/ReadingPassage text with ≥3 distinct content words.
+- One `content` block showing the passage with numbered blanks `"(1) _____"` inline, plus one
+  `radio` per blank (correct word + 2 distractor words pulled from the same text).
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Read the passage below and choose the correct word for each numbered blank.</p>" },
+    { "type": "content", "key": "passage", "html": "<p>The team must (1) _____ the report before Friday. Everyone should (2) _____ their sections by Wednesday.</p>" },
+    { "type": "radio", "key": "answer_0", "label": "Blank 1", "input": true,
+      "values": [ { "label": "submit", "value": "opt_0" }, { "label": "review", "value": "opt_1" }, { "label": "archive", "value": "opt_2" } ],
+      "quiz": { "enabled": true, "rule": { "kind": "single_choice", "correctAnswer": "opt_0", "points": 1 } } },
+    { "type": "radio", "key": "answer_1", "label": "Blank 2", "input": true,
+      "values": [ { "label": "finish", "value": "opt_0" }, { "label": "submit", "value": "opt_1" }, { "label": "review", "value": "opt_2" } ],
+      "quiz": { "enabled": true, "rule": { "kind": "single_choice", "correctAnswer": "opt_0", "points": 1 } } }
+  ]
+}
+```
+
+### `reorder_paragraphs`
+- **Needs**: ReadingPassage with ≥3 distinct paragraphs (split on blank lines), take up to 6.
+- Identical shape to `reorder_words` but rows are whole paragraphs in a disabled `textarea`, not
+  single words in a `textfield`.
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Drag the paragraphs below into the correct logical order.</p>" },
+    { "type": "datagrid", "key": "paragraphs", "reorder": true, "disableAddingRemovingRows": true,
+      "defaultValue": [
+        { "itemId": "p2", "text": "Finally, submit the completed form to HR." },
+        { "itemId": "p0", "text": "First, download the onboarding form from the portal." },
+        { "itemId": "p1", "text": "Next, fill in your personal and banking details." }
+      ],
+      "components": [ { "type": "hidden", "key": "itemId" }, { "type": "textarea", "key": "text", "disabled": true } ],
+      "quiz": { "enabled": true, "rule": { "kind": "ordered_sequence", "correctOrder": ["p0", "p1", "p2"], "points": 1 } } }
+  ]
+}
+```
+
+### `highlight_incorrect_words`
+- **Needs**: Listening transcript with ≥2 distinct content words (length ≥5, alphabetic), up to 3.
+- `audioPlayer` + a custom `highlightWords` component; altered words are real words from the same
+  transcript rotated into wrong positions (never invented text), student selects the wrong ones.
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Listen to the audio, then select every displayed word that does not match what you heard.</p>" },
+    { "type": "audioPlayer", "key": "listening_audio" },
+    { "type": "highlightWords", "key": "answer", "input": true, "label": "Select every word that doesn't match the audio.",
+      "tokens": [
+        { "id": "t0", "text": "Please" }, { "id": "t1", "text": "submit" }, { "id": "t2", "text": "the" },
+        { "id": "t3", "text": "budget" }, { "id": "t4", "text": "report" }, { "id": "t5", "text": "by" }, { "id": "t6", "text": "Friday" }
+      ],
+      "quiz": { "enabled": true, "rule": { "kind": "multiple_choice", "correctAnswers": ["t1", "t4"], "points": 1,
+        "incorrectFeedback": "The audio actually said: submit, report." } } }
+  ]
+}
+```
+- `correctAnswers` are the token `id`s whose displayed `text` was altered from the real audio.
+
+### `write_from_dictation`
+- **Needs**: Listening transcript, ≥2 sentences (split on `. ! ?`, discard &lt;10 chars), up to 3.
+- `audioPlayer` + one `textfield` per sentence, exact transcript text as the answer.
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Listen to the audio, then type exactly what you hear for each sentence below.</p>" },
+    { "type": "audioPlayer", "key": "listening_audio" },
+    { "type": "textfield", "key": "answer_0", "label": "Sentence 1", "input": true,
+      "quiz": { "enabled": true, "rule": { "kind": "text_normalized", "correctAnswer": "Please submit the budget report by Friday.", "points": 1 } } },
+    { "type": "textfield", "key": "answer_1", "label": "Sentence 2", "input": true,
+      "quiz": { "enabled": true, "rule": { "kind": "text_normalized", "correctAnswer": "Let me know if you have any questions.", "points": 1 } } }
+  ]
+}
+```
+
+### `reading_multiple_choice_single`, `listening_multiple_choice_single`, `highlight_correct_summary`
+- Same `radio` shape as `multiple_choice_single` (§A.4), but the question and correct answer come
+  from AI reading a real excerpt/transcript, not a resource's own definition. Deliberate exception
+  to "AI never supplies the correct answer" — see the AI prompt rules below.
+- `reading_multiple_choice_single` question is over a ReadingReference/ReadingPassage excerpt.
+  `listening_multiple_choice_single`/`highlight_correct_summary` are over a Listening transcript —
+  `highlight_correct_summary`'s question is fixed ("Which summary best matches what you heard?")
+  and its 4 options are one-sentence summaries, not direct-answer options.
+- **AI generation rules** (verbatim from `AiExerciseGenerationService`'s system prompt):
+  - promptText: one specific comprehension question about the excerpt/transcript, answerable by
+    picking a single option — never a generic question that could apply to any passage.
+  - correctAnswerText: the single unambiguous correct answer, based only on what the text actually
+    says — never invent details not present in it.
+  - distractors: exactly 3 short, plausible-but-clearly-INCORRECT answers, similar length/style to
+    the correct answer, that a careless reader/listener might mistakenly pick — but definitively
+    wrong based on the text. Never synonyms/paraphrases/partial restatements of the correct answer.
+- Fallback if no excerpt/transcript available: use `short_answer`.
+
+### `reading_multiple_choice_multi`, `listening_multiple_choice_multi`
+- Same idea as above but `selectboxes` (multi-select), ≥2 correct answers.
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Select all that apply.</p>" },
+    { "type": "content", "key": "passage", "html": "<p>The proposal covers budget, timeline, and staffing for Q3.</p>" },
+    { "type": "selectboxes", "key": "answer", "label": "Which topics does the proposal cover? Select all that apply.", "input": true,
+      "values": [
+        { "label": "Budget", "value": "opt_0" }, { "label": "Timeline", "value": "opt_1" },
+        { "label": "Staffing", "value": "opt_2" }, { "label": "Marketing", "value": "opt_3" }, { "label": "Legal review", "value": "opt_4" }
+      ],
+      "quiz": { "enabled": true, "rule": { "kind": "multiple_choice", "correctAnswers": ["opt_0", "opt_1", "opt_2"], "points": 1 } } }
+  ]
+}
+```
+- AI rules: ≥2 distinct correct answers based only on the text; 2–3 distractors, none a paraphrase
+  of a correct answer.
+
+### `select_missing_word`
+- **Needs**: Listening transcript with ≥1 eligible content word (length ≥5, alphabetic). The
+  blanked word is picked **deterministically** (first eligible word) — AI supplies only distractors.
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>Read the transcript below and select the word that completes the blank.</p>" },
+    { "type": "content", "key": "passage", "html": "<p>Please _____ the budget report by Friday afternoon.</p>" },
+    { "type": "radio", "key": "answer", "label": "Select the missing word", "input": true,
+      "values": [
+        { "label": "submit", "value": "opt_0" }, { "label": "delete", "value": "opt_1" },
+        { "label": "postpone", "value": "opt_2" }, { "label": "forget", "value": "opt_3" }
+      ],
+      "quiz": { "enabled": true, "rule": { "kind": "single_choice", "correctAnswer": "opt_0", "points": 1 } } }
+  ]
+}
+```
+- Distractors: same part of speech/similar length, plausible in the blank grammatically, but wrong
+  in context — never a synonym of the real word.
+
+## A.6 🟢 Launchable — text-based AI-graded, widened 2026-09-04 (7 types)
+
+Share one shape: a `content` block for the prompt/scenario + one `textarea` component with
+`quiz.rule.kind: "ai_graded"` (see §A.3). Always leave `correctAnswer` unset for these.
+
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>&lt;fixed instruction — see table&gt;</p>" },
+    { "type": "content", "key": "prompt", "html": "<p>&lt;the scenario/passage/transcript text&gt;</p>" },
+    { "type": "textarea", "key": "answer", "label": "&lt;response label — see table&gt;", "input": true,
+      "quiz": { "enabled": true, "rule": { "kind": "ai_graded", "points": 1, "requiresManualOrAiEvaluation": true } } }
+  ]
+}
+```
+
+| Key | Fixed instruction | Response label |
+|---|---|---|
+| `email_reply` | "Read the scenario below and write your email reply." | "Your email reply" |
+| `open_writing_task` | "Complete the writing task below." | "Your response" |
+| `write_essay` | "Read the essay prompt below and write a structured response." | "Your essay" |
+| `teams_chat_simulation` | "Read the chat message below and write a concise, professional reply." | "Your reply" |
+| `summarize_spoken_text` | "Read the transcript below and write a concise summary in your own words." | "Your summary" |
+| `summarize_written_text` | "Read the passage below and write a concise summary in your own words." | "Your summary" |
+| `lesson_reflection` | "Reflect on what you just learned in this Lesson." | "What was the key takeaway for you, and how will you use it?" |
+
+`lesson_reflection` is the one exception sourced from the Lesson's own body text, not a Resource
+Bank excerpt — its `prompt` block should be the Lesson's own teaching content, not an external
+passage.
+
+## A.7 🟠 OPEN-ENDED, UNSCORED (speaking — 9 types, still out of scope)
+
+Real composer exists (creatable via Lesson "Generate Exercises"), but the response is spoken audio
+with no STT wiring into this pipeline yet — cannot be AI-graded here (unlike the text types in
+A.6). Do not mark `ai_graded` on a `speakingResponse` component; it will not be scored.
+
+**Speaking shape** (`spoken_response_from_prompt`, `respond_to_situation`, `answer_short_question`,
+`speaking_roleplay_turn`, `read_aloud`, `retell_lecture`, `summarize_group_discussion`,
+`describe_image`, `repeat_sentence`):
+```json
+{
+  "components": [
+    { "type": "content", "key": "instructions", "html": "<p>&lt;fixed instruction — see table&gt;</p>" },
+    { "type": "content", "key": "prompt", "html": "<p>&lt;the scenario/situation/question text&gt;</p>" },
+    { "type": "speakingResponse", "key": "answer", "label": "Your spoken response" }
+  ]
+}
+```
+`describe_image` swaps the `prompt` content block for `<img src="..." alt="Describe this image" style="max-width:100%;" />`.
+`repeat_sentence`/multi-item variants can repeat the speaking block per sentence/item (`answer_0`,
+`answer_1`, ...).
+
+| Key | Fixed instruction |
+|---|---|
+| `spoken_response_from_prompt` | "Respond aloud to the prompt below." |
+| `respond_to_situation` | "Read the situation below and speak an appropriate response." |
+| `answer_short_question` | "Read the question below and speak your answer clearly." |
+| `speaking_roleplay_turn` | "Read the roleplay scenario below and record your spoken turn." |
+| `read_aloud` | "Read the text below aloud, as clearly and naturally as possible." |
+| `retell_lecture` | "Read the lecture transcript below and retell the main ideas in your own words." |
+| `summarize_group_discussion` | "Read the discussion transcript below and summarize the main points, speaker views, and outcomes." |
+| `describe_image` | "Look at the image below and describe what you see, as clearly and naturally as possible." |
+| `repeat_sentence` | "Read each sentence below, then repeat it aloud as accurately as you can." |
+
+## A.8 ⚫ NO GENERATION PATH (3 types)
+
+`gap_fill_workplace_phrase`, `listen_and_answer`, `listen_and_gap_fill` exist only as
+`ExercisePatternKey` constants and disabled catalog rows routed through the dead Legacy
+`ActivityType` enum, not through either generation service. There is no `AuthoringSchemaJson`
+convention to imitate for these — **do not generate content for these keys.** Use `gap_fill` /
+`reading_fill_in_blanks` / `listening_fill_in_blanks` / `short_answer` instead — same effective
+student experience, with a real, working import path.
+
+## A.9 ⚪ DEAD / PERMANENTLY DISABLED (4 types)
+
+`listening_comprehension`, `writing_scenario`, `speaking_roleplay`, `vocabulary_practice`. Pre-bank-
+first Legacy model. Never enabled, never getting a composer. Use the equivalent 🟢/🟠 type above
+instead.
+
+## A.10 ⏸ PLANNED / INERT (1 type)
+
+`formio_practice_gym_pilot`. Seeded `ImplementationStatus="planned"`; inert until an admin
+explicitly flips it to `"ready"`. Do not generate content for this key.
+
+## A.11 Universal rules for the AI, regardless of type
+
+- Keep vocabulary/sentence complexity appropriate for the requested CEFR level.
+- Never include real company names, real person names, phone numbers, or other sensitive content —
+  use plausible generic workplace scenarios.
+- Return only the JSON object/schema — no markdown fences, no prose outside the JSON.
+- Never leak the correct answer in visible text (a `radio`/`selectboxes` label, a `content` block,
+  or a `gapFillCloze template`) outside its designated answer field/blank.
+- One `activityType` per Exercise — don't mix shapes from two different sections in one schema.
+
+---
+
+# §B — Legacy: ExercisePattern Engine (Today's Lesson / Practice Gym runtime)
+
+The content below predates §A and describes a separate system: `ExercisePattern`-keyed
+`LearningActivity` rows, generated by Today's Lesson session generation and (for the
+`formio_practice_gym_pilot` bridge only) Practice Gym. Still live for those two surfaces. Do not
+use this section's pattern keys when authoring a Lesson's Exercises — use §A.
 
 ## Purpose
 

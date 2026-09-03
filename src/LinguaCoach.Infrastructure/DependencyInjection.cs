@@ -357,11 +357,22 @@ public static class DependencyInjection
             sp.GetRequiredService<IAiContextBuilder>(),
             sp.GetRequiredService<AiExecutionService>(),
             sp.GetRequiredService<ILogger<AiJudgedPatternEvaluator>>()));
-        services.AddScoped<IPatternEvaluator>(sp => new AiJudgedPatternEvaluator(
-            sp.GetRequiredService<FormIoPatternEvaluator>(),
-            sp.GetRequiredService<IAiContextBuilder>(),
-            sp.GetRequiredService<AiExecutionService>(),
-            sp.GetRequiredService<ILogger<AiJudgedPatternEvaluator>>()));
+
+        // 2026-09-04 — FormIoScored is now a composite: the existing deterministic path
+        // (AiJudgedPatternEvaluator wrapping FormIoPatternEvaluator, unchanged) plus
+        // FormIoAiGradedEvaluator for any "ai_graded" open-ended component (email_reply,
+        // write_essay, teams_chat_simulation, open_writing_task, summarize_written_text,
+        // summarize_spoken_text, lesson_reflection). FormIoCompositeEvaluator returns the
+        // deterministic result completely unchanged when no ai_graded component is present.
+        services.AddScoped<AiStructuredEvaluator>();
+        services.AddScoped<FormIoAiGradedEvaluator>();
+        services.AddScoped<IPatternEvaluator>(sp => new FormIoCompositeEvaluator(
+            new AiJudgedPatternEvaluator(
+                sp.GetRequiredService<FormIoPatternEvaluator>(),
+                sp.GetRequiredService<IAiContextBuilder>(),
+                sp.GetRequiredService<AiExecutionService>(),
+                sp.GetRequiredService<ILogger<AiJudgedPatternEvaluator>>()),
+            sp.GetRequiredService<FormIoAiGradedEvaluator>()));
 
         services.AddScoped<IPatternEvaluator, NoMarkingEvaluator>();
         services.AddScoped<IPatternEvaluator, AiStructuredEvaluator>();
@@ -634,6 +645,19 @@ public static class DependencyInjection
         // (PronunciationVideoGenerationJob, registered in QuartzConfiguration, calls this).
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonPronunciationVideoGenerationService,
             LinguaCoach.Infrastructure.Lessons.LessonPronunciationVideoGenerationService>();
+        // 2026-09-03 — "Export/Import Lesson as JSON" and combined "Export/Import All" (Lesson +
+        // Exercises in one file), Lesson detail page gear menu — see LessonContracts.cs's
+        // "2026-09-03" doc comment block for the full contract.
+        services.AddScoped<LinguaCoach.Application.Lessons.IAdminExportLessonQuery,
+            LinguaCoach.Infrastructure.Lessons.AdminExportLessonQueryHandler>();
+        services.AddScoped<LinguaCoach.Application.Lessons.IAdminImportLessonHandler,
+            LinguaCoach.Infrastructure.Lessons.AdminImportLessonHandler>();
+        services.AddScoped<LinguaCoach.Application.Lessons.IAdminExportLessonAllQuery,
+            LinguaCoach.Infrastructure.Lessons.AdminExportLessonAllQueryHandler>();
+        // Depends on IAdminImportExercisesBatchHandler, registered further below in this same
+        // method; DI resolves lazily so registration order is fine.
+        services.AddScoped<LinguaCoach.Application.Lessons.IAdminImportLessonAllHandler,
+            LinguaCoach.Infrastructure.Lessons.AdminImportLessonAllHandler>();
 
         // Phase H4 — Activity foundation (reviewable, editable practice task designs generated
         // from published Resource Bank rows or a Lesson).

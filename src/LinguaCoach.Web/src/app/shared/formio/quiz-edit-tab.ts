@@ -142,16 +142,19 @@ const CHECKBOX_TAB = quizTab([
   ...FEEDBACK_FIELDS,
 ]);
 
+// 2026-09-04 — "AI-graded (open-ended)" mode: no fixed correct answer, graded holistically by AI
+// at submission time (see FormIoAiGradedEvaluator/FormIoCompositeEvaluator on the backend) instead
+// of an exact/normalized text comparison. "Correct answer" only makes sense for the two text-match
+// modes, so it's hidden when ai_graded is picked; "Evaluation criteria" is the reverse.
+const NOT_AI_GRADED_CONDITIONAL = {
+  json: { and: [{ '===': [{ var: 'data.quiz.enabled' }, true] }, { '!==': [{ var: 'data.quiz.matchMode' }, 'ai_graded'] }] },
+};
+const IS_AI_GRADED_CONDITIONAL = {
+  json: { and: [{ '===': [{ var: 'data.quiz.enabled' }, true] }, { '===': [{ var: 'data.quiz.matchMode' }, 'ai_graded'] }] },
+};
+
 const TEXT_TAB = quizTab([
   ENABLE_TOGGLE,
-  {
-    type: 'textfield',
-    input: true,
-    key: 'quiz.rule.correctAnswer',
-    label: 'Correct answer',
-    weight: 10,
-    conditional: ENABLED_CONDITIONAL,
-  },
   {
     type: 'select',
     input: true,
@@ -162,11 +165,30 @@ const TEXT_TAB = quizTab([
       values: [
         { label: 'Normalized (case/whitespace-insensitive, recommended)', value: 'text_normalized' },
         { label: 'Exact match', value: 'text_exact' },
+        { label: 'AI-graded (open-ended, no fixed answer)', value: 'ai_graded' },
       ],
     },
     defaultValue: 'text_normalized',
-    weight: 15,
+    weight: 5,
     conditional: ENABLED_CONDITIONAL,
+  },
+  {
+    type: 'textfield',
+    input: true,
+    key: 'quiz.rule.correctAnswer',
+    label: 'Correct answer',
+    weight: 10,
+    conditional: NOT_AI_GRADED_CONDITIONAL,
+  },
+  {
+    type: 'textarea',
+    input: true,
+    key: 'quiz.rule.evaluationCriteria',
+    label: 'Evaluation criteria (optional)',
+    placeholder: 'Optional rubric/goal for the AI grader — e.g. "Must ask a clarifying question". Left blank, AI grades from the exercise\'s own instructions text alone.',
+    rows: 2,
+    weight: 10,
+    conditional: IS_AI_GRADED_CONDITIONAL,
   },
   POINTS_FIELD,
   ...FEEDBACK_FIELDS,

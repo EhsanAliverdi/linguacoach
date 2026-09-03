@@ -3,7 +3,7 @@
  * *authoring* schema only (never the student-facing one) as `component.quiz = { enabled, rule }`
  * by the Form.io builder's Quiz tab; the server-side IFormIoQuizSchemaSplitter is the sole
  * authority that extracts/strips it before anything is served to students. */
-export type QuizScoringKind = 'single_choice' | 'multiple_choice' | 'text_exact' | 'text_normalized';
+export type QuizScoringKind = 'single_choice' | 'multiple_choice' | 'text_exact' | 'text_normalized' | 'ai_graded';
 
 export interface QuizScoringRule {
   kind: QuizScoringKind;
@@ -19,6 +19,16 @@ export interface QuizScoringRule {
    *  option value. Wins over incorrectFeedback when the student picked that specific option.
    *  Authored via the Quiz tab's "Feedback per wrong answer" grid (single/multiple choice only). */
   optionFeedback?: Record<string, string>;
+  /** 2026-09-04 — only used by kind 'ai_graded'. Optional admin-authored rubric/goal text fed to
+   *  the AI grader alongside the exercise's own instructions text. Authored via the Quiz tab's
+   *  "Evaluation criteria" field (shown only when Match mode = "AI-graded"). */
+  evaluationCriteria?: string;
+  /** 2026-09-04 — always true for kind 'ai_graded' (never authored directly): this is what makes
+   *  ComponentAnswerScorer/PlacementScoringService exclude the component from deterministic
+   *  scoring (same mechanism the backend's own AI-graded composers already rely on), so it's
+   *  scored exactly once — by FormIoAiGradedEvaluator — instead of also being counted as an
+   *  always-wrong deterministic item. */
+  requiresManualOrAiEvaluation?: boolean;
 }
 
 export interface QuizAnnotation {
@@ -29,7 +39,7 @@ export interface QuizAnnotation {
   correctBoolAnswer?: 'true' | 'false';
   /** Transient, builder-UI-only field controlling whether a text component's rule.kind becomes
    * text_exact or text_normalized — finalized the same way. */
-  matchMode?: 'text_exact' | 'text_normalized';
+  matchMode?: 'text_exact' | 'text_normalized' | 'ai_graded';
 }
 
 const CHOICE_SINGLE_TYPES = new Set(['radio', 'select']);
@@ -87,7 +97,15 @@ function walkComponent(component: any): void {
     } else if (component.type === 'checkbox') {
       component.quiz.rule = { kind: 'multiple_choice', correctAnswers: [quiz.correctBoolAnswer ?? 'false'], points, correctFeedback, incorrectFeedback };
     } else if (TEXT_TYPES.has(component.type)) {
-      component.quiz.rule = { kind: quiz.matchMode === 'text_exact' ? 'text_exact' : 'text_normalized', correctAnswer: quiz.rule?.correctAnswer, points, correctFeedback, incorrectFeedback };
+      if (quiz.matchMode === 'ai_graded') {
+        const evaluationCriteria = (quiz.rule as any)?.evaluationCriteria?.trim() || undefined;
+        component.quiz.rule = {
+          kind: 'ai_graded', points, correctFeedback, incorrectFeedback, evaluationCriteria,
+          requiresManualOrAiEvaluation: true,
+        };
+      } else {
+        component.quiz.rule = { kind: quiz.matchMode === 'text_exact' ? 'text_exact' : 'text_normalized', correctAnswer: quiz.rule?.correctAnswer, points, correctFeedback, incorrectFeedback };
+      }
     } else {
       // Not a scorable type — never leave a stray quiz annotation Form.io might have carried over.
       delete component.quiz;

@@ -40,8 +40,11 @@ public sealed class ExerciseTypeCatalogTests : IDisposable
         // 36 legacy/pattern exercise types + 1 Form.io Practice Gym pilot (ImplementationStatus="planned",
         // inert by default — see docs/reviews/2026-07-07-ai-bank-assessment-architecture-plan.md) +
         // 3 Phase K15 "BankFirst" types (gap_fill, multiple_choice_single, short_answer) that are
-        // actually wired to Lesson "Generate Exercises" today.
-        Assert.Equal(40, keys.Count);
+        // actually wired to Lesson "Generate Exercises" today + 2 (2026-08-13) real, deterministically-
+        // scored, launchable Form.io renderer types with no automatic Lesson-generation composer yet
+        // (reorder_words, spelling_drill — see ExerciseLaunchEligibility.SupportedActivityTypes's own
+        // doc comment) = 42.
+        Assert.Equal(42, keys.Count);
         Assert.Contains("listening_comprehension", keys);
         Assert.Contains("writing_scenario", keys);
         Assert.Contains("write_essay", keys);
@@ -49,6 +52,8 @@ public sealed class ExerciseTypeCatalogTests : IDisposable
         Assert.Contains("gap_fill", keys);
         Assert.Contains("multiple_choice_single", keys);
         Assert.Contains("short_answer", keys);
+        Assert.Contains("reorder_words", keys);
+        Assert.Contains("spelling_drill", keys);
     }
 
     [Theory]

@@ -408,7 +408,7 @@ public sealed class ActivityGenerationServiceTests : IDisposable
         result.Activity.LessonId.Should().Be(lesson.Id);
         result.Activity.Links.Should().BeEmpty();
         result.Activity.FormSchemaJson.Should().Contain("Present perfect is used for past actions with present relevance.").And.Contain("textarea");
-        result.Activity.ScoringRulesJson.Should().Contain("RequiresManualOrAiEvaluation").And.Contain("true");
+        result.Activity.ScoringRulesJson.Should().Contain("RequiresManualOrAiEvaluation").And.Contain("true").And.Contain("ai_graded");
     }
 
     [Fact]
@@ -760,7 +760,7 @@ public sealed class ActivityGenerationServiceTests : IDisposable
 
         result.Activity.ActivityType.Should().Be("email_reply");
         result.Activity.FormSchemaJson.Should().Contain("Reply to the customer complaint below.").And.Contain("textarea");
-        result.Activity.ScoringRulesJson.Should().Contain("RequiresManualOrAiEvaluation").And.Contain("true");
+        result.Activity.ScoringRulesJson.Should().Contain("RequiresManualOrAiEvaluation").And.Contain("true").And.Contain("ai_graded");
     }
 
     [Fact]
@@ -775,7 +775,7 @@ public sealed class ActivityGenerationServiceTests : IDisposable
 
         result.Activity.ActivityType.Should().Be("teams_chat_simulation");
         result.Activity.FormSchemaJson.Should().Contain("Hey, can you send me the report by EOD?").And.Contain("textarea");
-        result.Activity.ScoringRulesJson.Should().Contain("RequiresManualOrAiEvaluation").And.Contain("true");
+        result.Activity.ScoringRulesJson.Should().Contain("RequiresManualOrAiEvaluation").And.Contain("true").And.Contain("ai_graded");
     }
 
     [Fact]
@@ -882,6 +882,7 @@ public sealed class ActivityGenerationServiceTests : IDisposable
             RequestedActivityType: "open_writing_task"));
 
         result.Activity.ActivityType.Should().Be("open_writing_task");
+        result.Activity.ScoringRulesJson.Should().Contain("ai_graded");
     }
 
     [Fact]
@@ -895,6 +896,7 @@ public sealed class ActivityGenerationServiceTests : IDisposable
             RequestedActivityType: "write_essay"));
 
         result.Activity.ActivityType.Should().Be("write_essay");
+        result.Activity.ScoringRulesJson.Should().Contain("ai_graded");
     }
 
     [Fact]
@@ -923,7 +925,7 @@ public sealed class ActivityGenerationServiceTests : IDisposable
 
         result.Activity.ActivityType.Should().Be("summarize_written_text");
         result.Activity.FormSchemaJson.Should().Contain("A short excerpt about travel.").And.Contain("textarea");
-        result.Activity.ScoringRulesJson.Should().Contain("RequiresManualOrAiEvaluation").And.Contain("true");
+        result.Activity.ScoringRulesJson.Should().Contain("RequiresManualOrAiEvaluation").And.Contain("true").And.Contain("ai_graded");
     }
 
     [Fact]
@@ -1060,7 +1062,7 @@ public sealed class ActivityGenerationServiceTests : IDisposable
 
         result.Activity.ActivityType.Should().Be("summarize_spoken_text");
         result.Activity.FormSchemaJson.Should().Contain("project management").And.Contain("textarea");
-        result.Activity.ScoringRulesJson.Should().Contain("RequiresManualOrAiEvaluation").And.Contain("true");
+        result.Activity.ScoringRulesJson.Should().Contain("RequiresManualOrAiEvaluation").And.Contain("true").And.Contain("ai_graded");
     }
 
     [Theory]

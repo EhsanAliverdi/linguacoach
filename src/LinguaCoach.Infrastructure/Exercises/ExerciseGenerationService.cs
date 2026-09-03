@@ -348,12 +348,12 @@ public sealed class ActivityGenerationService : IGenerateActivityFromLessonHandl
         });
         var answerKeyJson = JsonSerializer.Serialize(new Dictionary<string, string?> { ["answer"] = null });
         var scoringRulesJson = JsonSerializer.Serialize(new ScoringRulesDocument(
-            new Dictionary<string, ComponentScoringRule> { ["answer"] = new(ScoringRuleKinds.TextNormalized, RequiresManualOrAiEvaluation: true) }));
+            new Dictionary<string, ComponentScoringRule> { ["answer"] = new(ScoringRuleKinds.AiGraded, RequiresManualOrAiEvaluation: true) }));
         var feedbackPlanJson = JsonSerializer.Serialize(new
         {
             correctFeedback = (string?)null,
             incorrectFeedback = (string?)null,
-            note = "Reflection — not deterministically scored, no manual/AI evaluation required either.",
+            note = "Reflection — AI-graded, no fixed correct answer.",
         });
 
         var schemaCheck = _schemaValidator.ValidateSchema(formSchemaJson);
@@ -726,22 +726,22 @@ public sealed class ActivityGenerationService : IGenerateActivityFromLessonHandl
         });
         var answerKeyJson = JsonSerializer.Serialize(new Dictionary<string, string?> { ["answer"] = null });
         var scoringRulesJson = JsonSerializer.Serialize(new ScoringRulesDocument(
-            new Dictionary<string, ComponentScoringRule> { ["answer"] = new(ScoringRuleKinds.TextNormalized, RequiresManualOrAiEvaluation: true) }));
+            new Dictionary<string, ComponentScoringRule> { ["answer"] = new(ScoringRuleKinds.AiGraded, RequiresManualOrAiEvaluation: true) }));
         var feedbackPlanJson = JsonSerializer.Serialize(new
         {
             correctFeedback = (string?)null,
             incorrectFeedback = (string?)null,
-            note = "Open-ended — requires manual or AI evaluation, not deterministically scored.",
+            note = "Open-ended — AI-graded, no fixed correct answer.",
         });
 
         return (instructions, formSchemaJson, answerKeyJson, scoringRulesJson, feedbackPlanJson);
     }
 
     /// <summary>Phase K17 — email_reply/open_writing_task/write_essay. Deterministic, like
-    /// short_answer: the prompt shown is always the Writing resource's own PromptText verbatim,
-    /// honestly marked as requiring manual/AI evaluation. There is no correctness question here
-    /// (nothing is scored), so — unlike the reading comprehension MC types — there is no reason to
-    /// route this through AI at all.</summary>
+    /// short_answer: the prompt shown is always the Writing resource's own PromptText verbatim.
+    /// 2026-09-04 — the answer is now AI-graded (see FormIoAiGradedEvaluator/
+    /// FormIoCompositeEvaluator), so this is no longer "nothing is scored" — it just has no fixed
+    /// correct answer, unlike the reading comprehension MC types.</summary>
     private static (string Instructions, string FormSchemaJson, string AnswerKeyJson, string ScoringRulesJson, string FeedbackPlanJson)
         ComposeWritingPrompt(LessonResourceSnapshot primary, string instructions, string responseLabel)
     {
@@ -757,12 +757,12 @@ public sealed class ActivityGenerationService : IGenerateActivityFromLessonHandl
         });
         var answerKeyJson = JsonSerializer.Serialize(new Dictionary<string, string?> { ["answer"] = null });
         var scoringRulesJson = JsonSerializer.Serialize(new ScoringRulesDocument(
-            new Dictionary<string, ComponentScoringRule> { ["answer"] = new(ScoringRuleKinds.TextNormalized, RequiresManualOrAiEvaluation: true) }));
+            new Dictionary<string, ComponentScoringRule> { ["answer"] = new(ScoringRuleKinds.AiGraded, RequiresManualOrAiEvaluation: true) }));
         var feedbackPlanJson = JsonSerializer.Serialize(new
         {
             correctFeedback = (string?)null,
             incorrectFeedback = (string?)null,
-            note = "Open-ended — requires manual or AI evaluation, not deterministically scored.",
+            note = "Open-ended — AI-graded, no fixed correct answer.",
         });
 
         return (instructions, formSchemaJson, answerKeyJson, scoringRulesJson, feedbackPlanJson);

@@ -280,11 +280,16 @@ public sealed class PatternEvaluationSubmitTests : IClassFixture<PatternEvaluati
         Assert.Equal("open_writing_task", pe.GetProperty("exercisePatternKey").GetString());
     }
 
-    // ── deterministic paths do not call AI ───────────────────────────────────
+    // ── deterministic paths are still AI-judged (2026-08-14 AiJudgedPatternEvaluator) ─────────
 
     [Fact]
-    public async Task PhraseMatch_Submit_DoesNotCreateAiUsageLog()
+    public async Task PhraseMatch_Submit_CreatesAiUsageLog_ForAiJudging()
     {
+        // 2026-09-04 — was "PhraseMatch_Submit_DoesNotCreateAiUsageLog", asserting the opposite.
+        // That assumption predates AiJudgedPatternEvaluator (2026-08-14, see its own doc comment):
+        // every KeyedSelection/ExactMatch/FormIoScored attempt with ≥1 scored item is now AI-judged
+        // instead of trusting raw exact-match, so a usage log IS expected here — this test now
+        // locks in that current, intentional behaviour instead of the pre-2026-08-14 assumption.
         var (token, _, activityId) = await _factory.CreatePatternActivityAsync(
             "phrase_match", PhraseMatchContentJson(1));
         var client = ClientWithToken(token);
@@ -300,7 +305,7 @@ public sealed class PatternEvaluationSubmitTests : IClassFixture<PatternEvaluati
         var dbAfter = scopeAfter.ServiceProvider.GetRequiredService<LinguaCoachDbContext>();
         var countAfter = dbAfter.AiUsageLogs.Count();
 
-        Assert.Equal(countBefore, countAfter);
+        Assert.Equal(countBefore + 1, countAfter);
     }
 
     // ── Phase 5: skill profile updates ───────────────────────────────────────

@@ -31,6 +31,15 @@ public static class ScoringRuleKinds
     /// is. Scored generically — usable by any future reorder-style template, not just
     /// reorder_paragraphs. See <see cref="ComponentScoringRule.CorrectOrder"/>.</summary>
     public const string OrderedSequence = "ordered_sequence";
+    /// <summary>2026-09-04 — marks a component with no fixed correct answer, graded holistically by
+    /// AI instead (see <see cref="LinguaCoach.Application.ExerciseLaunch.ExerciseLaunchEligibility"/>
+    /// and the Infrastructure-layer FormIoAiGradedEvaluator/FormIoCompositeEvaluator). Distinct from
+    /// <see cref="ComponentScoringRule.RequiresManualOrAiEvaluation"/> — components still set that
+    /// flag true (it is literally true, and it's what already excludes them from deterministic
+    /// scoring via <see cref="LinguaCoach.Application.FormIo.ComponentAnswerScorer"/>), but "ai_graded"
+    /// additionally tells the runtime a real automated (AI) scoring path exists, so launch
+    /// eligibility should not treat it as unscorable.</summary>
+    public const string AiGraded = "ai_graded";
 }
 
 public sealed record ComponentScoringRule(
@@ -62,4 +71,9 @@ public sealed record ComponentScoringRule(
     /// answer" grid. When the student's answer matches a key here, this wins over the generic
     /// <see cref="IncorrectFeedback"/>. Not used for text_exact/text_normalized/ordered_sequence
     /// (no fixed option set to key off).</summary>
-    IReadOnlyDictionary<string, string>? OptionFeedback = null);
+    IReadOnlyDictionary<string, string>? OptionFeedback = null,
+    /// <summary>2026-09-04 — only used by <see cref="ScoringRuleKinds.AiGraded"/>. Optional
+    /// admin-authored rubric/goal text (e.g. teams_chat_simulation's "ask for clarification") fed
+    /// to the AI grader alongside the exercise's own instructions text. Null = AI infers purely
+    /// from the instructions/prompt content already shown to the student.</summary>
+    string? EvaluationCriteria = null);

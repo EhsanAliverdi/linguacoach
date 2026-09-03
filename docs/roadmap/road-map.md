@@ -35,6 +35,39 @@ This is the canonical project memory document. It captures completed work, curre
 > below. Backfilling that full gap is out of scope for the entry just below — see git log and
 > `docs/reviews/` for the intervening work. This entry only records the most recent addition.
 
+**Latest addition (2026-09-04, not a numbered phase):** AI-graded scoring wired into the Exercise/
+Form.io launch pipeline, widening `ExerciseLaunchEligibility.SupportedActivityTypes` from 5 to 25
+launchable catalog types. Two independent gaps closed: (1) 13 already-deterministic types
+(`phrase_match`, `reading_multiple_choice_single/multi`, `reading_fill_in_blanks`,
+`reorder_paragraphs`, `reading_writing_fill_in_blanks`, `listening_multiple_choice_single/multi`,
+`listening_fill_in_blanks`, `select_missing_word`, `highlight_correct_summary`,
+`highlight_incorrect_words`, `write_from_dictation`) were on the catalog but never allowlisted —
+pure administrative widening, no new code. (2) A new `ai_graded` `ScoringRuleKinds` marker plus
+`FormIoAiGradedEvaluator`/`FormIoCompositeEvaluator` route a Form.io Exercise's open-ended
+component (a `textarea`) through the existing `AiStructuredEvaluator`/`activity_evaluate_writing`
+prompt the legacy ExercisePattern runtime already uses — no new AI prompt, no new response schema.
+`FormIoCompositeEvaluator` replaces the plain `AiJudgedPatternEvaluator(FormIoPatternEvaluator)`
+registration for `MarkingMode.FormIoScored`: it always runs the deterministic path first (unchanged
+byte-for-byte when no `ai_graded` component exists) and merges in the AI-graded result only when
+one does. 7 text-based open-ended types now launchable: `email_reply`, `open_writing_task`,
+`write_essay`, `teams_chat_simulation`, `summarize_written_text`, `summarize_spoken_text`,
+`lesson_reflection`. Quiz tab gained a third "AI-graded (open-ended)" match mode (textarea/
+textfield/spellingDrill) with an optional "Evaluation criteria" rubric field, for hand-authoring
+via Import Exercise. **Explicitly out of scope:** the 9 speaking-based open-ended types
+(`spoken_response_from_prompt`, `respond_to_situation`, `answer_short_question`,
+`speaking_roleplay_turn`, `read_aloud`, `retell_lecture`, `summarize_group_discussion`,
+`describe_image`, `repeat_sentence`) still need audio→transcript (STT) wiring before AI can grade
+them — `ScoringRuleKinds.Speaking` submissions are storage-key references, not text. 2,817 unit
+tests (47 new) + this change's own integration tests pass. Two pre-existing, unrelated integration
+test failures were found during verification and left as-is (out of scope): `ExerciseTypeCatalogTests
+.Seeder_Seeds_AllRequiredExerciseTypes` (stale expected-count assertion, seeder already had 42 rows
+before this change) and `PatternEvaluationSubmitTests.PhraseMatch_Submit_DoesNotCreateAiUsageLog`
+(fails in isolation on a clean checkout too). The Angular unit test suite (`npm test`) could not be
+run to completion — a pre-existing, unrelated compile error in
+`lesson-pdf-export.service.spec.ts` (`LessonLinkedExerciseDto.manuallyReviewed` type mismatch)
+blocks the whole Karma bundle; the new Quiz-tab TypeScript was verified with a standalone `tsc
+--noEmit` pass instead.
+
 **Latest addition (2026-08-20, not a numbered phase):** Prompt-based audio generation for the
 Media Library. Previously "Generate with AI" audio always treated the prompt as a literal
 transcript to read aloud verbatim. Admins can now toggle "Prompt mode" to instead supply a
@@ -1551,7 +1584,7 @@ Every provider call tracked: featureKey, provider, model, userId, isFallback, wa
 - **Student Detail**: Hero section, lifecycle/CEFR/pool badges, KPI strip, Learning Plan, Placement, Practice Gym, Progress, Speaking Submissions, activity history, danger zone.
 - **AI Config**: Per-feature provider/model/fallback config.
 - **AI Usage**: Summary, trend, recent calls, filters (provider/model/feature/status/student/date), CSV export, zero-cost alert.
-- **Lessons**: Pool health dashboard, replenishment controls, batch management, admin generate button.
+- **Lessons**: Pool health dashboard, replenishment controls, batch management, admin generate button. Lesson detail page has a single "Actions" gear menu (View as Student, Edit, Export as PDF/JSON/Exercises/All, Import Lesson/Exercises/All — every import shows an admin-confirmed before/after preview before it persists).
 - **Curriculum**: Objectives list, validation summary, coverage gaps.
 - **Onboarding**: Flow configuration, step management.
 - **Notifications**: In-app, email, SMS config, templates, test-send.

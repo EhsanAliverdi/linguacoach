@@ -260,6 +260,96 @@ public sealed class ExerciseLaunchEndpointTests : IClassFixture<ApiTestFactory>
         Assert.Equal("Vocabulary", lesson.GetProperty("skill").GetString());
     }
 
+    // ── 2026-09-04 — AI-graded (ai_graded) Exercise types now launchable ──────────────────────
+
+    private async Task<Guid> SeedAiGradedModuleAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LinguaCoachDbContext>();
+
+        var lesson = new Lesson($"Learn {Guid.NewGuid():N}", "Body text.", LessonSourceMode.Manual, "B1", "Writing");
+        lesson.Approve(null);
+        db.Lessons.Add(lesson);
+
+        var activity = new Exercise($"Activity {Guid.NewGuid():N}", "Reply to the email below.", "email_reply",
+            ExerciseRendererType.Formio, ExerciseSourceMode.Manual, cefrLevel: "B1", skill: "Writing", estimatedMinutes: 5,
+            formSchemaJson: "{\"components\":[{\"type\":\"content\",\"key\":\"prompt\",\"html\":\"<p>Hi, can you send the report?</p>\"},{\"key\":\"answer\",\"type\":\"textarea\"}]}",
+            scoringRulesJson: "{\"Components\":{\"answer\":{\"Kind\":\"ai_graded\",\"RequiresManualOrAiEvaluation\":true}}}",
+            lessonId: lesson.Id);
+        activity.Approve(null);
+        db.Exercises.Add(activity);
+
+        var module = new Module($"Module {Guid.NewGuid():N}", ModuleSourceMode.Manual, cefrLevel: "B1", skill: "Writing");
+        module.Approve(null);
+        db.Modules.Add(module);
+        await db.SaveChangesAsync();
+
+        db.ModuleLessonLinks.Add(new ModuleLessonLink(module.Id, lesson.Id, LessonResourceRole.Primary, 0));
+        db.ModuleExerciseLinks.Add(new ModuleExerciseLink(module.Id, activity.Id, ModuleExerciseRole.PrimaryPractice, 0));
+        await db.SaveChangesAsync();
+
+        return module.Id;
+    }
+
+    [Fact]
+    public async Task Start_succeeds_for_ai_graded_module_suggestion()
+    {
+        // The launch allowlist widening (SupportedActivityTypes) is the point of this test —
+        // "email_reply" with an ai_graded component must now be launchable, where before this
+        // change RequiresManualOrAiEvaluation:true always blocked it (same shape as
+        // SeedUnsupportedModuleAsync's "short_answer" case above).
+        var moduleId = await SeedAiGradedModuleAsync();
+        var (token, _) = await _factory.CreateStudentAndGetTokenAsync($"h10_aigraded_start_{Guid.NewGuid():N}@test.com");
+        var client = ClientWithToken(_factory, token);
+
+        var resp = await client.PostAsync($"/api/practice-gym/module-suggestions/{moduleId}/start", null);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+
+        var body = await resp.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(body.GetProperty("success").GetBoolean());
+        Assert.True(body.GetProperty("canSubmit").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Submit_ai_graded_attempt_persists_FormIoScored_result_without_error()
+    {
+        // No AI provider is configured in the test environment, so FormIoAiGradedEvaluator's
+        // delegated AiStructuredEvaluator call resolves to its own graceful "AI evaluation
+        // temporarily unavailable" fallback (never a 500) — this test's job is to prove the new
+        // FormIoCompositeEvaluator wiring reaches that path end-to-end (route → evaluator →
+        // persisted ActivityAttempt) without throwing, exactly like every other FormIoScored
+        // submission already does.
+        var moduleId = await SeedAiGradedModuleAsync();
+        var (token, studentUserId) = await _factory.CreateStudentAndGetTokenAsync($"h10_aigraded_submit_{Guid.NewGuid():N}@test.com");
+        var client = ClientWithToken(_factory, token);
+
+        using (var onboardingScope = _factory.Services.CreateScope())
+        {
+            var onboardingDb = onboardingScope.ServiceProvider.GetRequiredService<LinguaCoachDbContext>();
+            var profile = await onboardingDb.StudentProfiles.FirstAsync(p => p.UserId == studentUserId);
+            profile.MarkOnboardingComplete();
+            await onboardingDb.SaveChangesAsync();
+        }
+
+        var startResp = await client.PostAsync($"/api/practice-gym/module-suggestions/{moduleId}/start", null);
+        Assert.Equal(HttpStatusCode.OK, startResp.StatusCode);
+        var startBody = await startResp.Content.ReadFromJsonAsync<JsonElement>();
+        var learningActivityId = startBody.GetProperty("learningActivityId").GetGuid();
+
+        var submitResp = await client.PostAsJsonAsync($"/api/activity/{learningActivityId}/attempt",
+            new { submittedContent = "{\"answer\":\"Sure, I will send the report by Friday.\"}" });
+        var submitBody = await submitResp.Content.ReadAsStringAsync();
+        Assert.True(submitResp.StatusCode == HttpStatusCode.OK, $"Expected OK, got {submitResp.StatusCode}: {submitBody}");
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LinguaCoachDbContext>();
+        var attempt = db.ActivityAttempts.OrderByDescending(a => a.CreatedAt)
+            .First(a => a.LearningActivityId == learningActivityId);
+
+        Assert.Equal(MarkingMode.FormIoScored, attempt.MarkingMode);
+        Assert.NotNull(attempt.EvaluationResultJson);
+    }
+
     [Fact]
     public async Task Activity_with_no_launch_link_has_null_lesson()
     {

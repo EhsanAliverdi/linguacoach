@@ -32,6 +32,27 @@ public static class ExerciseLaunchEligibility
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "gap_fill", "multiple_choice_single", "short_answer", "reorder_words", "spelling_drill",
+
+            // 2026-09-04 — widened to add 20 more catalog types now that both gaps are closed:
+            // (a) these 13 were already deterministically scored (real Form.io components, real
+            // single_choice/multiple_choice/text_normalized/ordered_sequence rules) but were never
+            // added to this allowlist — pure administrative gap.
+            "phrase_match", "reading_multiple_choice_single", "reading_multiple_choice_multi",
+            "reading_fill_in_blanks", "reorder_paragraphs", "reading_writing_fill_in_blanks",
+            "listening_multiple_choice_single", "listening_multiple_choice_multi",
+            "listening_fill_in_blanks", "select_missing_word", "highlight_correct_summary",
+            "highlight_incorrect_words", "write_from_dictation",
+
+            // (b) these 7 text-based open-ended types now have a real automated scoring path via
+            // FormIoAiGradedEvaluator (their "answer" component is ScoringRuleKinds.AiGraded — see
+            // ExerciseGenerationService's ComposeWritingPrompt/ComposeSummarizeWrittenText/
+            // ComposeAndSaveLessonReflectionAsync). The 9 speaking-based open-ended types
+            // (spoken_response_from_prompt, respond_to_situation, answer_short_question,
+            // speaking_roleplay_turn, read_aloud, retell_lecture, summarize_group_discussion,
+            // describe_image, repeat_sentence) still need audio-to-transcript (STT) wiring before
+            // AI can grade them — not added here.
+            "email_reply", "open_writing_task", "write_essay", "teams_chat_simulation",
+            "summarize_written_text", "summarize_spoken_text", "lesson_reflection",
         };
 
     public static ExerciseLaunchEligibilityResult Evaluate(Exercise exercise)
@@ -101,7 +122,13 @@ public static class ExerciseLaunchEligibility
             if (document?.Components is not { Count: > 0 } components)
                 return true;
 
-            return components.Values.Any(c => c.RequiresManualOrAiEvaluation);
+            // 2026-09-04 — a component flagged RequiresManualOrAiEvaluation but explicitly kinded
+            // "ai_graded" now has a real automated scoring path (FormIoAiGradedEvaluator, via
+            // FormIoCompositeEvaluator) — it must not block launch. Only a component with no
+            // automated path at all (any other kind, or missing/malformed) still blocks.
+            return components.Values.Any(c =>
+                c.RequiresManualOrAiEvaluation
+                && !string.Equals(c.Kind, Placement.ScoringRuleKinds.AiGraded, StringComparison.OrdinalIgnoreCase));
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
