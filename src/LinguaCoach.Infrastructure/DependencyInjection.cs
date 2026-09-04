@@ -598,6 +598,10 @@ public static class DependencyInjection
             LinguaCoach.Infrastructure.Lessons.AdminLessonListQueryHandler>();
         services.AddScoped<LinguaCoach.Application.Lessons.IAdminLessonGetQuery,
             LinguaCoach.Infrastructure.Lessons.AdminLessonGetQueryHandler>();
+        // 2026-09-04 — Lessons list page KPI strip (total/approved/pending/manually-reviewed +
+        // breakdown by source mode), independent of the list's own pagination/filters.
+        services.AddScoped<LinguaCoach.Application.Lessons.IAdminLessonKpiSummaryQuery,
+            LinguaCoach.Infrastructure.Lessons.AdminLessonKpiSummaryQueryHandler>();
         // 2026-08-10 — Exercises directly linked to a Lesson (Exercise.LessonId), shown on the
         // Lesson detail page and folded into the AI Review/PDF export contexts.
         services.AddScoped<LinguaCoach.Application.Lessons.ILessonLinkedExercisesQuery,

@@ -4,6 +4,7 @@
 // Exercise/Module row or assigns anything to a student.
 
 import { DiagnosticIssue } from './admin-repair.models';
+import { ExerciseExportJson, ImportExerciseBatchItem, ImportExercisesBatchResult } from './admin-exercise.models';
 
 export interface LessonResourceLinkDto {
   linkId: string;
@@ -78,6 +79,75 @@ export interface LessonExportJson {
   focusTags: string[];
   difficultyBand: number | null;
   estimatedMinutes: number | null;
+}
+
+// ── 2026-09-03 — Lesson detail page gear menu: "Export Lesson as JSON" / "Import Lesson" /
+// "Export All" / "Import All". Distinct from LessonExportJson above (the Lesson *edit* page's
+// client-only, form-populating Export/Import) — these round-trip through real backend endpoints
+// and persist immediately on confirm, same "admin-confirmed preview before anything is written"
+// pattern as the existing Import Exercises flow below. The downloaded file shape is still
+// LessonExportJson (so a file this produces can be opened by either page's Import), but the raw
+// GET response has nullable fields (matches LessonDto), hence this separate response type. ──────
+
+export interface LessonJsonExportResponse {
+  formatVersion: 1;
+  lessonId: string;
+  exportedAtUtc: string;
+  title: string;
+  body: string;
+  examples: string[];
+  commonMistakes: string[];
+  remember: string[];
+  usageNotes: string | null;
+  cefrLevel: string | null;
+  skill: string | null;
+  subskill: string | null;
+  contextTags: string[];
+  focusTags: string[];
+  difficultyBand: number | null;
+  estimatedMinutes: number | null;
+}
+
+export interface ImportLessonRequestBody {
+  title: string;
+  body: string;
+  lessonId?: string | null;
+  examples?: string[] | null;
+  commonMistakes?: string[] | null;
+  remember?: string[] | null;
+  usageNotes?: string | null;
+  cefrLevel?: string | null;
+  skill?: string | null;
+  subskill?: string | null;
+  contextTags?: string[] | null;
+  focusTags?: string[] | null;
+  difficultyBand?: number | null;
+  estimatedMinutes?: number | null;
+}
+
+export interface ImportLessonResult {
+  lesson: LessonDto;
+  action: 'Created' | 'Updated';
+}
+
+/** "Export All" response — this Lesson plus every non-archived Exercise linked to it, in one
+ *  file. `exercises` is typed as the full ExerciseExportJson shape for consistency with
+ *  LessonExercisesExportJson below, even though the raw response items don't carry their own
+ *  formatVersion/exportedAtUtc (see exportAll()'s mapping when building the downloadable file). */
+export interface LessonWithExercisesExportResponse {
+  formatVersion: 1;
+  lesson: LessonJsonExportResponse;
+  exercises: ExerciseExportJson[];
+}
+
+export interface ImportLessonAllRequestBody {
+  lesson: ImportLessonRequestBody;
+  exercises: ImportExerciseBatchItem[];
+}
+
+export interface ImportLessonAllResult {
+  lessonResult: ImportLessonResult;
+  exercisesResult: ImportExercisesBatchResult | null;
 }
 
 export interface LessonAiReviewFinding {
@@ -175,6 +245,24 @@ export interface LessonMediaUploadResult {
 export interface LessonListResult {
   items: LessonDto[];
   totalCount: number;
+}
+
+// ── 2026-09-04 — Lessons list page KPI strip: counts across every non-archived Lesson, independent
+// of the list's own current page/filters. `bySourceMode` answers "how many of each type" using
+// SourceMode (Manual/GeneratedFromResources/Imported) — the closest thing a Lesson has to an
+// Exercise's activityType. ──────────────────────────────────────────────────────────────────────
+export interface LessonSourceModeCountDto {
+  sourceMode: string;
+  count: number;
+}
+
+export interface LessonKpiSummaryDto {
+  total: number;
+  approved: number;
+  pendingReview: number;
+  rejected: number;
+  manuallyReviewed: number;
+  bySourceMode: LessonSourceModeCountDto[];
 }
 
 export interface LessonResourceLinkInput {

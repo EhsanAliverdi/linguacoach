@@ -5,11 +5,37 @@
     ← Back to Lessons
   </sp-admin-button>
   @if (item()) {
-    <sp-admin-button variant="neutral" appearance="outline" (clicked)="openStudentPreview()">View as Student</sp-admin-button>
-    <sp-admin-button variant="neutral" appearance="outline" [disabled]="exportingPdf()" (clicked)="exportPdf(item()!)">
-      {{ exportingPdf() ? 'Exporting…' : '⬇ Export as PDF' }}
-    </sp-admin-button>
-    <sp-admin-button variant="primary" appearance="outline" (clicked)="goToEdit()">Edit</sp-admin-button>
+    <sp-admin-dropdown align="right" width="lg">
+      <sp-admin-button trigger variant="neutral" appearance="outline">⚙ Actions</sp-admin-button>
+      <div menu class="sp-admin-menu-panel" role="menu">
+        <button class="sp-admin-menu-item" role="menuitem" (click)="openStudentPreview()">👁 View as Student</button>
+        <button class="sp-admin-menu-item" role="menuitem" (click)="goToEdit()">✏ Edit</button>
+        <div class="sp-admin-menu-divider"></div>
+        <div class="sp-admin-menu-label">Export</div>
+        <button class="sp-admin-menu-item" role="menuitem" [disabled]="exportingPdf()" (click)="exportPdf(item()!)">
+          {{ exportingPdf() ? 'Exporting…' : '⬇ Export as PDF' }}
+        </button>
+        <button class="sp-admin-menu-item" role="menuitem" [disabled]="exportingLessonJson()" (click)="exportLessonJson()">
+          {{ exportingLessonJson() ? 'Exporting…' : '⬇ Export Lesson as JSON' }}
+        </button>
+        <button class="sp-admin-menu-item" role="menuitem"
+          [disabled]="exportingExercises() || linkedExercises().length === 0" (click)="exportExercises()">
+          {{ exportingExercises() ? 'Exporting…' : '⬇ Export Exercises' }}
+        </button>
+        <button class="sp-admin-menu-item" role="menuitem" [disabled]="exportingAll()" (click)="exportAll()">
+          {{ exportingAll() ? 'Exporting…' : '⬇ Export All (Lesson + Exercises)' }}
+        </button>
+        <div class="sp-admin-menu-divider"></div>
+        <div class="sp-admin-menu-label">Import</div>
+        <button class="sp-admin-menu-item" role="menuitem" (click)="triggerImportLesson()">⬆ Import Lesson</button>
+        <button class="sp-admin-menu-item" role="menuitem" (click)="triggerImportExercise()">⬆ Import Exercises</button>
+        <button class="sp-admin-menu-item" role="menuitem" (click)="triggerImportAll()">⬆ Import All</button>
+      </div>
+    </sp-admin-dropdown>
+    <input #importLessonFileInput type="file" accept="application/json" style="display:none"
+      (change)="onImportLessonFileSelected($event)" />
+    <input #importAllFileInput type="file" accept="application/json" style="display:none"
+      (change)="onImportAllFileSelected($event)" />
   }
 </sp-admin-page-header>
 
@@ -60,6 +86,19 @@
             </sp-admin-button>
           }
         </div>
+      </sp-admin-card>
+    }
+
+    <div class="sp-admin-kpi-row" aria-label="Lesson Exercises summary">
+      <sp-admin-kpi-card label="Total Exercises" variant="indigo" layout="tile" icon="layers" [value]="lessonKpis().total" />
+      <sp-admin-kpi-card label="Manually reviewed" [variant]="lessonKpis().manuallyReviewed > 0 ? 'green' : 'slate'" layout="tile" icon="check" [value]="lessonKpis().manuallyReviewed + ' / ' + lessonKpis().total" />
+      <sp-admin-kpi-card label="Approved" [variant]="lessonKpis().approved > 0 ? 'teal' : 'slate'" layout="tile" icon="shield" [value]="lessonKpis().approved" />
+      <sp-admin-kpi-card label="Pending review" [variant]="lessonKpis().pendingReview > 0 ? 'amber' : 'slate'" layout="tile" icon="clock" [value]="lessonKpis().pendingReview" />
+    </div>
+
+    @if (lessonKpis().total > 0) {
+      <sp-admin-card>
+        <sp-admin-distribution-breakdown title="Exercises by type" [items]="exerciseTypeBreakdownItems()" />
       </sp-admin-card>
     }
 
@@ -533,6 +572,167 @@
     <sp-admin-button variant="primary" [disabled]="importPreviewLoading() || importBatchSubmitting() || importPreviewSelectedCount === 0"
       (clicked)="confirmImportBatch()">
       {{ importBatchSubmitting() ? 'Importing…' : 'Confirm Import (' + importPreviewSelectedCount + ')' }}
+    </sp-admin-button>
+  </div>
+
+</sp-admin-modal>
+
+<!-- ── 2026-09-03 — "Import Lesson" confirmation: shows what will change before it's applied.
+     Always targets the Lesson currently open on this page — the uploaded file's own lessonId is
+     informational only (same convention as the Edit page's own Import JSON). ────────────────────── -->
+<sp-admin-modal [open]="lessonImportPreviewOpen()" title="Import Lesson — review before applying"
+  subtitle="Nothing is saved until you confirm." size="lg" (closed)="closeLessonImportPreview()">
+
+  <div class="sp-admin-form-stack">
+    @if (lessonImportPreviewFields().length === 0) {
+      <p class="sp-admin-hint">This file matches the current Lesson exactly — nothing would change.</p>
+    } @else {
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.875rem;">
+          <thead>
+            <tr>
+              <th style="text-align:left; padding:4px 8px 4px 0; color:var(--sp-admin-text-muted, #6b7280);">Field</th>
+              <th style="text-align:left; padding:4px 8px; color:var(--sp-admin-text-muted, #6b7280);">Before</th>
+              <th style="text-align:left; padding:4px 0; color:var(--sp-admin-text-muted, #6b7280);">After</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of lessonImportPreviewFields(); track f.label) {
+              <tr>
+                <td style="padding:2px 8px 2px 0; white-space:nowrap;">{{ f.label }}</td>
+                <td style="padding:2px 8px; color:var(--sp-admin-text-muted, #6b7280);">{{ f.before }}</td>
+                <td style="padding:2px 0;">{{ f.after }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <p class="sp-admin-hint" style="margin:0;">
+      If this Lesson's Body/Examples/Common mistakes/Remember/Usage notes embed images or audio/
+      video, those URLs point at wherever the file was originally exported from — they may not
+      resolve if this file came from a different environment.
+    </p>
+  </div>
+
+  @if (importLessonError()) { <sp-admin-alert variant="error">{{ importLessonError() }}</sp-admin-alert> }
+
+  <div slot="footer">
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="closeLessonImportPreview()">Cancel</sp-admin-button>
+    <sp-admin-button variant="primary" [disabled]="lessonImportSubmitting()" (clicked)="confirmImportLesson()">
+      {{ lessonImportSubmitting() ? 'Importing…' : 'Confirm Import' }}
+    </sp-admin-button>
+  </div>
+
+</sp-admin-modal>
+
+<!-- ── 2026-09-03 — "Import All" confirmation: the Lesson-fields diff (same table as "Import
+     Lesson" above) plus each Exercise row (same as "Import Exercises" above, reusing the same
+     per-row markup) — one confirm persists both, Lesson first then the Exercises batch. ────────── -->
+<sp-admin-modal [open]="allImportPreviewOpen()" title="Import All — review before applying"
+  subtitle="Nothing is saved until you confirm." size="2xl" (closed)="closeAllImportPreview()">
+
+  <div class="sp-admin-form-stack">
+    <p class="sp-admin-hint" style="margin:0; font-weight:600;">Lesson</p>
+    @if (allImportLessonFields().length === 0) {
+      <p class="sp-admin-hint">This file's Lesson matches the current Lesson exactly — nothing would change.</p>
+    } @else {
+      <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.875rem;">
+          <thead>
+            <tr>
+              <th style="text-align:left; padding:4px 8px 4px 0; color:var(--sp-admin-text-muted, #6b7280);">Field</th>
+              <th style="text-align:left; padding:4px 8px; color:var(--sp-admin-text-muted, #6b7280);">Before</th>
+              <th style="text-align:left; padding:4px 0; color:var(--sp-admin-text-muted, #6b7280);">After</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of allImportLessonFields(); track f.label) {
+              <tr>
+                <td style="padding:2px 8px 2px 0; white-space:nowrap;">{{ f.label }}</td>
+                <td style="padding:2px 8px; color:var(--sp-admin-text-muted, #6b7280);">{{ f.before }}</td>
+                <td style="padding:2px 0;">{{ f.after }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <div class="sp-admin-menu-divider"></div>
+
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+      <p class="sp-admin-hint" style="margin:0; font-weight:600;">
+        Exercises — {{ allImportSelectedCount }} of {{ allImportExerciseItems().length }} selected
+      </p>
+      @if (allImportExerciseItems().length > 0) {
+        <div style="display:flex; gap:8px;">
+          <sp-admin-button size="sm" variant="neutral" appearance="ghost" (clicked)="selectAllAllImportItems()">Select all</sp-admin-button>
+          <sp-admin-button size="sm" variant="neutral" appearance="ghost" (clicked)="selectNoneAllImportItems()">Select none</sp-admin-button>
+        </div>
+      }
+    </div>
+
+    @if (allImportPreviewLoading()) {
+      <sp-admin-loading-state message="Checking which Exercises already exist…" />
+    } @else if (allImportExerciseItems().length === 0) {
+      <p class="sp-admin-hint">This file has no Exercises — only the Lesson above will be imported.</p>
+    } @else {
+      @for (row of allImportExerciseItems(); track row.key) {
+        <div class="sp-admin-card" style="border:1px solid var(--sp-admin-border-color, #e5e7eb); border-radius:8px; padding:12px 14px;"
+          [style.opacity]="row.selected ? 1 : 0.55">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <input type="checkbox" [checked]="row.selected" (change)="toggleAllImportItemSelected(row.key)"
+              [attr.aria-label]="'Include ' + row.title" />
+            @if (row.action === 'create') {
+              <sp-admin-badge tone="success" appearance="soft">New</sp-admin-badge>
+            } @else {
+              <sp-admin-badge tone="warning" appearance="soft">Update</sp-admin-badge>
+            }
+            <strong>{{ row.title }}</strong>
+          </div>
+
+          @if (row.requestedButMissing) {
+            <p class="sp-admin-hint" style="margin:6px 0 0;">
+              This file names an Exercise that no longer exists — it will be created as new instead.
+            </p>
+          }
+
+          @if (row.fields.length > 0) {
+            <div style="overflow-x:auto; margin-top:8px;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.875rem;">
+                <thead>
+                  <tr>
+                    <th style="text-align:left; padding:4px 8px 4px 0; color:var(--sp-admin-text-muted, #6b7280);">Field</th>
+                    <th style="text-align:left; padding:4px 8px; color:var(--sp-admin-text-muted, #6b7280);">Before</th>
+                    <th style="text-align:left; padding:4px 0; color:var(--sp-admin-text-muted, #6b7280);">After</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (f of row.fields; track f.label) {
+                    <tr>
+                      <td style="padding:2px 8px 2px 0; white-space:nowrap;">{{ f.label }}</td>
+                      <td style="padding:2px 8px; color:var(--sp-admin-text-muted, #6b7280);">{{ f.before }}</td>
+                      <td style="padding:2px 0;">{{ f.after }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (row.action === 'update') {
+            <p class="sp-admin-hint" style="margin:6px 0 0;">No field changes besides the Form content above.</p>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  @if (importAllError()) { <sp-admin-alert variant="error">{{ importAllError() }}</sp-admin-alert> }
+
+  <div slot="footer">
+    <sp-admin-button variant="neutral" appearance="outline" (clicked)="closeAllImportPreview()">Cancel</sp-admin-button>
+    <sp-admin-button variant="primary" [disabled]="allImportPreviewLoading() || allImportSubmitting()" (clicked)="confirmImportAll()">
+      {{ allImportSubmitting() ? 'Importing…' : 'Confirm Import All' }}
     </sp-admin-button>
   </div>
 

@@ -84,6 +84,32 @@ public sealed class AdminLessonListQueryHandler : IAdminLessonListQuery
     private static string TagNeedle(string tag) => $"\"{tag.Trim().ToLowerInvariant()}\"";
 }
 
+// ── 2026-09-04 — Lessons list page KPI strip — see IAdminLessonKpiSummaryQuery's doc comment. ────
+public sealed class AdminLessonKpiSummaryQueryHandler : IAdminLessonKpiSummaryQuery
+{
+    private readonly LinguaCoachDbContext _db;
+
+    public AdminLessonKpiSummaryQueryHandler(LinguaCoachDbContext db) => _db = db;
+
+    public async Task<LessonKpiSummaryDto> HandleAsync(CancellationToken ct = default)
+    {
+        var nonArchived = _db.Lessons.Where(i => !i.IsArchived);
+
+        var total = await nonArchived.CountAsync(ct);
+        var approved = await nonArchived.CountAsync(i => i.ReviewStatus == AdminReviewStatus.Approved, ct);
+        var pendingReview = await nonArchived.CountAsync(i => i.ReviewStatus == AdminReviewStatus.PendingReview, ct);
+        var rejected = await nonArchived.CountAsync(i => i.ReviewStatus == AdminReviewStatus.Rejected, ct);
+        var manuallyReviewed = await nonArchived.CountAsync(i => i.ManuallyReviewed, ct);
+
+        var bySourceMode = await nonArchived
+            .GroupBy(i => i.SourceMode)
+            .Select(g => new LessonSourceModeCountDto(g.Key.ToString(), g.Count()))
+            .ToListAsync(ct);
+
+        return new LessonKpiSummaryDto(total, approved, pendingReview, rejected, manuallyReviewed, bySourceMode);
+    }
+}
+
 public sealed class AdminLessonGetQueryHandler : IAdminLessonGetQuery
 {
     private readonly LinguaCoachDbContext _db;

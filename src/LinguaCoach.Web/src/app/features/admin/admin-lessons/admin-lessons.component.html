@@ -25,6 +25,21 @@
       <sp-admin-alert [variant]="bulkResultSummary().includes('failed') ? 'warning' : 'success'">{{ bulkResultSummary() }}</sp-admin-alert>
     }
 
+    @if (kpiSummary(); as summary) {
+      <div class="sp-admin-kpi-row" aria-label="Lessons summary">
+        <sp-admin-kpi-card label="Total Lessons" variant="indigo" layout="tile" icon="book" [value]="summary.total" />
+        <sp-admin-kpi-card label="Manually reviewed" [variant]="summary.manuallyReviewed > 0 ? 'green' : 'slate'" layout="tile" icon="check" [value]="summary.manuallyReviewed + ' / ' + summary.total" />
+        <sp-admin-kpi-card label="Approved" [variant]="summary.approved > 0 ? 'teal' : 'slate'" layout="tile" icon="shield" [value]="summary.approved" />
+        <sp-admin-kpi-card label="Pending review" [variant]="summary.pendingReview > 0 ? 'amber' : 'slate'" layout="tile" icon="clock" [value]="summary.pendingReview" />
+      </div>
+
+      @if (sourceModeBreakdownItems().length > 0) {
+        <sp-admin-card>
+          <sp-admin-distribution-breakdown title="Lessons by type" [items]="sourceModeBreakdownItems()" />
+        </sp-admin-card>
+      }
+    }
+
     <sp-admin-table
       #lessonsTableRef
       layout="first-column-fluid"

@@ -1,6 +1,8 @@
 using System.Security.Claims;
+using LinguaCoach.Application.Exercises;
 using LinguaCoach.Application.Lessons;
 using LinguaCoach.Application.Media;
+using LinguaCoach.Application.Modules;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -20,6 +22,7 @@ namespace LinguaCoach.Api.Controllers;
 public sealed class AdminLessonController : ControllerBase
 {
     private readonly IAdminLessonListQuery _listQuery;
+    private readonly IAdminLessonKpiSummaryQuery _kpiSummaryQuery;
     private readonly IAdminLessonGetQuery _getQuery;
     private readonly IAdminCreateLessonHandler _createHandler;
     private readonly IAdminUpdateLessonHandler _updateHandler;
@@ -37,10 +40,15 @@ public sealed class AdminLessonController : ControllerBase
     private readonly ILessonLinkedExercisesQuery _linkedExercisesQuery;
     private readonly ILessonPronunciationSoundService _pronunciationSoundService;
     private readonly IAdminSetLessonManuallyReviewedHandler _setManuallyReviewedHandler;
+    private readonly IAdminExportLessonQuery _exportLessonQuery;
+    private readonly IAdminImportLessonHandler _importLessonHandler;
+    private readonly IAdminExportLessonAllQuery _exportLessonAllQuery;
+    private readonly IAdminImportLessonAllHandler _importLessonAllHandler;
     private readonly ILogger<AdminLessonController> _logger;
 
     public AdminLessonController(
         IAdminLessonListQuery listQuery,
+        IAdminLessonKpiSummaryQuery kpiSummaryQuery,
         IAdminLessonGetQuery getQuery,
         IAdminCreateLessonHandler createHandler,
         IAdminUpdateLessonHandler updateHandler,
@@ -58,9 +66,14 @@ public sealed class AdminLessonController : ControllerBase
         ILessonLinkedExercisesQuery linkedExercisesQuery,
         ILessonPronunciationSoundService pronunciationSoundService,
         IAdminSetLessonManuallyReviewedHandler setManuallyReviewedHandler,
+        IAdminExportLessonQuery exportLessonQuery,
+        IAdminImportLessonHandler importLessonHandler,
+        IAdminExportLessonAllQuery exportLessonAllQuery,
+        IAdminImportLessonAllHandler importLessonAllHandler,
         ILogger<AdminLessonController> logger)
     {
         _listQuery = listQuery;
+        _kpiSummaryQuery = kpiSummaryQuery;
         _getQuery = getQuery;
         _createHandler = createHandler;
         _updateHandler = updateHandler;
@@ -78,6 +91,10 @@ public sealed class AdminLessonController : ControllerBase
         _linkedExercisesQuery = linkedExercisesQuery;
         _pronunciationSoundService = pronunciationSoundService;
         _setManuallyReviewedHandler = setManuallyReviewedHandler;
+        _exportLessonQuery = exportLessonQuery;
+        _importLessonHandler = importLessonHandler;
+        _exportLessonAllQuery = exportLessonAllQuery;
+        _importLessonAllHandler = importLessonAllHandler;
         _logger = logger;
     }
 
@@ -96,6 +113,15 @@ public sealed class AdminLessonController : ControllerBase
         var result = await _listQuery.HandleAsync(new ListLessonsQuery(
             page, pageSize, status, cefrLevel, skill, subskill, contextTag, focusTag,
             difficultyBand, search, resourceType, resourceId, manuallyReviewed), ct);
+        return Ok(result);
+    }
+
+    // GET api/admin/lessons/kpi-summary — 2026-09-04: the Lessons list page's KPI strip. Counts
+    // every non-archived Lesson regardless of the list's own current page/filters.
+    [HttpGet("kpi-summary")]
+    public async Task<IActionResult> KpiSummary(CancellationToken ct)
+    {
+        var result = await _kpiSummaryQuery.HandleAsync(ct);
         return Ok(result);
     }
 
@@ -178,6 +204,95 @@ public sealed class AdminLessonController : ControllerBase
             return Ok(result);
         }
         catch (LessonValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // GET api/admin/lessons/{id}/export  — 2026-09-03 "Export Lesson as JSON": every editable
+    // field of this Lesson in a round-trippable shape (see IAdminExportLessonQuery's doc comment).
+    [HttpGet("{id:guid}/export")]
+    public async Task<IActionResult> ExportLesson(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _exportLessonQuery.HandleAsync(new ExportLessonQuery(id), ct);
+            return Ok(result);
+        }
+        catch (LessonValidationException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/lessons/import  — 2026-09-03 "Import Lesson from JSON": a LessonId that still
+    // resolves to a real Lesson is updated in place; anything else creates a new one. The frontend
+    // shows an admin-confirmed before/after preview before calling this.
+    [HttpPost("import")]
+    public async Task<IActionResult> ImportLesson([FromBody] ImportLessonRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _importLessonHandler.HandleAsync(new ImportLessonCommand(
+                body.LessonId, body.Title, body.Body, body.Examples, body.CommonMistakes, body.Remember,
+                body.UsageNotes, body.CefrLevel, body.Skill, body.Subskill, body.ContextTags, body.FocusTags,
+                body.DifficultyBand, body.EstimatedMinutes, GetCurrentUserId()), ct);
+            return Ok(result);
+        }
+        catch (LessonValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    // GET api/admin/lessons/{id}/export-all  — 2026-09-03 "Export All": this Lesson plus every
+    // non-archived Exercise linked to it, in one file.
+    [HttpGet("{id:guid}/export-all")]
+    public async Task<IActionResult> ExportLessonAll(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _exportLessonAllQuery.HandleAsync(new ExportLessonAllQuery(id), ct);
+            return Ok(result);
+        }
+        catch (LessonValidationException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+    }
+
+    // POST api/admin/lessons/import-all  — 2026-09-03 "Import All": imports the Lesson (create-or-
+    // update, same as .../import), then batch-imports the Exercises against the resulting Lesson id
+    // (same as POST api/admin/exercises/import-batch). The frontend shows an admin-confirmed
+    // before/after preview — covering both the Lesson fields and each Exercise row — before this
+    // is ever called.
+    [HttpPost("import-all")]
+    public async Task<IActionResult> ImportLessonAll([FromBody] ImportLessonAllRequestBody body, CancellationToken ct)
+    {
+        try
+        {
+            var userId = GetCurrentUserId();
+            var result = await _importLessonAllHandler.HandleAsync(new ImportLessonAllCommand(
+                new ImportLessonCommand(
+                    body.Lesson.LessonId, body.Lesson.Title, body.Lesson.Body, body.Lesson.Examples,
+                    body.Lesson.CommonMistakes, body.Lesson.Remember, body.Lesson.UsageNotes,
+                    body.Lesson.CefrLevel, body.Lesson.Skill, body.Lesson.Subskill, body.Lesson.ContextTags,
+                    body.Lesson.FocusTags, body.Lesson.DifficultyBand, body.Lesson.EstimatedMinutes, userId),
+                body.Exercises.Select(i => new ImportExerciseBatchItemCommand(
+                    i.ExerciseId, i.Title, i.ActivityType, i.RendererType, i.Description, i.AuthoringSchemaJson,
+                    i.CefrLevel, i.Skill, i.Subskill, i.ContextTags, i.FocusTags, i.DifficultyBand, i.EstimatedMinutes)).ToList(),
+                userId), ct);
+            return Ok(result);
+        }
+        catch (LessonValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (ExerciseValidationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (ModuleValidationException ex)
         {
             return BadRequest(new { error = ex.Message });
         }
@@ -636,6 +751,21 @@ public sealed class AdminLessonController : ControllerBase
         string? UsageNotes = null, string? CefrLevel = null, string? Skill = null, string? Subskill = null,
         IReadOnlyList<string>? ContextTags = null, IReadOnlyList<string>? FocusTags = null,
         int? DifficultyBand = null, int? EstimatedMinutes = null
+    );
+
+    // 2026-09-03 — "Export/Import Lesson as JSON" and "Export/Import All" request bodies.
+    public sealed record ImportLessonRequestBody(
+        string Title, string Body, Guid? LessonId = null,
+        IReadOnlyList<string>? Examples = null, IReadOnlyList<string>? CommonMistakes = null,
+        IReadOnlyList<string>? Remember = null, string? UsageNotes = null,
+        string? CefrLevel = null, string? Skill = null, string? Subskill = null,
+        IReadOnlyList<string>? ContextTags = null, IReadOnlyList<string>? FocusTags = null,
+        int? DifficultyBand = null, int? EstimatedMinutes = null
+    );
+
+    public sealed record ImportLessonAllRequestBody(
+        ImportLessonRequestBody Lesson,
+        IReadOnlyList<AdminExerciseController.ImportExerciseBatchItemRequestBody> Exercises
     );
 
     public sealed record ApproveLessonRequestBody(string? Notes = null);

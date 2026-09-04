@@ -1553,3 +1553,46 @@
   overflow-wrap: break-word;
 }
 
+/* ── 2026-09-03 — reusable "gear menu" panel (sp-admin-dropdown's `menu` slot content), e.g. the
+   Lesson detail page's Actions menu. Deliberately its own small set of classes rather than reusing
+   sp-admin-profile-* (admin-app-layout.component.css) — those are that layout component's own
+   scoped styles, not something a routed feature page can depend on. ── */
+.sp-admin-menu-panel {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sp-admin-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--sp-admin-text-secondary, #4B4462);
+  background: none;
+  border: none;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-admin-menu-item:hover:not(:disabled) { background: var(--sp-admin-surface-subtle, #F6F4FB); }
+.sp-admin-menu-item:disabled { opacity: .5; cursor: not-allowed; }
+.sp-admin-menu-item--danger { color: var(--sp-admin-danger-ink, #DC2626); }
+.sp-admin-menu-divider {
+  height: 1px;
+  background: var(--sp-admin-border, #ECE9F5);
+  margin: 5px 2px;
+}
+.sp-admin-menu-label {
+  padding: 6px 10px 2px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--sp-admin-text-muted, #8B87A0);
+}
+

@@ -1,4 +1,5 @@
 using LinguaCoach.Application.AdminRepair;
+using LinguaCoach.Application.Exercises;
 
 namespace LinguaCoach.Application.Lessons;
 
@@ -77,6 +78,27 @@ public sealed record LessonListResult(IReadOnlyList<LessonDto> Items, int TotalC
 public interface IAdminLessonListQuery
 {
     Task<LessonListResult> HandleAsync(ListLessonsQuery query, CancellationToken ct = default);
+}
+
+// ── 2026-09-04 — KPI strip on the Lessons list page: "how many of each type, how many manually
+// reviewed" across every non-archived Lesson (independent of the current page's filters/pagination
+// — the list itself is paginated, so counting `items()` on the page would be misleading). `BySource`
+// answers "how many of each type" using SourceMode (Manual/GeneratedFromResources/Imported), the
+// closest thing a Lesson has to an Exercise's ActivityType. ─────────────────────────────────────
+public sealed record LessonSourceModeCountDto(string SourceMode, int Count);
+
+public sealed record LessonKpiSummaryDto(
+    int Total,
+    int Approved,
+    int PendingReview,
+    int Rejected,
+    int ManuallyReviewed,
+    IReadOnlyList<LessonSourceModeCountDto> BySourceMode
+);
+
+public interface IAdminLessonKpiSummaryQuery
+{
+    Task<LessonKpiSummaryDto> HandleAsync(CancellationToken ct = default);
 }
 
 public sealed record GetLessonQuery(Guid Id);
@@ -257,4 +279,105 @@ public interface ILessonContentQualityValidator
     /// tests, not blocking publication by itself (see the Step 13 admin-gate follow-up in the
     /// audit doc for wiring this into the publish path).</summary>
     Task<IReadOnlyList<LessonContentQualityIssue>> ValidateAllAsync(CancellationToken ct = default);
+}
+
+// ── 2026-09-03 — "Export/Import Lesson as JSON" and the combined "Export/Import All" (Lesson +
+// its linked Exercises in one file), at the Lesson detail page's gear menu. Mirrors the
+// Exercises export/import pair (ExerciseExportItemDto/IAdminExportLessonExercisesQuery/
+// IAdminImportExercisesBatchHandler) already built for the "Linked Exercises" card: export
+// externalizes every editable field in a round-trippable shape, import is create-or-update-by-id
+// (an id that still resolves to a real Lesson is updated in place; anything else is created
+// fresh), and the admin always confirms a before/after preview before an import call is made —
+// see docs/backlog/2026-09-03-lesson-actions-gear-menu-export-import-plan.md. ──────────────────
+
+public sealed record LessonExportJson(
+    int FormatVersion,
+    Guid LessonId,
+    DateTimeOffset ExportedAtUtc,
+    string Title,
+    string Body,
+    IReadOnlyList<string> Examples,
+    IReadOnlyList<string> CommonMistakes,
+    IReadOnlyList<string> Remember,
+    string? UsageNotes,
+    string? CefrLevel,
+    string? Skill,
+    string? Subskill,
+    IReadOnlyList<string> ContextTags,
+    IReadOnlyList<string> FocusTags,
+    int? DifficultyBand,
+    int? EstimatedMinutes
+);
+
+public sealed record ExportLessonQuery(Guid LessonId);
+
+public interface IAdminExportLessonQuery
+{
+    Task<LessonExportJson> HandleAsync(ExportLessonQuery query, CancellationToken ct = default);
+}
+
+/// <summary>One import call. <see cref="LessonId"/> null/not-found ⇒ create a new Lesson;
+/// found ⇒ update that Lesson in place (same field set/derivation as
+/// <see cref="IAdminUpdateLessonHandler"/>) — never touches its Links, ReviewStatus, or any
+/// linked Exercises.</summary>
+public sealed record ImportLessonCommand(
+    Guid? LessonId,
+    string Title,
+    string Body,
+    IReadOnlyList<string>? Examples,
+    IReadOnlyList<string>? CommonMistakes,
+    IReadOnlyList<string>? Remember,
+    string? UsageNotes,
+    string? CefrLevel,
+    string? Skill,
+    string? Subskill,
+    IReadOnlyList<string>? ContextTags,
+    IReadOnlyList<string>? FocusTags,
+    int? DifficultyBand,
+    int? EstimatedMinutes,
+    Guid? CreatedByUserId
+);
+
+public sealed record ImportLessonResult(LessonDto Lesson, string Action);
+
+public interface IAdminImportLessonHandler
+{
+    Task<ImportLessonResult> HandleAsync(ImportLessonCommand command, CancellationToken ct = default);
+}
+
+/// <summary>"Export All" — one file carrying both the Lesson and every non-archived Exercise
+/// linked to it (same per-Exercise shape as <see cref="LessonExercisesExportResult"/>).</summary>
+public sealed record LessonWithExercisesExportJson(
+    int FormatVersion,
+    LessonExportJson Lesson,
+    IReadOnlyList<ExerciseExportItemDto> Exercises
+);
+
+public sealed record ExportLessonAllQuery(Guid LessonId);
+
+public interface IAdminExportLessonAllQuery
+{
+    Task<LessonWithExercisesExportJson> HandleAsync(ExportLessonAllQuery query, CancellationToken ct = default);
+}
+
+/// <summary>"Import All" — imports the Lesson first (create-or-update, same as
+/// <see cref="IAdminImportLessonHandler"/>), then batch-imports <see cref="Exercises"/> against
+/// the resulting Lesson id (same as <see cref="IAdminImportExercisesBatchHandler"/>). These are
+/// two sequential persisted steps, not one atomic transaction — if the Lesson step succeeds and
+/// the Exercises step then fails, the Lesson is left created/updated with no Exercises imported;
+/// the admin can re-run "Import All" (or "Import Exercises" alone) against that same Lesson.</summary>
+public sealed record ImportLessonAllCommand(
+    ImportLessonCommand Lesson,
+    IReadOnlyList<ImportExerciseBatchItemCommand> Exercises,
+    Guid? CreatedByUserId
+);
+
+public sealed record ImportLessonAllResult(
+    ImportLessonResult LessonResult,
+    ImportExercisesBatchResult? ExercisesResult
+);
+
+public interface IAdminImportLessonAllHandler
+{
+    Task<ImportLessonAllResult> HandleAsync(ImportLessonAllCommand command, CancellationToken ct = default);
 }

@@ -20,6 +20,13 @@ import {
   LessonLinkedExerciseDto,
   TargetSoundDto,
   LessonPronunciationVideoDto,
+  LessonJsonExportResponse,
+  ImportLessonRequestBody,
+  ImportLessonResult,
+  LessonWithExercisesExportResponse,
+  ImportLessonAllRequestBody,
+  ImportLessonAllResult,
+  LessonKpiSummaryDto,
 } from '../models/admin-lesson.models';
 import { DiagnosticIssue, IssuesSummary, BulkRepairResult, RepairableItemSummary } from '../models/admin-repair.models';
 import { SpAdminRichTextMediaMeta } from '../models/generated-media.models';
@@ -48,6 +55,12 @@ export class AdminLessonService {
     if (resourceId) params = params.set('resourceId', resourceId);
     if (manuallyReviewed !== undefined && manuallyReviewed !== null) params = params.set('manuallyReviewed', manuallyReviewed);
     return this.http.get<LessonListResult>(this.base, { params });
+  }
+
+  // 2026-09-04 — Lessons list page KPI strip. Counts every non-archived Lesson regardless of the
+  // list's own current page/filters.
+  kpiSummary(): Observable<LessonKpiSummaryDto> {
+    return this.http.get<LessonKpiSummaryDto>(`${this.base}/kpi-summary`);
   }
 
   get(id: string): Observable<LessonDto> {
@@ -199,6 +212,33 @@ export class AdminLessonService {
    *  Usage Notes, Examples, Common Mistakes) or as the cover image. `meta.sourceText` is required
    *  server-side — it's what registers the upload as a Media Library asset (see
    *  `RegisterUploadedAssetRequest`), same as an AI generation's prompt. */
+  // ── 2026-09-03 — Lesson detail page gear menu: "Export Lesson as JSON"/"Import Lesson"/
+  // "Export All"/"Import All" — persist-on-confirm, distinct from the edit page's client-only
+  // Export/Import JSON (which only populates form fields). ────────────────────────────────────
+
+  /** "Export Lesson as JSON" — every editable field of this Lesson in a round-trippable shape. */
+  exportLesson(id: string): Observable<LessonJsonExportResponse> {
+    return this.http.get<LessonJsonExportResponse>(`${this.base}/${id}/export`);
+  }
+
+  /** "Import Lesson from JSON" — a lessonId that still resolves to a real Lesson is updated in
+   *  place; anything else creates a new one. The frontend always shows an admin-confirmed
+   *  before/after preview before calling this. */
+  importLesson(body: ImportLessonRequestBody): Observable<ImportLessonResult> {
+    return this.http.post<ImportLessonResult>(`${this.base}/import`, body);
+  }
+
+  /** "Export All" — this Lesson plus every non-archived Exercise linked to it, in one file. */
+  exportLessonAll(id: string): Observable<LessonWithExercisesExportResponse> {
+    return this.http.get<LessonWithExercisesExportResponse>(`${this.base}/${id}/export-all`);
+  }
+
+  /** "Import All" — imports the Lesson (create-or-update, same as importLesson() above), then
+   *  batch-imports the Exercises against the resulting Lesson id. */
+  importLessonAll(body: ImportLessonAllRequestBody): Observable<ImportLessonAllResult> {
+    return this.http.post<ImportLessonAllResult>(`${this.base}/import-all`, body);
+  }
+
   uploadMedia(file: File, meta: SpAdminRichTextMediaMeta): Observable<LessonMediaUploadResult> {
     const form = new FormData();
     form.append('file', file, file.name);

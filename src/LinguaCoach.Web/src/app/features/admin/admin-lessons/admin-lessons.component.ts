@@ -12,6 +12,7 @@ import {
   LessonDto,
   LESSON_REVIEW_STATUSES,
   LessonAiReviewFinding,
+  LessonKpiSummaryDto,
 } from '../../../core/models/admin-lesson.models';
 import { RESOURCE_BANK_CEFR_LEVELS, CURRICULUM_SKILLS } from '../../../core/models/admin-resource-import.models';
 import { IssuesSummary } from '../../../core/models/admin-repair.models';
@@ -19,9 +20,14 @@ import {
   SpAdminAlertComponent,
   SpAdminBadgeComponent,
   SpAdminButtonComponent,
+  SpAdminCardComponent,
+  SpAdminDistributionBreakdownComponent,
+  SpAdminDistributionItem,
+  SpAdminDistributionTone,
   SpAdminEmptyStateComponent,
   SpAdminErrorStateComponent,
   SpAdminFormFieldComponent,
+  SpAdminKpiCardComponent,
   SpAdminLoadingStateComponent,
   SpAdminModalComponent,
   SpAdminPageBodyComponent,
@@ -67,9 +73,12 @@ function normalizeAiReviewFinding(raw: Record<string, unknown>): LessonAiReviewF
     SpAdminAlertComponent,
     SpAdminBadgeComponent,
     SpAdminButtonComponent,
+    SpAdminCardComponent,
+    SpAdminDistributionBreakdownComponent,
     SpAdminEmptyStateComponent,
     SpAdminErrorStateComponent,
     SpAdminFormFieldComponent,
+    SpAdminKpiCardComponent,
     SpAdminLoadingStateComponent,
     SpAdminModalComponent,
     SpAdminPageBodyComponent,
@@ -209,6 +218,39 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
   readonly totalAuditIssueCount = computed(() =>
     (this.issuesSummary()?.itemsWithIssues ?? 0) + this.contentQualityIssueCount());
 
+  // ── 2026-09-04 — KPI strip at the top of the list: total/approved/pending/manually-reviewed
+  // across every non-archived Lesson (not just the current page — see AdminLessonService.kpiSummary
+  // doc comment), plus a "how many of each type" breakdown by SourceMode. ───────────────────────
+  kpiSummary = signal<LessonKpiSummaryDto | null>(null);
+
+  private static readonly SOURCE_MODE_LABELS: Record<string, string> = {
+    Manual: 'Manual',
+    GeneratedFromResources: 'Generated',
+    Imported: 'Imported',
+  };
+  private static readonly BREAKDOWN_TONES: SpAdminDistributionTone[] =
+    ['indigo', 'teal', 'violet', 'amber', 'green', 'orange', 'slate', 'red'];
+
+  sourceModeBreakdownItems = computed<SpAdminDistributionItem[]>(() => {
+    const summary = this.kpiSummary();
+    if (!summary) return [];
+    return [...summary.bySourceMode]
+      .sort((a, b) => b.count - a.count)
+      .map((row, i) => ({
+        key: row.sourceMode,
+        label: AdminLessonsComponent.SOURCE_MODE_LABELS[row.sourceMode] ?? row.sourceMode,
+        value: row.count,
+        tone: AdminLessonsComponent.BREAKDOWN_TONES[i % AdminLessonsComponent.BREAKDOWN_TONES.length],
+      }));
+  });
+
+  loadKpiSummary(): void {
+    this.lessonSvc.kpiSummary().subscribe({
+      next: summary => this.kpiSummary.set(summary),
+      error: () => this.kpiSummary.set(null),
+    });
+  }
+
   constructor(
     private lessonSvc: AdminLessonService,
     private exerciseSvc: AdminExerciseService,
@@ -259,6 +301,7 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
     this.loadAll();
     this.loadIssuesSummary();
     this.loadContentQualityIssueCount();
+    this.loadKpiSummary();
   }
 
   loadIssuesSummary(): void {
@@ -358,7 +401,7 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
 
   private deleteItem(item: LessonDto): void {
     this.lessonSvc.archive([item.id]).subscribe({
-      next: () => { this.actionSuccess.set(`"${item.title}" deleted.`); this.loadAll(); },
+      next: () => { this.actionSuccess.set(`"${item.title}" deleted.`); this.loadAll(); this.loadKpiSummary(); },
       error: err => { this.actionError.set(err.error?.error ?? 'Could not delete this Lesson.'); },
     });
   }
@@ -407,6 +450,7 @@ export class AdminLessonsComponent implements OnInit, OnDestroy {
         (failed > 0 ? ` — ${failed} failed: ${results.filter(r => !r.success).map(r => r.title + ' (' + r.error + ')').join('; ')}` : '.'));
       this.selectedIds.set(new Set());
       this.loadAll();
+      this.loadKpiSummary();
     });
   }
 
