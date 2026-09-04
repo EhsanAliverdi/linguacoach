@@ -144,6 +144,12 @@ export class FormioRendererComponent implements OnChanges, OnDestroy {
         n = component.numberBlanks(n);
         return;
       }
+      // A reorder datagrid (reorder_words/reorder_paragraphs) is one question as a whole —
+      // isNumberableQuestion() already counts the datagrid itself. Its row cells are plain
+      // textfield/textarea components under the hood (so they'd otherwise match TEXT_TYPES and
+      // get their own numbers too, one per word/paragraph). Skip anything nested inside a
+      // datagrid; only the datagrid's own top-level number should show.
+      if (this.isInsideDatagrid(component)) return;
       if (!isNumberableQuestion(component?.component)) return;
       const el: HTMLElement | undefined = component.element;
       if (!el) return;
@@ -157,6 +163,17 @@ export class FormioRendererComponent implements OnChanges, OnDestroy {
       }
       badge.textContent = String(n);
     });
+  }
+
+  /** Walks up a Form.io component instance's `.parent` chain to check whether it lives inside a
+   *  datagrid (used to exclude reorder-datagrid row cells from top-level question numbering). */
+  private isInsideDatagrid(component: any): boolean {
+    let parent = component?.parent;
+    while (parent) {
+      if (parent?.component?.type === 'datagrid') return true;
+      parent = parent.parent;
+    }
+    return false;
   }
 
   private destroyForm(): void {

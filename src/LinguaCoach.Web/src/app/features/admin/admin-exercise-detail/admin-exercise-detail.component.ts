@@ -110,6 +110,12 @@ function parseFormComponents(schemaJson: string | null | undefined): Map<string,
         }
       }
     }
+    // A reorder datagrid's own `components` are its row-cell templates (e.g. the hidden itemId
+    // + disabled textfield/textarea reorder_words/reorder_paragraphs use), not sibling questions
+    // — the datagrid itself was already counted as one question above. Recursing into them here
+    // matched textfield/textarea against isNumberableQuestion and numbered every word/paragraph
+    // cell too. Skip descending into a datagrid entirely.
+    if (component.type === 'datagrid') return;
     for (const prop of containerProps) {
       const arr = component[prop];
       if (!Array.isArray(arr)) continue;

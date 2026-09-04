@@ -1235,6 +1235,35 @@ li.active .wizard-page-label,
     bg-indigo-100 text-[10px] font-semibold text-indigo-700 leading-none;
 }
 
+/* ── reorder_words (2026-09-04) — Form.io's stock datagrid renders every row as its own <tr>,
+   stacked one per line. That's correct for reorder_paragraphs (each row IS a paragraph, meant to
+   read as its own block) but wrong for reorder_words: a sentence's words need to sit in one
+   horizontal, wrapping line like real text, not a vertical word-per-line list. Distinguish the
+   two by their row's field type — words use a disabled `textfield`, paragraphs a `textarea` — so
+   only word-datagrids get flipped to a wrapping row of draggable word chips. */
+.formio-component-datagrid:has(.formio-component-textfield):not(:has(.formio-component-textarea))
+  table.datagrid-table {
+  @apply block border-0;
+}
+.formio-component-datagrid:has(.formio-component-textfield):not(:has(.formio-component-textarea))
+  table.datagrid-table > tbody {
+  @apply flex flex-wrap gap-2;
+}
+.formio-component-datagrid:has(.formio-component-textfield):not(:has(.formio-component-textarea))
+  table.datagrid-table > tbody > tr {
+  @apply flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 shadow-sm cursor-grab;
+}
+.formio-component-datagrid:has(.formio-component-textfield):not(:has(.formio-component-textarea))
+  table.datagrid-table > tbody > tr > td {
+  @apply border-0 p-0;
+}
+.formio-component-datagrid:has(.formio-component-textfield):not(:has(.formio-component-textarea))
+  table.datagrid-table > tbody > tr .formio-component-textfield input.form-control {
+  @apply cursor-grab border-0 bg-transparent p-0 text-center font-medium text-slate-800 shadow-none;
+  width: fit-content;
+  min-width: 2ch;
+}
+
 /* ── Phase E3 — resource candidate rendered preview: student-visible vs admin-only panels ───
    Visually/structurally distinct per spec — a colored left border + tinted background per panel,
    not just two unlabeled blocks of similar-looking text. */
