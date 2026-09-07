@@ -408,15 +408,15 @@ public sealed class LessonPronunciationSoundServiceTests : IDisposable
         {
             var mediaType = Enum.Parse<GeneratedMediaType>(request.MediaType, ignoreCase: true);
             var asset = new GeneratedMediaAsset(
-                mediaType, request.SourceText, request.StorageKey, request.ContentType,
-                "Manual Upload", model: null, voice: null, durationMs: null);
+                mediaType, sourceText: null, request.StorageKey, request.ContentType,
+                "Manual Upload", model: null, voice: null, durationMs: null, description: request.Description);
             asset.MarkAttached();
             db.GeneratedMediaAssets.Add(asset);
             await db.SaveChangesAsync(ct);
             return new GeneratedMediaAssetDto(
-                asset.Id, request.MediaType, request.SourceText, request.Tags ?? [],
+                asset.Id, request.MediaType, asset.SourceText, request.Tags ?? [],
                 $"/api/lesson-media/{request.StorageKey}", request.ContentType, "Manual Upload", null, null, null,
-                "Attached", DateTime.UtcNow);
+                "Attached", DateTime.UtcNow, Description: asset.Description);
         }
 
         public async Task<GeneratedMediaAssetDto?> ReplaceFileAsync(Guid id, Stream fileStream, string contentType, CancellationToken ct = default)

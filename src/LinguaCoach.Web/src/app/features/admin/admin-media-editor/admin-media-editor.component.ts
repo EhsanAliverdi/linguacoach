@@ -70,6 +70,7 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
   // Properties panel
   content = '';
   sourceText = '';
+  description = '';
   tagsDraft = '';
   savingProperties = signal(false);
   propertiesError = signal('');
@@ -170,9 +171,10 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
   private applyAsset(asset: GeneratedMediaAssetDto): void {
     this.asset.set(asset);
     this.content = asset.content ?? '';
-    this.sourceText = asset.sourceText;
+    this.sourceText = asset.sourceText ?? '';
+    this.description = asset.description ?? '';
     this.tagsDraft = asset.tags.join(', ');
-    this.regeneratePrompt = asset.sourceText;
+    this.regeneratePrompt = asset.sourceText ?? '';
     this.regeneratePreviewUrl.set(null);
     // Replace/regenerate keep the same URL by design (that's what stops Lesson embeds from
     // breaking), so the browser has no other signal that the underlying bytes changed — bust its
@@ -200,15 +202,20 @@ export class AdminMediaEditorComponent implements OnInit, OnDestroy {
 
   // ── Properties (Content / Prompt / Tags) ──────────────────────────────────────────
   saveProperties(): void {
-    if (!this.sourceText.trim()) {
-      this.propertiesError.set('Prompt / script text is required.');
+    if (!this.sourceText.trim() && !this.description.trim()) {
+      this.propertiesError.set('A prompt or a description is required.');
       return;
     }
     this.savingProperties.set(true);
     this.propertiesError.set('');
     this.propertiesSaved.set(false);
     const tags = this.tagsDraft.split(',').map(t => t.trim()).filter(t => t.length > 0);
-    this.mediaSvc.update(this.id, { sourceText: this.sourceText.trim(), tags, content: this.content.trim() || null }).subscribe({
+    this.mediaSvc.update(this.id, {
+      sourceText: this.sourceText.trim() || null,
+      tags,
+      content: this.content.trim() || null,
+      description: this.description.trim() || null,
+    }).subscribe({
       next: asset => {
         this.applyAsset(asset);
         this.savingProperties.set(false);

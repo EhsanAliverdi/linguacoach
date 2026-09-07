@@ -184,7 +184,7 @@ export class AdminLessonEditComponent implements OnInit {
   // media editor exactly as if it had resolved on the first try.
   registerExistingOpen = signal(false);
   registerExistingSrc = signal<string | null>(null);
-  registerExistingSourceText = '';
+  registerExistingDescription = '';
   registerExistingTags = '';
   registerExistingContent = '';
   registeringExisting = signal(false);
@@ -238,7 +238,7 @@ export class AdminLessonEditComponent implements OnInit {
   openRegisterExisting(src: string, kind: 'image' | 'audio' = 'image'): void {
     this.registerExistingKind = kind;
     this.registerExistingSrc.set(src);
-    this.registerExistingSourceText = '';
+    this.registerExistingDescription = '';
     this.registerExistingTags = '';
     this.registerExistingContent = '';
     this.registerExistingError.set('');
@@ -252,14 +252,14 @@ export class AdminLessonEditComponent implements OnInit {
 
   submitRegisterExisting(): void {
     const src = this.registerExistingSrc();
-    const sourceText = this.registerExistingSourceText.trim();
-    if (!src || !sourceText) return;
+    const description = this.registerExistingDescription.trim();
+    if (!src || !description) return;
 
     const tags = this.registerExistingTags.split(',').map(t => t.trim()).filter(t => t.length > 0);
     this.registeringExisting.set(true);
     this.registerExistingError.set('');
     this.mediaSvc.registerExisting(src, {
-      sourceText,
+      description,
       tags: tags.length > 0 ? tags : undefined,
       content: this.registerExistingContent.trim() || undefined,
     }).subscribe({

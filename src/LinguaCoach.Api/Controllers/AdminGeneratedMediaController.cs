@@ -30,7 +30,7 @@ public sealed class AdminGeneratedMediaController : ControllerBase
             var result = await _mediaService.GenerateAsync(
                 new GenerateMediaRequest(
                     body.MediaType, body.SourceText, body.Tags, body.Voice, body.TargetLanguageCode,
-                    body.Content, body.PromptMode),
+                    body.Content, body.PromptMode, body.Description),
                 GetCurrentUserId(), ct);
             return Ok(result);
         }
@@ -92,7 +92,7 @@ public sealed class AdminGeneratedMediaController : ControllerBase
         try
         {
             var result = await _mediaService.RegisterExistingByUrlAsync(
-                body.Url, body.SourceText, body.Tags, body.Content, GetCurrentUserId(), ct);
+                body.Url, body.Description, body.Tags, body.Content, GetCurrentUserId(), ct);
             return Ok(result);
         }
         catch (GeneratedMediaGenerationException ex)
@@ -105,7 +105,8 @@ public sealed class AdminGeneratedMediaController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateMetadata(Guid id, [FromBody] UpdateMediaAssetRequestBody body, CancellationToken ct)
     {
-        var result = await _mediaService.UpdateMetadataAsync(id, new UpdateMediaAssetRequest(body.SourceText, body.Tags, body.Content), ct);
+        var result = await _mediaService.UpdateMetadataAsync(
+            id, new UpdateMediaAssetRequest(body.SourceText, body.Tags, body.Content, body.Description), ct);
         return result is null ? NotFound() : Ok(result);
     }
 
@@ -168,7 +169,7 @@ public sealed class AdminGeneratedMediaController : ControllerBase
         try
         {
             var result = await _mediaService.RegenerateConfirmAsync(
-                id, new RegenerateConfirmRequest(body.DataUrl, body.SourceText, body.Tags, body.Content), ct);
+                id, new RegenerateConfirmRequest(body.DataUrl, body.SourceText, body.Tags, body.Content, body.Description), ct);
             return result is null ? NotFound() : Ok(result);
         }
         catch (GeneratedMediaGenerationException ex)
@@ -214,18 +215,19 @@ public sealed class AdminGeneratedMediaController : ControllerBase
     public sealed record GenerateMediaRequestBody(
         string MediaType, string SourceText, IReadOnlyList<string>? Tags = null,
         string? Voice = null, string? TargetLanguageCode = null, string? Content = null,
-        bool PromptMode = false);
+        bool PromptMode = false, string? Description = null);
 
     public sealed record UpdateMediaAssetRequestBody(
-        string SourceText, IReadOnlyList<string>? Tags = null, string? Content = null);
+        string? SourceText, IReadOnlyList<string>? Tags = null, string? Content = null, string? Description = null);
 
     public sealed record RegisterExistingRequestBody(
-        string Url, string SourceText, IReadOnlyList<string>? Tags = null, string? Content = null);
+        string Url, string Description, IReadOnlyList<string>? Tags = null, string? Content = null);
 
     public sealed record RegeneratePreviewRequestBody(string SourceText);
 
     public sealed record RegenerateConfirmRequestBody(
-        string DataUrl, string SourceText, IReadOnlyList<string>? Tags = null, string? Content = null);
+        string DataUrl, string SourceText, IReadOnlyList<string>? Tags = null, string? Content = null,
+        string? Description = null);
 
     public sealed record ImageEditChatTurnBody(string Role, string Text);
 

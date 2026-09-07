@@ -54,6 +54,14 @@ import { SpAdminAudioEditorComponent } from '../audio-editor/sp-admin-audio-edit
           <sp-admin-textarea [(ngModel)]="sourceText" [rows]="promptMode ? 12 : 4" [disabled]="generating" />
         </sp-admin-form-field>
 
+        <sp-admin-form-field label="Description" hint="What this asset is/depicts, for the Media Library — distinct from the prompt above. Optional; can be filled in later.">
+          <sp-admin-textarea [(ngModel)]="description" [rows]="2" [disabled]="generating" />
+        </sp-admin-form-field>
+
+        <sp-admin-form-field label="Content / transcript" [hint]="contentHint">
+          <sp-admin-textarea [(ngModel)]="content" [rows]="2" [disabled]="generating" />
+        </sp-admin-form-field>
+
         @if (mediaType === 'Audio') {
           <sp-admin-form-field label="Voice" hint="Leave blank to use the configured default voice.">
             <sp-admin-input [(ngModel)]="voice" [disabled]="generating" />
@@ -122,6 +130,8 @@ export class SpAdminGenerateMediaModalComponent {
   @Output() closed = new EventEmitter<void>();
 
   sourceText = '';
+  description = '';
+  content = '';
   voice = '';
   tagsDraft = '';
   promptMode = false;
@@ -174,6 +184,11 @@ export class SpAdminGenerateMediaModalComponent {
     return 'The exact text to read aloud.';
   }
 
+  get contentHint(): string {
+    if (this.mediaType === 'Audio') return 'The full transcript, if different from the prompt above. Optional — defaults to the prompt for a plain read-aloud.';
+    return 'What the file actually shows/says — an AI image can\'t be trusted to render this accurately itself. Optional.';
+  }
+
   private parseTags(): string[] {
     return this.tagsDraft.split(',').map(t => t.trim()).filter(t => t.length > 0);
   }
@@ -188,6 +203,8 @@ export class SpAdminGenerateMediaModalComponent {
       tags: this.parseTags(),
       voice: this.mediaType === 'Audio' ? (this.voice.trim() || null) : null,
       promptMode: this.mediaType === 'Audio' ? this.promptMode : false,
+      description: this.description.trim() || null,
+      content: this.content.trim() || null,
     }).subscribe({
       next: result => {
         this.generating = false;
@@ -221,6 +238,8 @@ export class SpAdminGenerateMediaModalComponent {
 
   private reset(): void {
     this.sourceText = '';
+    this.description = '';
+    this.content = '';
     this.voice = '';
     this.tagsDraft = '';
     this.promptMode = false;

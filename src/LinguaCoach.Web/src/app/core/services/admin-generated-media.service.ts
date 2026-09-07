@@ -81,7 +81,7 @@ export class AdminGeneratedMediaService {
    *  asset rather than creating a duplicate. */
   registerExisting(url: string, meta: SpAdminRichTextMediaMeta): Observable<GeneratedMediaAssetDto> {
     return this.http.post<GeneratedMediaAssetDto>(`${this.base}/register-existing`, {
-      url, sourceText: meta.sourceText, tags: meta.tags, content: meta.content,
+      url, description: meta.description, tags: meta.tags, content: meta.content,
     });
   }
 }

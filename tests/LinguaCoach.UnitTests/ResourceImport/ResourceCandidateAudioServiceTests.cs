@@ -99,7 +99,8 @@ public sealed class ResourceCandidateAudioServiceTests : IDisposable
         _mediaAssetService.RegisteredRequests.Should().ContainSingle();
         var registered = _mediaAssetService.RegisteredRequests[0];
         registered.MediaType.Should().Be("Audio");
-        registered.SourceText.Should().Be(candidate.CanonicalText);
+        registered.Description.Should().Be(candidate.CanonicalText);
+        registered.Content.Should().Be(candidate.CanonicalText);
         registered.StorageKey.Should().Be(result.StorageKey);
         registered.ContentType.Should().Be("audio/mpeg");
     }
@@ -204,9 +205,9 @@ public sealed class ResourceCandidateAudioServiceTests : IDisposable
         {
             RegisteredRequests.Add(request);
             return Task.FromResult(new GeneratedMediaAssetDto(
-                Guid.NewGuid(), request.MediaType, request.SourceText, request.Tags ?? [],
+                Guid.NewGuid(), request.MediaType, null, request.Tags ?? [],
                 $"/api/lesson-media/{request.StorageKey}", request.ContentType, "Manual Upload", null, null, null,
-                "Attached", DateTime.UtcNow));
+                "Attached", DateTime.UtcNow, Description: request.Description));
         }
 
         public Task<GeneratedMediaAssetDto> GenerateAsync(GenerateMediaRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotSupportedException();

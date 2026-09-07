@@ -252,8 +252,8 @@
                  (closed)="cancelRegisterExisting()">
   @if (registerExistingError()) { <sp-admin-alert variant="error">{{ registerExistingError() }}</sp-admin-alert> }
   <div class="sp-admin-form-stack">
-    <sp-admin-form-field label="Description / prompt" [required]="true" hint="Describe what this file shows/says.">
-      <sp-admin-textarea [(ngModel)]="registerExistingSourceText" [rows]="3" />
+    <sp-admin-form-field label="Description" [required]="true" hint="Describe what this file shows/says.">
+      <sp-admin-textarea [(ngModel)]="registerExistingDescription" [rows]="3" />
     </sp-admin-form-field>
     <sp-admin-form-field label="Content / transcript" hint="What the file actually says or depicts, if different from the description above. Optional.">
       <sp-admin-textarea [(ngModel)]="registerExistingContent" [rows]="2" />
@@ -264,7 +264,7 @@
   </div>
   <div slot="footer">
     <sp-admin-button variant="neutral" appearance="outline" (clicked)="cancelRegisterExisting()">Cancel</sp-admin-button>
-    <sp-admin-button variant="primary" [disabled]="!registerExistingSourceText.trim() || registeringExisting()" (clicked)="submitRegisterExisting()">
+    <sp-admin-button variant="primary" [disabled]="!registerExistingDescription.trim() || registeringExisting()" (clicked)="submitRegisterExisting()">
       {{ registeringExisting() ? 'Registering…' : 'Register and open editor' }}
     </sp-admin-button>
   </div>

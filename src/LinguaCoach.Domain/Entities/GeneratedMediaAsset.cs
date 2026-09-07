@@ -13,7 +13,11 @@ namespace LinguaCoach.Domain.Entities;
 public sealed class GeneratedMediaAsset : BaseEntity
 {
     public GeneratedMediaType MediaType { get; private set; }
-    public string SourceText { get; private set; } = string.Empty;
+
+    /// <summary>The AI generation prompt/script this asset was produced from. Null for manual
+    /// uploads (see <see cref="Description"/> instead) — there's no prompt to record when nothing
+    /// was generated. Labeled "Prompt" in the admin UI.</summary>
+    public string? SourceText { get; private set; }
 
     /// <summary>What the generated file actually contains, authored/verified independently of
     /// <see cref="SourceText"/> (the generation prompt/script) — e.g. the audio's full transcript,
@@ -21,8 +25,18 @@ public sealed class GeneratedMediaAsset : BaseEntity
     /// cannot be trusted to accurately render embedded text/counts/order (confirmed:
     /// misspelled/garbled labels, wrong item counts), so this is the one field a reviewer or
     /// student can rely on for "what is this actually showing/saying" — never derived from the
-    /// generated file itself. Nullable: older rows predate this field.</summary>
+    /// generated file itself. Nullable: older rows predate this field. Labeled "Content /
+    /// transcript" in the admin UI.</summary>
     public string? Content { get; private set; }
+
+    /// <summary>Human-authored description of what this asset is/depicts, independent of both
+    /// <see cref="SourceText"/> (the generation prompt, if any) and <see cref="Content"/> (the
+    /// verbatim transcript/exact contents). The one field every asset can have regardless of
+    /// provenance — an AI-generated asset already has a prompt, but a manual upload has neither a
+    /// prompt nor necessarily a transcript, so this is what makes it findable/reviewable either
+    /// way. 2026-09-04: split out from <see cref="SourceText"/>, which manual uploads used to
+    /// overload as "description" since they have no real prompt.</summary>
+    public string? Description { get; private set; }
 
     /// <summary>JSON array of tag strings.</summary>
     public string TagsJson { get; private set; } = "[]";
@@ -57,7 +71,7 @@ public sealed class GeneratedMediaAsset : BaseEntity
 
     public GeneratedMediaAsset(
         GeneratedMediaType mediaType,
-        string sourceText,
+        string? sourceText,
         string storageKey,
         string contentType,
         string provider,
@@ -67,10 +81,9 @@ public sealed class GeneratedMediaAsset : BaseEntity
         string tagsJson = "[]",
         Guid? createdByUserId = null,
         string? content = null,
-        bool promptMode = false)
+        bool promptMode = false,
+        string? description = null)
     {
-        if (string.IsNullOrWhiteSpace(sourceText))
-            throw new ArgumentException("Source text is required.", nameof(sourceText));
         if (string.IsNullOrWhiteSpace(storageKey))
             throw new ArgumentException("Storage key is required.", nameof(storageKey));
         if (string.IsNullOrWhiteSpace(contentType))
@@ -79,7 +92,7 @@ public sealed class GeneratedMediaAsset : BaseEntity
             throw new ArgumentException("Provider is required.", nameof(provider));
 
         MediaType = mediaType;
-        SourceText = sourceText.Trim();
+        SourceText = string.IsNullOrWhiteSpace(sourceText) ? null : sourceText.Trim();
         StorageKey = storageKey.Trim();
         ContentType = contentType.Trim();
         Provider = provider.Trim();
@@ -89,6 +102,7 @@ public sealed class GeneratedMediaAsset : BaseEntity
         TagsJson = string.IsNullOrWhiteSpace(tagsJson) ? "[]" : tagsJson;
         CreatedByUserId = createdByUserId;
         Content = string.IsNullOrWhiteSpace(content) ? null : content.Trim();
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         PromptMode = promptMode;
         Status = GeneratedMediaStatus.Generated;
         UpdatedAtUtc = DateTime.UtcNow;
@@ -104,17 +118,15 @@ public sealed class GeneratedMediaAsset : BaseEntity
         UpdatedAtUtc = DateTime.UtcNow;
     }
 
-    /// <summary>Updates editable metadata (prompt/script text, content description, and tags) —
-    /// never the generated file itself. Regenerating content is a separate <c>GenerateAsync</c>
-    /// call.</summary>
-    public void UpdateMetadata(string sourceText, string tagsJson, string? content = null)
+    /// <summary>Updates editable metadata (prompt/script text, content/transcript, description,
+    /// and tags) — never the generated file itself. Regenerating content is a separate
+    /// <c>GenerateAsync</c> call.</summary>
+    public void UpdateMetadata(string? sourceText, string tagsJson, string? content = null, string? description = null)
     {
-        if (string.IsNullOrWhiteSpace(sourceText))
-            throw new ArgumentException("Source text is required.", nameof(sourceText));
-
-        SourceText = sourceText.Trim();
+        SourceText = string.IsNullOrWhiteSpace(sourceText) ? null : sourceText.Trim();
         TagsJson = string.IsNullOrWhiteSpace(tagsJson) ? "[]" : tagsJson;
         Content = string.IsNullOrWhiteSpace(content) ? null : content.Trim();
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
         UpdatedAtUtc = DateTime.UtcNow;
     }
 

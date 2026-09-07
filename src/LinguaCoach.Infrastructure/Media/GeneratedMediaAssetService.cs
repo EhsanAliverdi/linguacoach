@@ -116,7 +116,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
             // Prompt mode's SourceText is a generation brief, not a transcript — Content still
             // needs to be authored separately (or left null) rather than defaulted to the brief.
             content: request.Content ?? (request.PromptMode ? null : request.SourceText),
-            promptMode: request.PromptMode);
+            promptMode: request.PromptMode, description: request.Description);
     }
 
     private async Task<GeneratedMediaAsset> GenerateImageAsync(
@@ -133,7 +133,8 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         return new GeneratedMediaAsset(
             GeneratedMediaType.Image, request.SourceText, storageKey, generated.ContentType,
             generated.Provider, generated.Model, voice: null, durationMs: null,
-            ToTagsJson(request.Tags), createdByUserId, content: request.Content);
+            ToTagsJson(request.Tags), createdByUserId, content: request.Content,
+            description: request.Description);
     }
 
     private async Task<GeneratedMediaAsset> GenerateVideoAsync(
@@ -150,7 +151,8 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         return new GeneratedMediaAsset(
             GeneratedMediaType.Video, request.SourceText, storageKey, generated.ContentType,
             generated.Provider, generated.Model, voice: null, durationMs: generated.ClipDurationMs,
-            ToTagsJson(request.Tags), createdByUserId, content: request.Content);
+            ToTagsJson(request.Tags), createdByUserId, content: request.Content,
+            description: request.Description);
     }
 
     /// <summary>Shared by <see cref="GenerateAudioAsync"/> (new asset) and
@@ -293,7 +295,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         var asset = await _db.GeneratedMediaAssets.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (asset is null) return null;
 
-        asset.UpdateMetadata(request.SourceText, ToTagsJson(request.Tags), request.Content);
+        asset.UpdateMetadata(request.SourceText, ToTagsJson(request.Tags), request.Content, request.Description);
         await _db.SaveChangesAsync(ct);
         return ToDto(asset);
     }
@@ -429,7 +431,8 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         // touch.
         var effectiveTagsJson = request.Tags is { Count: > 0 } ? ToTagsJson(request.Tags) : asset.TagsJson;
         var effectiveContent = request.Content ?? asset.Content;
-        asset.UpdateMetadata(request.SourceText, effectiveTagsJson, effectiveContent);
+        var effectiveDescription = request.Description ?? asset.Description;
+        asset.UpdateMetadata(request.SourceText, effectiveTagsJson, effectiveContent, effectiveDescription);
 
         await _db.SaveChangesAsync(ct);
         return ToDto(asset);
@@ -496,8 +499,8 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
     public async Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(
         RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(request.SourceText))
-            throw new GeneratedMediaGenerationException("A description or prompt is required.");
+        if (string.IsNullOrWhiteSpace(request.Description))
+            throw new GeneratedMediaGenerationException("A description is required.");
 
         if (!Enum.TryParse<GeneratedMediaType>(request.MediaType, ignoreCase: true, out var mediaType))
         {
@@ -505,10 +508,13 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
                 $"Unsupported media type '{request.MediaType}'. Allowed: Image, Audio, Video.");
         }
 
+        // Manual uploads have no AI generation prompt, so SourceText stays null — Description is
+        // the field that makes an upload findable/reviewable instead.
         var asset = new GeneratedMediaAsset(
-            mediaType, request.SourceText, request.StorageKey, request.ContentType,
+            mediaType, sourceText: null, request.StorageKey, request.ContentType,
             ManualUploadProvider, model: null, voice: null, durationMs: null,
-            ToTagsJson(request.Tags), createdByUserId, content: request.Content);
+            ToTagsJson(request.Tags), createdByUserId, content: request.Content,
+            description: request.Description);
         // Manual uploads are inserted into their destination the moment they're saved (a Lesson
         // body, a resource candidate) — there's no separate preview step for the caller to later
         // call MarkAttachedAsync from, unlike GenerateAsync's generate-then-maybe-attach flow.
@@ -558,11 +564,11 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
     // still actually there — the file predates this feature, so nothing guarantees it wasn't since
     // deleted out from under the Lesson.
     public async Task<GeneratedMediaAssetDto> RegisterExistingByUrlAsync(
-        string url, string sourceText, IReadOnlyList<string>? tags, string? content,
+        string url, string description, IReadOnlyList<string>? tags, string? content,
         Guid? createdByUserId, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(sourceText))
-            throw new GeneratedMediaGenerationException("A description or prompt is required.");
+        if (string.IsNullOrWhiteSpace(description))
+            throw new GeneratedMediaGenerationException("A description is required.");
 
         // Idempotent: two admins (or two tabs) racing to register the same embed should end up
         // pointing at one asset, not a duplicate Media Library row every time someone clicks the
@@ -582,7 +588,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
             : "Image";
 
         return await RegisterUploadedAssetAsync(
-            new RegisterUploadedAssetRequest(mediaType, sourceText, storageKey, contentType, tags, content),
+            new RegisterUploadedAssetRequest(mediaType, description, storageKey, contentType, tags, content),
             createdByUserId, ct);
     }
 
@@ -682,7 +688,7 @@ public sealed class GeneratedMediaAssetService : IGeneratedMediaAssetService
         asset.Id, asset.MediaType.ToString(), asset.SourceText, ParseTagsJson(asset.TagsJson),
         $"/api/lesson-media/{asset.StorageKey}", asset.ContentType, asset.Provider, asset.Model,
         asset.Voice, asset.DurationMs, asset.Status.ToString(), asset.CreatedAt, asset.Content,
-        asset.ManuallyReviewed, asset.PromptMode);
+        asset.ManuallyReviewed, asset.PromptMode, asset.Description);
 
     private static string AudioContentTypeToExtension(string contentType) => contentType switch
     {

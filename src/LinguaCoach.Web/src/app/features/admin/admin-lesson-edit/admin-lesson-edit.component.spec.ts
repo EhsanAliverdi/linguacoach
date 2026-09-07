@@ -236,17 +236,18 @@ describe('AdminLessonEditComponent', () => {
 
     it('submitRegisterExisting registers the file and opens the media editor with the returned asset', () => {
       component.openRegisterExisting(src);
-      component.registerExistingSourceText = 'A legacy diagram.';
+      component.registerExistingDescription = 'A legacy diagram.';
       component.registerExistingTags = 'legacy, diagram';
 
       component.submitRegisterExisting();
 
       const req = httpMock.expectOne(`${environment.apiUrl}/admin/generated-media/register-existing`);
-      expect(req.request.body).toEqual({ url: src, sourceText: 'A legacy diagram.', tags: ['legacy', 'diagram'], content: undefined });
+      expect(req.request.body).toEqual({ url: src, description: 'A legacy diagram.', tags: ['legacy', 'diagram'], content: undefined });
       req.flush({
-        id: 'asset-1', mediaType: 'Image', sourceText: 'A legacy diagram.', tags: ['legacy', 'diagram'],
+        id: 'asset-1', mediaType: 'Image', sourceText: null, tags: ['legacy', 'diagram'],
         url: src, contentType: 'image/png', provider: 'Manual Upload', model: null, voice: null,
         durationMs: null, status: 'Attached', createdAt: '2026-08-19T00:00:00Z', content: null, manuallyReviewed: false,
+        description: 'A legacy diagram.',
       });
 
       expect(component.registerExistingOpen()).toBeFalse();
@@ -255,7 +256,7 @@ describe('AdminLessonEditComponent', () => {
 
     it('submitRegisterExisting surfaces a backend error without closing the prompt', () => {
       component.openRegisterExisting(src);
-      component.registerExistingSourceText = 'A legacy diagram.';
+      component.registerExistingDescription = 'A legacy diagram.';
 
       component.submitRegisterExisting();
 
@@ -303,15 +304,16 @@ describe('AdminLessonEditComponent', () => {
 
     it('submitRegisterExisting registers the file and opens the audio editor with the returned asset', () => {
       component.openRegisterExisting(src, 'audio');
-      component.registerExistingSourceText = 'A legacy narration clip.';
+      component.registerExistingDescription = 'A legacy narration clip.';
 
       component.submitRegisterExisting();
 
       const req = httpMock.expectOne(`${environment.apiUrl}/admin/generated-media/register-existing`);
       req.flush({
-        id: 'asset-2', mediaType: 'Audio', sourceText: 'A legacy narration clip.', tags: [],
+        id: 'asset-2', mediaType: 'Audio', sourceText: null, tags: [],
         url: src, contentType: 'audio/mpeg', provider: 'Manual Upload', model: null, voice: null,
         durationMs: null, status: 'Attached', createdAt: '2026-08-19T00:00:00Z', content: null, manuallyReviewed: false,
+        description: 'A legacy narration clip.',
       });
 
       expect(component.registerExistingOpen()).toBeFalse();

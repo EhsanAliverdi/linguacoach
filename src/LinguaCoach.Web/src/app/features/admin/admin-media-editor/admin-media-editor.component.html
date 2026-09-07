@@ -23,7 +23,7 @@
 
         <div style="padding: 20px; display:flex; flex-direction:column; align-items:center; gap:16px; background: var(--sp-admin-surface-subtle, #FBFAFE);">
           @if (media.mediaType === 'Image') {
-          <img [src]="displayUrl(media)" [alt]="media.content ?? media.sourceText" style="max-width:100%; max-height:520px; border-radius:8px;" />
+          <img [src]="displayUrl(media)" [alt]="media.description ?? media.content ?? media.sourceText ?? ''" style="max-width:100%; max-height:520px; border-radius:8px;" />
           <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
             <sp-admin-button variant="primary" appearance="outline" (clicked)="openPhotopeaEditor()">
               Open image editor
@@ -106,13 +106,18 @@
           @if (propertiesError()) { <sp-admin-alert variant="error">{{ propertiesError() }}</sp-admin-alert> }
           @if (propertiesSaved()) { <sp-admin-alert variant="success">Saved.</sp-admin-alert> }
 
-          <sp-admin-form-field label="Content"
+          <sp-admin-form-field label="Description"
+            hint="What this asset is/depicts, for the Media Library — distinct from the prompt and from the verbatim content/transcript below.">
+            <sp-admin-textarea [(ngModel)]="description" [rows]="2" [disabled]="savingProperties()" />
+          </sp-admin-form-field>
+
+          <sp-admin-form-field label="Content / transcript"
             hint="What this file actually shows/says — an AI image can't be trusted to render this accurately itself, so this is the field to rely on for review.">
             <sp-admin-textarea [(ngModel)]="content" [rows]="3" [disabled]="savingProperties()" />
           </sp-admin-form-field>
 
-          <sp-admin-form-field label="Prompt / script text" [required]="true"
-            hint="What was originally sent to the AI provider. Editing this alone does not regenerate the file — use Regenerate for that.">
+          <sp-admin-form-field label="Prompt / script text"
+            hint="What was originally sent to the AI provider. Empty for a manually-uploaded file. Editing this alone does not regenerate the file — use Regenerate for that.">
             <sp-admin-textarea [(ngModel)]="sourceText" [rows]="4" [disabled]="savingProperties()" />
           </sp-admin-form-field>
 

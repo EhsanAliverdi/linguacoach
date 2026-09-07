@@ -298,7 +298,7 @@ public sealed class AdminLessonController : ControllerBase
         }
     }
 
-    // POST api/admin/lessons/media  (multipart/form-data: file, sourceText, tags?, content?)
+    // POST api/admin/lessons/media  (multipart/form-data: file, description, tags?, content?)
     // Uploads an image/audio/video file for embedding in a Lesson's rich-text fields (Body,
     // UsageNotes, Examples, CommonMistakes). Returns a stable serving URL — never the raw
     // storage-provider URL, since that gets embedded permanently in saved HTML.
@@ -306,19 +306,19 @@ public sealed class AdminLessonController : ControllerBase
     // it shows up in the admin Media Library and is resolvable by GetByUrlAsync — before this,
     // only AI-generated media got a Media Library row, and a manually-uploaded image/audio embed
     // had no editor entry at all ("This image was not generated through the Media Library").
-    // `sourceText` is required for the same reason a generation's prompt is required: for audio,
-    // the script/text the clip was recorded or generated from; for image/video, a description of
-    // what it depicts.
+    // 2026-09-04: `description` is required (renamed from `sourceText` — an upload has no AI
+    // prompt, only a description of what it is/depicts); `content` is the separate, optional
+    // verbatim transcript/exact-contents field.
     [HttpPost("media")]
     [RequestSizeLimit(150 * 1024 * 1024)] // matches LessonMediaService's video ceiling
     public async Task<IActionResult> UploadMedia(
-        IFormFile file, [FromForm] string sourceText, [FromForm] string? tags, [FromForm] string? content,
+        IFormFile file, [FromForm] string description, [FromForm] string? tags, [FromForm] string? content,
         CancellationToken ct)
     {
         if (file is null || file.Length == 0)
             return BadRequest(new { error = "A file is required." });
-        if (string.IsNullOrWhiteSpace(sourceText))
-            return BadRequest(new { error = "A description or prompt is required." });
+        if (string.IsNullOrWhiteSpace(description))
+            return BadRequest(new { error = "A description is required." });
 
         var mimeType = file.ContentType?.Split(';')[0].Trim() ?? string.Empty;
         if (!_mediaService.IsAllowedMimeType(mimeType))
@@ -342,7 +342,7 @@ public sealed class AdminLessonController : ControllerBase
         try
         {
             await _generatedMediaAssetService.RegisterUploadedAssetAsync(
-                new RegisterUploadedAssetRequest(mediaType, sourceText, result.StorageKey, mimeType, tagList, content),
+                new RegisterUploadedAssetRequest(mediaType, description, result.StorageKey, mimeType, tagList, content),
                 currentUserId, ct);
         }
         catch (GeneratedMediaGenerationException ex)

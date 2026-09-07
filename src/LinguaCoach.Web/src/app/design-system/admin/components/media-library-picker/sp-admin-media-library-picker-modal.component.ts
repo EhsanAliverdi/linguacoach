@@ -25,7 +25,7 @@ import { SpAdminLoadingStateComponent } from '../loading-state/sp-admin-loading-
   template: `
     <sp-admin-modal [open]="open" title="Choose from media library" subtitle="Insert a previously generated image." variant="form" (closed)="onClose()">
       <div class="sp-admin-form-stack">
-        <sp-admin-input placeholder="Search prompt or tags…" [(ngModel)]="searchTerm" />
+        <sp-admin-input placeholder="Search description or tags…" [(ngModel)]="searchTerm" />
 
         @if (loading()) {
           <sp-admin-loading-state message="Loading media library" />
@@ -34,8 +34,8 @@ import { SpAdminLoadingStateComponent } from '../loading-state/sp-admin-loading-
         } @else {
           <div class="sp-adm-mlp-grid">
             @for (asset of filtered(); track asset.id) {
-              <button type="button" class="sp-adm-mlp-tile" (click)="select(asset)" [title]="asset.sourceText">
-                <img [src]="asset.url" [alt]="asset.sourceText" />
+              <button type="button" class="sp-adm-mlp-tile" (click)="select(asset)" [title]="assetLabel(asset)">
+                <img [src]="asset.url" [alt]="assetLabel(asset)" />
               </button>
             }
           </div>
@@ -68,10 +68,14 @@ export class SpAdminMediaLibraryPickerModalComponent implements OnChanges {
     const term = this.searchTerm.trim().toLowerCase();
     if (!term) return this.assets();
     return this.assets().filter(a =>
-      a.sourceText.toLowerCase().includes(term) || a.tags.some(t => t.toLowerCase().includes(term)));
+      this.assetLabel(a).toLowerCase().includes(term) || a.tags.some(t => t.toLowerCase().includes(term)));
   });
 
   constructor(private mediaSvc: AdminGeneratedMediaService) {}
+
+  assetLabel(asset: GeneratedMediaAssetDto): string {
+    return asset.description ?? asset.content ?? asset.sourceText ?? '';
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['open'] && this.open) {

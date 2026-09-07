@@ -118,7 +118,7 @@ public interface IGeneratedMediaAssetService
     /// <paramref name="sourceText"/> is blank, if the URL isn't a lesson-media URL, or if the
     /// file no longer exists in storage.</summary>
     Task<GeneratedMediaAssetDto> RegisterExistingByUrlAsync(
-        string url, string sourceText, IReadOnlyList<string>? tags, string? content,
+        string url, string description, IReadOnlyList<string>? tags, string? content,
         Guid? createdByUserId, CancellationToken ct = default);
 }
 
@@ -143,31 +143,39 @@ public sealed record RegenerateConfirmRequest(
     string DataUrl,
     string SourceText,
     IReadOnlyList<string>? Tags = null,
-    string? Content = null);
+    string? Content = null,
+    string? Description = null);
 
 public sealed record MediaUsageDto(Guid LessonId, string LessonTitle);
 
 public sealed record UpdateMediaAssetRequest(
-    string SourceText,
+    /// <summary>What was sent to the AI provider. Null for manual uploads — see
+    /// <see cref="Description"/> instead.</summary>
+    string? SourceText,
     IReadOnlyList<string>? Tags = null,
     /// <summary>What the file actually contains — the audio's transcript, or the ordered list of
     /// items an image depicts. Distinct from <see cref="SourceText"/> (the generation prompt):
     /// see <c>GeneratedMediaAsset.Content</c>'s doc comment for why this must be independently
     /// authored/verified, never inferred from the generated file itself.</summary>
-    string? Content = null);
+    string? Content = null,
+    /// <summary>Human-authored description of what this asset is/depicts — distinct from both
+    /// <see cref="SourceText"/> (the prompt) and <see cref="Content"/> (the verbatim transcript).
+    /// See <c>GeneratedMediaAsset.Description</c>'s doc comment.</summary>
+    string? Description = null);
 
 /// <summary>Describes an already-uploaded file to register as a Media Library asset — see
 /// <see cref="IGeneratedMediaAssetService.RegisterUploadedAssetAsync"/>.</summary>
 public sealed record RegisterUploadedAssetRequest(
     string MediaType,
-    /// <summary>Required. For audio, the prompt/script the uploaded clip was generated or
-    /// recorded from (its transcript, if nothing more specific is known); for image/video, a
-    /// description of what it depicts. Same field AI generation calls <c>SourceText</c> — kept
-    /// unified so every asset, uploaded or generated, is findable/reviewable the same way.</summary>
-    string SourceText,
+    /// <summary>Required. What this file is/depicts — there's no AI generation prompt for an
+    /// upload (see <see cref="GeneratedMediaAsset.SourceText"/>, which stays null here).</summary>
+    string Description,
     string StorageKey,
     string ContentType,
     IReadOnlyList<string>? Tags = null,
+    /// <summary>What the file actually contains verbatim — the audio's transcript, or the ordered
+    /// list of items an image depicts — if different/more precise than <see cref="Description"/>.
+    /// Optional.</summary>
     string? Content = null);
 
 public sealed record GenerateMediaRequest(
@@ -183,12 +191,16 @@ public sealed record GenerateMediaRequest(
     /// transcript to read aloud verbatim. Routed through the separate
     /// <c>tts.media-generation-prompt</c> AI Config category so an admin can pick a different
     /// provider/model for it than plain read-aloud generation.</summary>
-    bool PromptMode = false);
+    bool PromptMode = false,
+    /// <summary>Optional human-authored description of what this asset is/depicts — distinct
+    /// from <see cref="SourceText"/> (the prompt actually sent to the provider) and
+    /// <see cref="Content"/> (the verbatim transcript/exact contents).</summary>
+    string? Description = null);
 
 public sealed record GeneratedMediaAssetDto(
     Guid Id,
     string MediaType,
-    string SourceText,
+    string? SourceText,
     IReadOnlyList<string> Tags,
     string Url,
     string ContentType,
@@ -200,7 +212,8 @@ public sealed record GeneratedMediaAssetDto(
     DateTime CreatedAt,
     string? Content = null,
     bool ManuallyReviewed = false,
-    bool PromptMode = false);
+    bool PromptMode = false,
+    string? Description = null);
 
 /// <summary>Thrown when the underlying AI provider fails to generate media (bad prompt, no API
 /// key configured, provider error, etc.) — mirrors <c>LessonMediaValidationException</c>'s role

@@ -48,7 +48,7 @@
   <div class="sp-admin-filter-row" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
     <sp-admin-segmented-toggle [options]="typeOptions" [value]="typeFilter()" (valueChange)="typeFilter.set($any($event))" ariaLabel="Filter by media type" />
     <sp-admin-segmented-toggle [options]="reviewedOptions" [value]="reviewedFilter()" (valueChange)="reviewedFilter.set($any($event))" ariaLabel="Filter by manually-reviewed status" />
-    <sp-admin-input placeholder="Search prompt or tags…" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" style="max-width:280px;" />
+    <sp-admin-input placeholder="Search description or tags…" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" style="max-width:280px;" />
   </div>
 
   @if (filteredAssets().length === 0) {
@@ -59,7 +59,7 @@
     <sp-admin-card variant="bordered" padding="none">
       <div class="sp-adm-media-thumb">
         @if (asset.mediaType === 'Image') {
-          <img [src]="asset.url" [alt]="asset.sourceText" (click)="openEdit(asset)"
+          <img [src]="asset.url" [alt]="assetLabel(asset)" (click)="openEdit(asset)"
             style="cursor: pointer;" title="Click to open" />
         } @else if (asset.mediaType === 'Video') {
           <video [src]="asset.url" controls style="width:100%; display:block; cursor:pointer;"
@@ -81,12 +81,17 @@
           </div>
           <sp-admin-table-actions mode="dropdown" [richActions]="rowActions" (actionSelected)="onRowAction($event, asset)" />
         </div>
-        @if (asset.content) {
-        <p class="sp-adm-media-prompt" style="font-weight:600;" [title]="asset.content">{{ asset.content }}</p>
+        @if (asset.description) {
+        <p class="sp-adm-media-prompt" style="font-weight:600;" [title]="asset.description">{{ asset.description }}</p>
         } @else {
-        <p class="sp-adm-media-prompt sp-admin-hint" style="font-style:italic;">No content description set — edit to add one.</p>
+        <p class="sp-adm-media-prompt sp-admin-hint" style="font-style:italic;">No description set — edit to add one.</p>
         }
+        @if (asset.content) {
+        <p class="sp-adm-media-prompt sp-admin-hint" [title]="asset.content">Content: {{ asset.content }}</p>
+        }
+        @if (asset.sourceText) {
         <p class="sp-adm-media-prompt sp-admin-hint" [title]="asset.sourceText">Prompt: {{ asset.sourceText }}</p>
+        }
         @if (asset.tags.length > 0) {
         <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:6px;">
           @for (tag of asset.tags; track tag) {
@@ -117,7 +122,7 @@
   @if (deleteError()) { <sp-admin-alert variant="error" class="sp-admin-mb-4">{{ deleteError() }}</sp-admin-alert> }
 
   <p class="sp-admin-section-sub">Delete this {{ t.mediaType | lowercase }}?</p>
-  <p class="sp-adm-media-prompt">{{ t.sourceText }}</p>
+  <p class="sp-adm-media-prompt">{{ assetLabel(t) }}</p>
 
   <sp-admin-button-group slot="footer" [actions]="deleteFooterActions()" (actionSelected)="onDeleteFooterAction($event)" />
   }

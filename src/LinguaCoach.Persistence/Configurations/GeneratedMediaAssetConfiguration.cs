@@ -17,8 +17,9 @@ internal sealed class GeneratedMediaAssetConfiguration : IEntityTypeConfiguratio
         builder.Property(e => e.UpdatedAtUtc).HasColumnName("updated_at_utc").IsRequired();
 
         builder.Property(e => e.MediaType).HasColumnName("media_type").HasConversion<string>().HasMaxLength(20).IsRequired();
-        builder.Property(e => e.SourceText).HasColumnName("source_text").IsRequired();
+        builder.Property(e => e.SourceText).HasColumnName("source_text");
         builder.Property(e => e.Content).HasColumnName("content");
+        builder.Property(e => e.Description).HasColumnName("description");
         builder.Property(e => e.TagsJson).HasColumnName("tags_json").HasDefaultValue("[]").IsRequired();
         builder.Property(e => e.StorageKey).HasColumnName("storage_key").HasMaxLength(500).IsRequired();
         builder.Property(e => e.ContentType).HasColumnName("content_type").HasMaxLength(100).IsRequired();

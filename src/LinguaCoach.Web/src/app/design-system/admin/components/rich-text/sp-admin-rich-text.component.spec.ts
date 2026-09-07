@@ -22,7 +22,7 @@ class HostComponent {
  *  upload happens once submitMediaMeta() runs with a description filled in, mirroring what an
  *  admin does in the prompt. */
 function fillAndSubmitMediaMeta(component: SpAdminRichTextComponent): void {
-  component.mediaMetaSourceText = 'A test description.';
+  component.mediaMetaDescription = 'A test description.';
   component.submitMediaMeta();
 }
 
@@ -297,14 +297,14 @@ describe('SpAdminRichTextComponent', () => {
 
     // Insert stays disabled/no-op with no description — checked via submitMediaMeta itself
     // no-op'ing rather than the template's [disabled], since that's the actual guard.
-    component.mediaMetaSourceText = '';
+    component.mediaMetaDescription = '';
     component.submitMediaMeta();
     expect(uploadSpy).not.toHaveBeenCalled();
 
-    component.mediaMetaSourceText = 'A red circle on white.';
+    component.mediaMetaDescription = 'A red circle on white.';
     component.submitMediaMeta();
 
-    expect(uploadSpy).toHaveBeenCalledWith(file, { sourceText: 'A red circle on white.', tags: undefined, content: undefined });
+    expect(uploadSpy).toHaveBeenCalledWith(file, { description: 'A red circle on white.', tags: undefined, content: undefined });
     expect(component.mediaMetaOpen).toBeFalse();
   });
 

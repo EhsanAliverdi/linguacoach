@@ -1690,6 +1690,10 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_user_id");
 
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
                     b.Property<long?>("DurationMs")
                         .HasColumnType("bigint")
                         .HasColumnName("duration_ms");
@@ -1724,7 +1728,6 @@ namespace LinguaCoach.Persistence.Migrations
                         .HasColumnName("provider");
 
                     b.Property<string>("SourceText")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("source_text");
 

@@ -18,6 +18,9 @@ export interface GenerateMediaRequestBody {
    * instructions — pacing, pauses, tone) followed as direction rather than read aloud literally.
    * Routed through the separate "tts.media-generation-prompt" AI Config category. */
   promptMode?: boolean;
+  /** Optional human-authored description of what this asset is/depicts — distinct from
+   * sourceText (the prompt actually sent to the provider) and content (the verbatim transcript). */
+  description?: string | null;
 }
 
 /** Metadata captured for a manually-uploaded (not AI-generated) file before it's registered as a
@@ -27,17 +30,21 @@ export interface GenerateMediaRequestBody {
  * RegisterUploadedAssetRequest (minus the file itself/storage key, which the upload call fills in
  * server-side). */
 export interface SpAdminRichTextMediaMeta {
-  /** Required. For audio, the prompt/script this clip was generated or recorded from; for
-   * image/video, a description of what it depicts. */
-  sourceText: string;
+  /** Required. What this file is/depicts — an upload has no AI generation prompt, so this is
+   * what makes it findable/reviewable (distinct from `content`, the verbatim transcript). */
+  description: string;
   tags?: string[];
   content?: string;
 }
 
 export interface UpdateMediaAssetRequestBody {
-  sourceText: string;
+  /** What was sent to the AI provider. Null for manual uploads — see `description` instead. */
+  sourceText: string | null;
   tags?: string[] | null;
   content?: string | null;
+  /** Human-authored description of what this asset is/depicts — distinct from both sourceText
+   * (the prompt) and content (the verbatim transcript). */
+  description?: string | null;
 }
 
 export interface MediaUsageDto {
@@ -78,12 +85,14 @@ export interface RegenerateConfirmRequestBody {
   sourceText: string;
   tags?: string[] | null;
   content?: string | null;
+  description?: string | null;
 }
 
 export interface GeneratedMediaAssetDto {
   id: string;
   mediaType: string;
-  sourceText: string;
+  /** What was sent to the AI provider. Null for manual uploads — see `description` instead. */
+  sourceText: string | null;
   tags: string[];
   url: string;
   contentType: string;
@@ -99,4 +108,7 @@ export interface GeneratedMediaAssetDto {
   /** Audio only. True if sourceText is a generation brief (see GenerateMediaRequestBody.promptMode)
    * rather than a literal transcript — sticky across regenerate. */
   promptMode: boolean;
+  /** Human-authored description of what this asset is/depicts — distinct from both sourceText
+   * (the AI prompt, if any) and content (the verbatim transcript/exact contents). */
+  description: string | null;
 }

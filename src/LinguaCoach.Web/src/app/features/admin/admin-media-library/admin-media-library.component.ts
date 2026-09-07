@@ -74,10 +74,14 @@ export class AdminMediaLibraryComponent implements OnInit {
       if (reviewed === 'Reviewed' && !a.manuallyReviewed) return false;
       if (reviewed === 'NotReviewed' && a.manuallyReviewed) return false;
       if (!term) return true;
-      return a.sourceText.toLowerCase().includes(term)
+      return this.assetLabel(a).toLowerCase().includes(term)
         || a.tags.some(t => t.toLowerCase().includes(term));
     });
   });
+
+  assetLabel(asset: GeneratedMediaAssetDto): string {
+    return asset.description ?? asset.content ?? asset.sourceText ?? '';
+  }
 
   readonly summary = computed(() => {
     const list = this.assets();

@@ -277,8 +277,8 @@ const TabHandling = Extension.create({
       <sp-admin-modal [open]="mediaMetaOpen" title="Insert media" subtitle="Needed for the Media Library entry."
                        variant="form" (closed)="cancelMediaMeta()">
         <div class="sp-admin-form-stack">
-          <sp-admin-form-field label="Description / prompt" [required]="true" [hint]="mediaMetaHint">
-            <sp-admin-textarea [(ngModel)]="mediaMetaSourceText" [rows]="3" />
+          <sp-admin-form-field label="Description" [required]="true" [hint]="mediaMetaHint">
+            <sp-admin-textarea [(ngModel)]="mediaMetaDescription" [rows]="3" />
           </sp-admin-form-field>
           <sp-admin-form-field label="Content / transcript" hint="What the file actually says or depicts, if different from the description above. Optional.">
             <sp-admin-textarea [(ngModel)]="mediaMetaContent" [rows]="2" />
@@ -289,7 +289,7 @@ const TabHandling = Extension.create({
         </div>
         <div slot="footer">
           <sp-admin-button variant="neutral" appearance="outline" (clicked)="cancelMediaMeta()">Cancel</sp-admin-button>
-          <sp-admin-button variant="primary" [disabled]="!mediaMetaSourceText.trim() || uploading" (clicked)="submitMediaMeta()">
+          <sp-admin-button variant="primary" [disabled]="!mediaMetaDescription.trim() || uploading" (clicked)="submitMediaMeta()">
             {{ uploading ? 'Uploading…' : 'Insert' }}
           </sp-admin-button>
         </div>
@@ -476,7 +476,7 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
   // paste) is actually sent, so every uploaded asset gets a Media Library entry with the same
   // description/prompt an AI generation would have. See class doc comment.
   mediaMetaOpen = false;
-  mediaMetaSourceText = '';
+  mediaMetaDescription = '';
   mediaMetaContent = '';
   mediaMetaTags = '';
   private pendingUpload: { file: File; kind: 'image' | 'audio' | 'video'; pos?: number } | null = null;
@@ -739,7 +739,7 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
 
   private stageUpload(file: File, kind: 'image' | 'audio' | 'video', pos?: number): void {
     this.pendingUpload = { file, kind, pos };
-    this.mediaMetaSourceText = '';
+    this.mediaMetaDescription = '';
     this.mediaMetaContent = '';
     this.mediaMetaTags = '';
     this.uploadError = '';
@@ -760,14 +760,14 @@ export class SpAdminRichTextComponent implements ControlValueAccessor, AfterView
 
   submitMediaMeta(): void {
     const pending = this.pendingUpload;
-    const sourceText = this.mediaMetaSourceText.trim();
-    if (!pending || !sourceText || !this.uploadMedia || !this.editor) return;
+    const description = this.mediaMetaDescription.trim();
+    if (!pending || !description || !this.uploadMedia || !this.editor) return;
 
     const tags = this.mediaMetaTags.split(',').map(t => t.trim()).filter(t => t.length > 0);
     this.uploading = true;
     this.uploadError = '';
     this.uploadMedia(pending.file, {
-      sourceText,
+      description,
       tags: tags.length > 0 ? tags : undefined,
       content: this.mediaMetaContent.trim() || undefined,
     }).subscribe({

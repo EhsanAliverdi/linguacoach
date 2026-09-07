@@ -22,13 +22,28 @@ public sealed class GeneratedMediaAssetEntityTests
     }
 
     [Fact]
-    public void UpdateMetadata_rejects_empty_source_text()
+    public void UpdateMetadata_treats_blank_source_text_as_null()
+    {
+        // SourceText is optional (null for manual uploads, which have no AI prompt) — a blank
+        // update clears it rather than throwing, same as Content/Description.
+        var sut = CreateSut();
+
+        sut.UpdateMetadata("   ", "[]");
+
+        sut.SourceText.Should().BeNull();
+    }
+
+    [Fact]
+    public void UpdateMetadata_sets_description_independently_of_source_text_and_content()
     {
         var sut = CreateSut();
 
-        var act = () => sut.UpdateMetadata("   ", "[]");
+        sut.UpdateMetadata("A ripe red apple on a table.", "[]", content: "The word APPLE in red letters.",
+            description: "A red apple on a white background.");
 
-        act.Should().Throw<ArgumentException>();
+        sut.SourceText.Should().Be("A ripe red apple on a table.");
+        sut.Content.Should().Be("The word APPLE in red letters.");
+        sut.Description.Should().Be("A red apple on a white background.");
     }
 
     [Fact]

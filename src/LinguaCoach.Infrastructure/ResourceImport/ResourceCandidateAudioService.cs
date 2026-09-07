@@ -79,13 +79,17 @@ public sealed class ResourceCandidateAudioService : IResourceCandidateAudioServi
         _logger.LogInformation("Resource candidate audio stored CandidateId={CandidateId} Key={Key}", candidateId, key);
 
         // Register into the Media Library so this upload is browsable/reviewable the same as
-        // AI-generated media — SourceText defaults to the candidate's own staged transcript
-        // (CanonicalText), since that's already the exact script this audio was recorded/generated
-        // from; no need to ask the admin to retype it. Never blocks the upload itself on failure.
+        // AI-generated media — Content (the transcript) defaults to the candidate's own staged
+        // text (CanonicalText), since that's already the exact script this audio was recorded/
+        // generated from; Description mirrors it too (no separate description exists here) so
+        // the required field is satisfied without asking the admin to retype anything. Never
+        // blocks the upload itself on failure.
         try
         {
             await _generatedMediaAssetService.RegisterUploadedAssetAsync(
-                new RegisterUploadedAssetRequest("Audio", candidate.CanonicalText, key, mimeType), createdByUserId: null, ct);
+                new RegisterUploadedAssetRequest(
+                    "Audio", Description: candidate.CanonicalText, key, mimeType, Content: candidate.CanonicalText),
+                createdByUserId: null, ct);
         }
         catch (Exception ex)
         {

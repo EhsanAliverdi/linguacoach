@@ -387,7 +387,7 @@ public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTes
         var registerResp = await client.PostAsJsonAsync("/api/admin/generated-media/register-existing", new
         {
             url,
-            sourceText = "A legacy diagram, uploaded before Media Library auto-registration.",
+            description = "A legacy diagram, uploaded before Media Library auto-registration.",
             tags = new[] { "legacy" },
         });
 
@@ -409,14 +409,14 @@ public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTes
         var url = await SeedUnregisteredLessonMediaAsync($"lesson-media/legacy/{Guid.NewGuid():N}.png", "image/png");
 
         var firstResp = await client.PostAsJsonAsync("/api/admin/generated-media/register-existing",
-            new { url, sourceText = "First registration attempt." });
+            new { url, description = "First registration attempt." });
         var second = await client.PostAsJsonAsync("/api/admin/generated-media/register-existing",
-            new { url, sourceText = "A different description — should be ignored." });
+            new { url, description = "A different description — should be ignored." });
 
         var first = await firstResp.Content.ReadFromJsonAsync<JsonElement>();
         var secondBody = await second.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(first.GetProperty("id").GetString(), secondBody.GetProperty("id").GetString());
-        Assert.Equal("First registration attempt.", secondBody.GetProperty("sourceText").GetString());
+        Assert.Equal("First registration attempt.", secondBody.GetProperty("description").GetString());
     }
 
     [Fact]
@@ -427,7 +427,7 @@ public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTes
         var response = await client.PostAsJsonAsync("/api/admin/generated-media/register-existing", new
         {
             url = "/api/lesson-media/lesson-media/legacy/does-not-exist.png",
-            sourceText = "This file was never actually saved.",
+            description = "This file was never actually saved.",
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -440,7 +440,7 @@ public sealed class AdminGeneratedMediaEndpointTests : IClassFixture<ActivityTes
         var url = await SeedUnregisteredLessonMediaAsync($"lesson-media/legacy/{Guid.NewGuid():N}.png", "image/png");
 
         var response = await client.PostAsJsonAsync("/api/admin/generated-media/register-existing",
-            new { url, sourceText = "   " });
+            new { url, description = "   " });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

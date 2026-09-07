@@ -368,9 +368,9 @@ public sealed class ResourceCandidatePreviewServiceTests : IDisposable
         public Task<GeneratedMediaAssetDto> RegisterUploadedAssetAsync(
             RegisterUploadedAssetRequest request, Guid? createdByUserId, CancellationToken ct = default) =>
             Task.FromResult(new GeneratedMediaAssetDto(
-                Guid.NewGuid(), request.MediaType, request.SourceText, request.Tags ?? [],
+                Guid.NewGuid(), request.MediaType, null, request.Tags ?? [],
                 $"/api/lesson-media/{request.StorageKey}", request.ContentType, "Manual Upload", null, null, null,
-                "Attached", DateTime.UtcNow));
+                "Attached", DateTime.UtcNow, Description: request.Description));
 
         public Task<GeneratedMediaAssetDto> GenerateAsync(GenerateMediaRequest request, Guid? createdByUserId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<GeneratedMediaAssetDto?> MarkAttachedAsync(Guid id, CancellationToken ct = default) => throw new NotSupportedException();

@@ -209,9 +209,10 @@ export class AdminLessonService {
   }
 
   /** Uploads an image/audio/video file for embedding into a Lesson's rich-text fields (Body,
-   *  Usage Notes, Examples, Common Mistakes) or as the cover image. `meta.sourceText` is required
+   *  Usage Notes, Examples, Common Mistakes) or as the cover image. `meta.description` is required
    *  server-side — it's what registers the upload as a Media Library asset (see
-   *  `RegisterUploadedAssetRequest`), same as an AI generation's prompt. */
+   *  `RegisterUploadedAssetRequest`); an upload has no AI prompt, so this is what makes it
+   *  findable/reviewable. */
   // ── 2026-09-03 — Lesson detail page gear menu: "Export Lesson as JSON"/"Import Lesson"/
   // "Export All"/"Import All" — persist-on-confirm, distinct from the edit page's client-only
   // Export/Import JSON (which only populates form fields). ────────────────────────────────────
@@ -242,7 +243,7 @@ export class AdminLessonService {
   uploadMedia(file: File, meta: SpAdminRichTextMediaMeta): Observable<LessonMediaUploadResult> {
     const form = new FormData();
     form.append('file', file, file.name);
-    form.append('sourceText', meta.sourceText);
+    form.append('description', meta.description);
     if (meta.tags?.length) form.append('tags', meta.tags.join(','));
     if (meta.content) form.append('content', meta.content);
     return this.http.post<LessonMediaUploadResult>(`${this.base}/media`, form);
